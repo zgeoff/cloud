@@ -1,12 +1,11 @@
 # Back up and restore the host state
 
 A nightly backup at 03:30 Melbourne time copies the host state that no other backup covers to
-Cloudflare R2: the databases of the atc daemon, the preview service, Pepys's sign-in server and
-Grafana, and the model gateway's JSON files. Use this runbook to run a backup now, find why one is
-missing, or restore from one. The backup leaves out the files in `/var/lib/tank-cloud/host-secrets`,
-so keep those in 1Password. See [Host state](../architecture/data/backup-and-recovery.md#host-state)
-for how the backup works, and the rest of that doc for the data that other backups hold, such as
-imps.
+Cloudflare R2: the databases of the atc daemon, Pepys's sign-in server and Grafana, and the model
+gateway's JSON files. Use this runbook to run a backup now, find why one is missing, or restore from
+one. The backup leaves out the files in `/var/lib/tank-cloud/host-secrets`, so keep those in
+1Password. See [Host state](../architecture/data/backup-and-recovery.md#host-state) for how the
+backup works, and the rest of that doc for the data that other backups hold, such as imps.
 
 ## Keep the repository's secrets
 
@@ -99,7 +98,6 @@ start a service that you stopped.
    | Folder          | Live file                                                                                    | Stop                                                                                   |
    | --------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
    | `atc`           | `/var/lib/atc-daemon/.local/state/atc/atc.db`                                                | `systemctl stop atc-daemon`                                                            |
-   | `preview`       | `/var/lib/private/preview/previews.sqlite`                                                   | `systemctl stop preview`                                                               |
    | `pepys-auth`    | `mcp-auth.db` in `/var/lib/rancher/k3s/storage/*_pepys_pepys-auth`                           | `k3s kubectl -n pepys scale statefulset/pepys-host --replicas=0`                       |
    | `grafana`       | `grafana.db` in `/var/lib/rancher/k3s/storage/*_observability_kube-prometheus-stack-grafana` | `k3s kubectl -n observability scale deploy/kube-prometheus-stack-grafana --replicas=0` |
    | `model-gateway` | the `*.json` files in `/var/lib/model-gateway`                                               | `systemctl stop model-gateway`                                                         |

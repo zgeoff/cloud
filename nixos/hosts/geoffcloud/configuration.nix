@@ -21,9 +21,6 @@ let
     );
   atcDaemonExposure = getHostPort "atc-daemon";
   atcDaemonHomePCExposure = getHostPort "atc-daemon-home-pc";
-  previewLinkExposure = getHostPort "preview-link";
-  previewWebhookExposure = getHostPort "preview-webhook";
-  previewModelRouteExposure = getHostPort "preview-model-route";
   modelGatewayModelExposure = getHostPort "model-gateway-model";
   modelGatewayControlRelayExposure = getHostPort "model-gateway-control-relay";
   impdMCPListenerExposure = getHostPort "impd-mcp-listener";
@@ -31,7 +28,6 @@ let
   impdMCPListenerPort = toString impdMCPListenerExposure.port;
   # the tunnel's token, on the imp-host-secrets bind below, which tank/cloud holds
   impdTunnelTokenFile = "/var/lib/imp-host/secrets/impd-mcp-tunnel-token";
-  filesExposure = builtins.head (builtins.filter (entry: entry.name == "files") exposure);
   # atc's daemon listens on the host's tailnet address; the gateway pod dials it there
   atcDaemonAddress = topology.tailnet.nodes.geoffcloud.address;
   atcDaemonPort = topology.atc.daemonPort;
@@ -138,12 +134,6 @@ in
       sourceCIDR = "${topology.tailnet.nodes.homePC.address}/32";
       destinationAddress = atcDaemonAddress;
     }
-    # the preview service's webhook listener, on the same path for cloudflared's pod
-    {
-      inherit (previewWebhookExposure) port interface;
-      sourceCIDR = k3sPodCIDR;
-      destinationAddress = topology.tailnet.nodes.geoffcloud.address;
-    }
   ];
 
   # No pod reaches the host's SSH: nixos-fw trusts cni0 and flannel.1, so it accepts every port
@@ -175,9 +165,11 @@ in
         "flannel.1"
       ];
 
-  # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect,
-  # pepys ingest for the sessions' telemetry, and the boxxy server's /rpc for hq's imp door. The
-  # module admits podman0's subnet to each relay in cloud_host and opens its port on podman0.
+  # Relays to each Service's pinned ClusterIP. From podman0, for imps: 1Password Connect, pepys ingest
+  # for the sessions' telemetry, the boxxy server's /rpc for hq's imp door, and the stickybeak API.
+  # From tailscale0: three of those for the home server's sessions, and Grafana's MCP server for
+  # home-pc. The module admits each relay's allowedSubnet in cloud_host and opens its port on its
+  # interface.
   # kube-router admits the node's own addresses before any network policy, so a relay needs no
   # policy of its own.
   services.bridge-relays =
@@ -189,6 +181,14 @@ in
         allowedSubnet = topology.podman.subnet;
         inherit target;
       };
+      # a relay that one tailnet node may dial
+      tailnetRelay = node: name: target: {
+        inherit (getHostPort name) port interface;
+        inherit (topology.tailnet.nodes.geoffcloud) address;
+        allowedSubnet = "${node.address}/32";
+        inherit target;
+      };
+      homeRelay = tailnetRelay topology.tailnet.nodes.geoffcloudHome;
     in
     {
       onepassword-connect-relay =
@@ -197,7 +197,17 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
+      # the home server's relays dial these three, for the sessions there
+      onepassword-connect-home-relay = homeRelay "onepassword-connect-home-relay" "${topology.onePasswordConnect.clusterIP}:${toString topology.onePasswordConnect.port}";
+      pepys-ingest-home-relay = homeRelay "pepys-ingest-home-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
+      stickybeak-home-relay = homeRelay "stickybeak-home-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
+      # the owner's agents on home-pc dial this one. Grafana's MCP server asks for no token, so the
+      # admission of home-pc's address is all that guards it
+      grafana-mcp-relay =
+        tailnetRelay topology.tailnet.nodes.homePC "grafana-mcp-relay"
+          "${topology.grafanaMCP.clusterIP}:${toString topology.grafanaMCP.port}";
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
+      stickybeak-relay = relay "stickybeak-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
     };
 
   # imp: impd and Firecracker in the imp-host container, outside k3s. The module
@@ -218,7 +228,7 @@ in
     backupPasswordFile = "/var/lib/imp-host/secrets/backup-password";
     # pinned by digest: the module's default names only its release's tag, which a later push
     # could move
-    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.12@sha256:94a1af86c0955d92115e06cca5ee63732e2b9164b3a1797498d3865b0fdae156";
+    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.15@sha256:af34d7907da87049d4b2bc1d5b568769504c10b87793a65b605514658e874f07";
     # impd's database goes into impd's own backup, so a restore of the whole host brings back named
     # tokens, their SSH keys and the connector secret definitions
     settings.IMP_BACKUP_DATABASE = "true";
@@ -427,7 +437,6 @@ in
       imp-host-dns-token = [ "imp-host-secrets" ];
       cloudflared-impz = [ "imp-host-secrets" ];
       atc-daemon = [ "atc-daemon-secrets" ];
-      preview = [ "host-secrets" ];
       drift-check = [ "host-secrets" ];
       # its secrets, and the two cluster volumes it copies
       restic-backups-host-state = [
@@ -445,7 +454,6 @@ in
     secretsDirectory = "/var/lib/tank-cloud/host-secrets/host-state-backup";
     databases = {
       atc = "/var/lib/atc-daemon/.local/state/atc/atc.db";
-      preview = "/var/lib/private/preview/previews.sqlite";
       pepys-auth = "/var/lib/rancher/k3s/storage/*_pepys_pepys-auth/mcp-auth.db";
       grafana = "/var/lib/rancher/k3s/storage/*_observability_kube-prometheus-stack-grafana/grafana.db";
     };
@@ -480,34 +488,29 @@ in
   # the targets it may reach; a client not listed here is refused every request. The target,
   # the claude and codex agents and the auth profiles match the home-pc daemon's `cloud` target;
   # the boxxy agents, and the github-read and github-build profiles they select, run on this daemon
-  # alone. The shared profiles name the same impd secrets as home-pc's, so a renamed or added shared
+  # and the home server's. The shared profiles name the same impd secrets as home-pc's, so a renamed or added shared
   # profile changes both daemons' configs, and the daemon's impd token must list each secret as
   # grantable.
   services.atc-daemon =
     let
-      # the made-up host that the broker serves pepys ingest as: the stack config's
-      # pepys.impIdentityAudience names it, and the imp identity tokens name it as their audience
-      pepysTelemetryHost = "pepys.imp.internal";
-      # the profiles a Claude session signs in through. A boxxy session takes the same ones but
-      # github, which it swaps for a github-app profile: github-build or github-read.
+      # the profiles a Claude session signs in through
       claudeProfiles = [
         "claude"
         "github"
         "linear"
         "op-connect"
         "pepys-telemetry"
+        "stickybeak"
         "codex"
+        "files-upload"
       ];
       # the Linear MCP server and the variables of a Claude session, shared by the claude and boxxy
       # entries so a boxxy session behaves like a Claude session.
       #
-      # The pr-evidence skill and `bun verify publish` upload to the files service with
-      # CLOUD_FILES_URL, its API address, and CLOUD_FILES_TOKEN_REF, the op:// reference of its
-      # agent token in the imp vault, which the skill reads with `op read` through the op-connect
-      # profile. Nothing runs `op run`
-      # over a session's environment, so the reference stays a plain string. They sit on the entry
-      # because atc takes only the profile's own host as a profile URL. Every target of this daemon
-      # is an imp, so the entry can carry the imp vault's reference.
+      # An upload to the files service takes its token from impd, through the files-upload profile.
+      # CLOUD_FILES_TOKEN_REF, the op:// reference of the same token in the imp vault, is for a boxxy
+      # session whose pinned pr-evidence skill reads the token with `op read`. Nothing runs `op run`
+      # over a session's environment, so the reference stays a plain string.
       #
       # No entry sets an OpenTelemetry variable: the pepys-telemetry profile's telemetry item sets
       # up the export of each session that selects it, and atc refuses an entry that sets one of
@@ -518,14 +521,17 @@ in
         claudeAuth
         claudeSettings
         noArtifactEnv
+        uploadEnv
+        buildBoxxyAgents
         ;
-      # A session that boxxy didn't start loads every shared skill, at the newest commit. The boxxy
-      # entries set none, because boxxy names its own skills at a pinned commit in each spawn.
+      # A session that boxxy didn't start loads every shared skill, at the newest commit.
       everySkill = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
-      claudeEnv = noArtifactEnv // {
-        CLOUD_FILES_URL = "https://${filesExposure.hostname}/api/files";
-        CLOUD_FILES_TOKEN_REF = "op://imp/files-upload-token/credential";
-      };
+      claudeEnv =
+        noArtifactEnv
+        // uploadEnv
+        // {
+          CLOUD_FILES_TOKEN_REF = "op://imp/files-upload-token/credential";
+        };
     in
     {
       enable = true;
@@ -576,45 +582,29 @@ in
         inherit (authProfiles)
           claude
           codex
+          files-upload
           github
+          github-build
+          github-read
           linear
+          op-connect
+          pepys-telemetry
+          stickybeak
           ;
-        # impd's gh-read GitHub App role, which reads every repo of the session repo's owner that
-        # the app's installation covers: the boxxy-read agent selects it
-        github-read = {
-          secret = "gh-read";
-          kind = "github-app";
-          repos = "all";
-        };
-        # impd's gh-build GitHub App role, which atc scopes to the session's own repo, its default:
-        # the boxxy-build agent selects it to push its branch and open the pull request
-        github-build = {
-          secret = "gh-build";
-          kind = "github-app";
-        };
-        op-connect = {
-          secret = "op-connect";
-          host = "op-connect.imp.internal";
-          header = "authorization";
-          scheme = "bearer";
-          env = {
-            OP_CONNECT_HOST = "https://op-connect.imp.internal";
-            OP_CONNECT_TOKEN = "broker-placeholder";
-          };
-        };
-        # The log records of a session's agents to pepys ingest. For the telemetry item, atc sets
-        # Claude Code's four OpenTelemetry variables and writes the log exporter into each Codex
-        # config.toml of the session, both with the profile's host. The broker adds the bearer token
-        # and the imp identity token itself, so the session holds neither and sends no placeholder.
-        pepys-telemetry = {
-          secret = "pepys-telemetry";
-          host = pepysTelemetryHost;
-          header = "authorization";
-          scheme = "bearer";
-          telemetry.logs = true;
-        };
       };
       agents = {
+        inherit
+          (buildBoxxyAgents {
+            inherit
+              claudeAuth
+              claudeProfiles
+              claudeSettings
+              claudeEnv
+              ;
+          })
+          boxxy-build
+          boxxy-read
+          ;
         claude = {
           auth = claudeAuth // {
             profiles = claudeProfiles;
@@ -623,37 +613,6 @@ in
           env = claudeEnv;
           skills = everySkill;
         };
-        # the agents that hq's recipes run on the boxxy server's atc plug-in: triage runs as
-        # boxxy-read and every other agent recipe as boxxy-build. Each takes the Claude profiles with
-        # a GitHub App role in place of github: boxxy-build pushes its branch and opens the pull
-        # request through github-build, and boxxy-read reads through github-read.
-        boxxy-build = {
-          kind = "claude";
-          auth = claudeAuth // {
-            profiles = map (profile: if profile == "github" then "github-build" else profile) claudeProfiles;
-          };
-          settings = claudeSettings;
-          env = claudeEnv // {
-            GIT_AUTHOR_NAME = "zgeoff";
-            GIT_AUTHOR_EMAIL = "3013783+zgeoff@users.noreply.github.com";
-            GIT_COMMITTER_NAME = "zgeoff";
-            GIT_COMMITTER_EMAIL = "3013783+zgeoff@users.noreply.github.com";
-          };
-        };
-        boxxy-read = {
-          kind = "claude";
-          auth = claudeAuth // {
-            profiles = [
-              "claude"
-              "github-read"
-              "linear"
-              "op-connect"
-              "pepys-telemetry"
-            ];
-          };
-          settings = claudeSettings;
-          env = claudeEnv;
-        };
         # a Codex session signs in with the ChatGPT subscription through the codex profile, and
         # sends its log records to pepys through the pepys-telemetry profile
         codex = {
@@ -661,6 +620,7 @@ in
             "codex"
             "github"
             "pepys-telemetry"
+            "stickybeak"
           ];
           skills = everySkill;
         };
@@ -686,59 +646,6 @@ in
   services.git-mirror = {
     enable = true;
     socketGroup = "atc";
-  };
-
-  # The preview service (docs/architecture/compute/preview-lifecycle.md, docs/runbooks/preview.md). Its
-  # secrets sit on host-secrets, staged by the runbook; until they exist, the unit is skipped.
-  # A repository opts in with preview/compose.yaml and the preview GitHub App's installation,
-  # which only the owner's account can install, so every repository of the owner is listed.
-  services.preview = {
-    enable = true;
-    linkListen = "${topology.tailnet.nodes.geoffcloud.address}:${toString previewLinkExposure.port}";
-    webhookListen = "${topology.tailnet.nodes.geoffcloud.address}:${toString previewWebhookExposure.port}";
-    baseURL = "http://${topology.tailnet.nodes.geoffcloud.address}:${toString previewLinkExposure.port}";
-    repos = [ "zgeoff/*" ];
-    impdURL = impdLoopbackURL;
-    impDomain = topology.imp.domain;
-    impGitHubSecret = "gh";
-    # nixie's preview stack sends its model calls through the broker with this grant, whose
-    # upstream is the spend cap's model route listener (docs/runbooks/preview.md)
-    impModelSecret = "preview-model-counted";
-    # each preview's model calls pass a counting proxy of their own, which refuses them past the
-    # module's default limit
-    spendCap = {
-      enable = true;
-      package = pkgs.callPackage ../../packages/counting-proxy.nix { };
-      interface = topology.podman.bridge;
-      address = topology.podman.bridgeAddress;
-      inherit (previewModelRouteExposure) port;
-      allowedSubnet = topology.podman.subnet;
-      # nixie's preview/config.yaml model profile
-      model = "claude-haiku-5-5";
-      # Haiku 5.5's list prices on Anthropic's pricing page: the base prices for a prompt up to
-      # 100,000 tokens, cache reads and writes included, and the long-prompt prices for a longer one
-      prices = {
-        input = 0.1;
-        cache_write = 0.125;
-        cache_write_1h = 0.2;
-        cached_input = 0.01;
-        output = 0.5;
-        long_prompt = {
-          over_tokens = 100000;
-          input = 0.5;
-          cache_write = 0.625;
-          cache_write_1h = 1;
-          cached_input = 0.05;
-          output = 2.5;
-        };
-      };
-    };
-    # the imp-base release that images/agent/Dockerfile builds on; the imp release pin moves both
-    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.12@sha256:712de6f997b264ce8977ffd45c8fb5fc49bfbb3fbbb8c8979861372dd6998732";
-    webhookSecretFile = "/var/lib/tank-cloud/host-secrets/preview/webhook-secret";
-    githubAppClientIDFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-client-id";
-    githubAppKeyFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-key";
-    impTokenFile = "/var/lib/tank-cloud/host-secrets/preview/imp-token";
   };
 
   # nixie's model gateway (docs/runbooks/model-gateway.md): every model request of

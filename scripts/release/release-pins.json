@@ -21,32 +21,28 @@
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "9.0.0-rc.12",
-    "digest": "sha256:94a1af86c0955d92115e06cca5ee63732e2b9164b3a1797498d3865b0fdae156",
-    "commit": "4c983e3f"
+    "version": "9.0.0-rc.15",
+    "digest": "sha256:af34d7907da87049d4b2bc1d5b568769504c10b87793a65b605514658e874f07",
+    "commit": "58c1f399"
   },
   "imp-base": {
-    "version": "9.0.0-rc.12",
-    "digest": "sha256:712de6f997b264ce8977ffd45c8fb5fc49bfbb3fbbb8c8979861372dd6998732"
+    "version": "9.0.0-rc.15",
+    "digest": "sha256:0ad200b63aad9e72ab06159c02ce45b4202a19c96f7ff115bbc83291a89955b3"
   },
   "imp-pulumi-plugin": {
-    "version": "9.0.0-rc.12",
-    "sum": "18feebf029c16e5496c7248454d763b568d7da710923a6a17b7ff947a378794b"
+    "version": "9.0.0-rc.15",
+    "sum": "6a0c7d82deed39b95c7127866ec82d9f62e9bcd672107992a6662376318302c6"
   },
   "nixie": {
-    "version": "0.183.1",
-    "digest": "sha256:dedaff5077d10fefca33a3790c26bd36bdb7baccc55851e069f0d33d67ef2093"
-  },
-  "nixie-web": {
-    "version": "0.183.1",
-    "digest": "sha256:bbf6e926a75ab7f0a9e45665d0dc83bd61613e788d8824e354e83a7e4fa2cc61"
-  },
-  "nixie-backup": {
-    "version": "0.183.1",
-    "digest": "sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd"
-  },
-  "nixie-contract": {
-    "version": "0.183.1"
+    "version": "0.187.1",
+    "digest": "sha256:394cd92ab794955bf4179e51d1953185eb4ea94a92404facda62eb1ffdaa86de",
+    "backupDigest": "sha256:117c0b39333708e08ad694a9de36bd9bf52d493854a13e918f87f51309830fa0",
+    "codeDigest": "sha256:b9064919f977420b3221be2df44963d1a731a997741c25356562c5052efb94aa",
+    "computerDigest": "sha256:4df8a89f743eb7857b214279ce56d29ed2b98bbd469e023aebd8198ece29cc9b",
+    "drawDigest": "sha256:f62243c4fecc8c486ef8f45592ce91195d1233f0fab2d1451ebe9939aac4d853",
+    "modelTag": "1.5.0-slim",
+    "modelDigest": "sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d",
+    "commit": "ff882c290ab6f0e7ac9943231f825b84b257b697"
   },
   "pepys-host": {
     "version": "0.6.4",
@@ -54,6 +50,14 @@
   },
   "pepys-packages": {
     "version": "0.6.4"
+  },
+  "stickybeak": {
+    "version": "0.1.1",
+    "digest": "sha256:2c5e0722ffd7ccb665ca737920b80565cfdfc40b14115c72e5bc6996c8c191d4",
+    "machineDigest": "sha256:593f895824f7dc847b6071b3b8f40b1a5bf437b5ca9e4b92b6abbe1c126d8fd8"
+  },
+  "stickybeak-cli": {
+    "version": "0.1.1"
   },
   "boxxy-cli": {
     "version": "0.15.1"
@@ -63,22 +67,22 @@
     "sum": "29e784bf09af392b5ddc9ac3f580b7519e511941559be3e421505b01d50d9450"
   },
   "noslop": {
-    "version": "0.5.1"
+    "version": "0.5.2"
   },
   "codex": {
     "version": "0.180.0",
     "sum": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2"
   },
   "files-image": {
-    "tag": "2cc701e68754d391ed6341805c4d0a5cdbd63c51",
-    "digest": "sha256:6d9fa4e943f32f5247909747980e7e11e6661b8dc35d7d5bbca16105dc8b1531"
+    "tag": "47cec76cee489109b33b4f7afff5792a2ac16045",
+    "digest": "sha256:8a76815a2ac355066dfd510b0cac37bee13518c839ef6b6c022a1c0a0a40874c"
   },
   "pepys-image": {
-    "tag": "0.6.4-2cc701e68754",
-    "digest": "sha256:9ce6496c5474c6846cb9d0c111eac2a349c52c1c29f143e8f68c66e2f70ca523"
+    "tag": "0.6.4-57b21090eb88",
+    "digest": "sha256:778a24208ccf341e6d434c8a4076ae622cf075ca206acb01858caeba24d99f8a"
   },
   "boxxy-image": {
-    "tag": "c980c415d75adcda76554470440318fae87aca8c",
-    "digest": "sha256:e1ba3a97fd26d731e9047199f5a9efcc51cac4b04242b5e119a8260372e33c6a"
+    "tag": "f8d5639b7fad396dd2e514c0015b388aa31cb8aa",
+    "digest": "sha256:841541448ec95398cadb38830e8e754424ade11c903fc5844d65804d36d0f2de"
   }
 }

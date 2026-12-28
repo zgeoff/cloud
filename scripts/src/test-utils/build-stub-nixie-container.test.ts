@@ -117,6 +117,17 @@ test.each([
   });
 });
 
+test.each([
+  { given: 'no answer', answers: {}, exitCode: 0 },
+  { given: 'a failed pull', answers: { pull: { exitCode: 1 } }, exitCode: 1 },
+])('it answers the pull of the base with $given', async (row) => {
+  const runner = buildStubRunner(buildStubNixieContainer(row.answers).handler);
+
+  const result = await runner.run(['bash', '/repo/scripts/pull-image.sh', '-i', 'oven/bun:1']);
+
+  expect(result.exitCode).toBe(row.exitCode);
+});
+
 test('it leaves a call to another tool to the next handler', async () => {
   const runner = buildStubRunner(buildStubNixieContainer({}).handler);
 

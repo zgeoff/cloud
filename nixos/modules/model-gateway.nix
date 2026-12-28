@@ -7,7 +7,7 @@
 #
 # - the model listener on imp-host's bridge, where imp-host's broker sends each nixie sandbox's
 #   model requests (the impd model secrets' upstream). inet cloud_host admits the bridge's subnet
-#   only, as for the preview service's model route.
+#   only.
 # - the control listener on the host's loopback, which nixie's server calls with the bearer token
 #   in tokenFile. nixie runs in a pod, whose loopback is its own, so a relay takes the pod's
 #   connections on the host's tailnet address and dials the loopback listener. inet cloud_host

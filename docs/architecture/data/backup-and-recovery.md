@@ -20,13 +20,11 @@ the reinstalled host, and run software that can read the state on them. See
 
 ## Copies on the home server
 
-The [copy to the home server](../../runbooks/home-copy.md), once you turn it on, sends the
-`tank/cloud` datasets `host-secrets`, `imp-db-backups` and `cluster-volumes` to the home server each
-night. `cluster-volumes` is a file copy of k3s's state and volumes, which the sender fills from a
-snapshot of the `rancher` volume; the volume itself is not sent. The originals stay on `geoffcloud`,
-and no service on the home server reads or writes the copies. The copies stay encrypted, so you need
-the ZFS key to open one. They cover the loss of `geoffcloud` but not the loss of the home server's
-one bulk disk. `tank/imp` is not among them.
+The [copy to the home server](../../runbooks/home-copy.md#what-is-copied) sends the host's secrets,
+the copies of impd's database and most of k3s's volumes to the home server each night. The originals
+stay on `geoffcloud-ovh`, and no service on the home server reads or writes the copies. The copies
+stay encrypted, so you need the ZFS key to open one. They cover the loss of `geoffcloud-ovh` but not
+the loss of the home server's one bulk disk. `tank/imp` is not among them.
 
 ## Imp disks and the impd database
 
@@ -46,8 +44,9 @@ digest together. Use a NixOS generation that runs the recorded image, because a 
 can still have the wrong schema for the daemon. The backup tool uses SQLite's `VACUUM INTO` while
 impd runs, so the copy includes committed writes from the write-ahead log. By default it refuses to
 write to an unmounted backup destination, where the copy would land on the system disk in the clear.
-geoffcloud-ovh's impd also puts a copy of its database into its own backup, which is the copy that
-survives the host. The local database copy is stored on the same pool as the original.
+geoffcloud-ovh's impd also puts a copy of its database into its own backup. That copy and the ones
+[on the home server](#copies-on-the-home-server) survive the host. The local database copy is stored
+on the same pool as the original.
 
 A switch that moves the imp pin takes this copy itself, and its
 [rollback](../deployment/host-switches.md#the-checks-and-the-rollback) puts it back when the newer
@@ -83,10 +82,9 @@ database stays beside the copies with those sessions in it.
 ## Host state
 
 Some small state belongs to no cluster backup job and to nothing impd backs up: the databases of the
-atc daemon, the preview service, Pepys's sign-in server and Grafana, and the model gateway's JSON
-files. The host copies them to R2 each night, so a lost host costs what they gained since the last
-run. The repository sits in the same bucket as impd's and the R2 key writes to both, but the
-repository has its own password.
+atc daemon, Pepys's sign-in server and Grafana, and the model gateway's JSON files. The host copies
+them to R2 each night, so a lost host costs what they gained since the last run. The repository sits
+in the same bucket as impd's and the R2 key writes to both, but the repository has its own password.
 
 The run copies while the services write. Each database has its own read point, so two can differ by
 a moment. The copies exist only in memory until restic encrypts them. One missing source fails the
@@ -107,26 +105,13 @@ the files themselves. See [the runbook](../../runbooks/pc-backup.md) to restore 
 
 ## Nixie records and keys
 
-Keep nixie's encrypted records, their wrapped record keys and the original `deployment_key` together
-for recovery. Nixie uses the deployment key to unwrap the record keys. An age key opens the
-service's encrypted secrets, which hold the deployment key. Nixie's backup publisher keeps data and
-keys in separate restic repositories with separate passwords. It keeps a history of data snapshots
-and removes older key snapshots and their unused blobs. After pruning removes a forgotten record's
-key, you can still find the record in an older data snapshot, but you cannot recover it.
+Nixie keeps v2 data and keys in separate repositories with separate passwords. Recovery needs the
+matching v2 root key. Use the latest published key snapshot even for older data to preserve key
+deletions. The restored store starts held until the owner approves resuming work.
 
-By default, the restore Job picks the newest key backup set and looks for data with matching tags.
-Compare publication numbers when both snapshots have them because nixie can reuse a set number after
-a restore. A failed or unfinished publication can leave the matching data absent and cause the
-default fetch to fail. The job can fetch an explicitly chosen older data snapshot with the newest
-keys. If you choose a data snapshot whose tags place it after the key snapshot, the job refuses it
-because the data can depend on missing keys.
-
-The fetch container writes to scratch space, so it cannot alter the live volume. `nixie restore`
-takes the writer and backup locks before replacing the databases. It refuses to replace the
-databases while a server or local backup holds either lock, and the server refuses to open a pair
-left half-replaced. After a completed restore, nixie starts paused so the owner can decide when
-restored work can run again. Keep a rehearsal server away from the live impd even when it uses a
-scratch volume, because startup recovery can remove live sandboxes.
+The retained v1 claim, deployment key and repositories belong together. The two versions share a
+backup Secret name, so check the destinations before a
+[rollback](../../runbooks/nixie.md#roll-back-to-v1).
 
 ## Cluster databases and uploaded files
 

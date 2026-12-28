@@ -60,13 +60,18 @@ test('it merges an imp bump that no nixos checks run covers', () => {
   ).toStrictEqual({ action: 'merge', number: 9, head: '2222222222222222222222222222222222222222' });
 });
 
-test('it merges a nixie bump once CI passed', () => {
+test('it merges a nixie patch with green CI and auto-merge', () => {
   const pr = buildMockBumpPullRequest({
     number: 11,
     authorLogin: 'app/cloud-release-check',
     head: '3333333333333333333333333333333333333333',
     labels: ['update:patch', 'auto-merge'],
-    files: ['infra/Pulumi.prod.yaml', 'scripts/release/release-pins.json'],
+    files: [
+      'bun.lock',
+      'infra/package.json',
+      'infra/Pulumi.prod.yaml',
+      'scripts/release/release-pins.json',
+    ],
     commits: [
       {
         oid: '3333333333333333333333333333333333333333',
@@ -83,7 +88,7 @@ test('it merges a nixie bump once CI passed', () => {
   ).toStrictEqual({
     action: 'merge',
     number: 11,
-    head: '3333333333333333333333333333333333333333',
+    head: pr.head,
   });
 });
 
@@ -423,7 +428,7 @@ test('it names every file outside the pins in sorted order', () => {
   });
 
   expect(
-    decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
+    decide({ branch: 'release-check/stickybeak', appLogin: 'app/cloud-release-check', pr }),
   ).toStrictEqual({
     action: 'hold',
     number: 7,
@@ -493,7 +498,7 @@ test('it waits for checks before CI registers its check', () => {
   });
 
   expect(
-    decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
+    decide({ branch: 'release-check/stickybeak', appLogin: 'app/cloud-release-check', pr }),
   ).toStrictEqual({ action: 'hold', number: 7, reason: 'waiting for pr / checks (PR)' });
 });
 
@@ -515,7 +520,7 @@ test('it waits for a required check that was skipped', () => {
   });
 
   expect(
-    decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
+    decide({ branch: 'release-check/stickybeak', appLogin: 'app/cloud-release-check', pr }),
   ).toStrictEqual({ action: 'hold', number: 7, reason: 'waiting for pr / checks (PR)' });
 });
 
@@ -631,7 +636,7 @@ test('it merges a green bump while its own merge job runs', () => {
   });
 
   expect(
-    decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
+    decide({ branch: 'release-check/stickybeak', appLogin: 'app/cloud-release-check', pr }),
   ).toStrictEqual({
     action: 'merge',
     number: 13,
@@ -659,7 +664,7 @@ test('it merges a green bump whose earlier merge job failed', () => {
   });
 
   expect(
-    decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
+    decide({ branch: 'release-check/stickybeak', appLogin: 'app/cloud-release-check', pr }),
   ).toStrictEqual({
     action: 'merge',
     number: 13,
@@ -686,6 +691,6 @@ test('it holds a bump while a merge job of another workflow runs', () => {
   });
 
   expect(
-    decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
+    decide({ branch: 'release-check/stickybeak', appLogin: 'app/cloud-release-check', pr }),
   ).toStrictEqual({ action: 'hold', number: 13, reason: 'waiting for merge' });
 });

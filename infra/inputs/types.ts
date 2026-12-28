@@ -64,12 +64,14 @@ export interface ATCGatewayInputs {
 }
 
 interface NixieConfig {
-  // the nixie and nixie-web images of one release, each by tag and digest
+  readonly phase: 'v2';
   readonly image: string;
-  readonly webImage: string;
-
-  // the one public DNS name, which points at the host's tailnet address
   readonly hostname: string;
+  readonly ownerZone: string;
+  readonly modelGuestImage: string;
+  readonly codeImage: string;
+  readonly computerImage: string;
+  readonly drawImage: string;
 }
 
 // a nightly job that ships the backup sets nixie stages: nixie.db to the data repo and keys.db to
@@ -89,20 +91,19 @@ export interface NixieBackupInputs {
 }
 
 export interface NixieInputs {
+  readonly importedClaimUID: string;
   readonly config: NixieConfig;
   readonly secrets: {
-    // the host's age identity, which decrypts deploy/nixie/secrets.sops.yaml
-    readonly ageHostKey: Output<string>;
-
-    // git-sync's read-only deploy key for zgeoff/nixie-definitions
-    readonly definitionsDeployKey: Output<string>;
+    readonly rootKey: Output<string>;
+    readonly ownerName: Output<string>;
+    readonly capsolverKey: Output<string>;
+    readonly impdToken: Output<string>;
 
     // Pulumi's own Cloudflare token, for the certificate's DNS-01 challenge
     readonly dnsToken: Output<string>;
   };
 
-  // without it there is no backup CronJob
-  readonly backup?: NixieBackupInputs;
+  readonly backup: NixieBackupInputs;
 }
 
 interface FilesConfig {
@@ -222,6 +223,44 @@ export interface BoxxyInputs {
   readonly backup?: BoxxyBackupInputs;
 }
 
+// what stickybeak takes from the stack config
+interface StickybeakConfig {
+  // the stickybeak and stickybeak-machine images of one release, each by tag and digest; impd pulls
+  // the machine image, which each preview boots from
+  readonly image: string;
+  readonly machineImage: string;
+
+  // the name of the API and the preview links on the tailnet, served by nixie's Traefik on the
+  // host's tailnet address
+  readonly hostname: string;
+
+  // the repos that get previews
+  readonly repos: readonly StickybeakRepo[];
+}
+
+export interface StickybeakRepo {
+  // as owner/name
+  readonly name: string;
+
+  // the secrets its previews get, by their names in the server's config
+  readonly secrets?: readonly string[] | undefined;
+}
+
+export interface StickybeakInputs {
+  readonly config: StickybeakConfig;
+  readonly secrets: {
+    // the SHA-256 of each API token, as hex; the server's config holds no token
+    readonly tokenHashes: { readonly owner: Output<string>; readonly agents: Output<string> };
+
+    // the zgeoff-stickybeak App, which reads the repos and writes the preview comments
+    readonly githubApp: {
+      readonly clientID: Output<string>;
+      readonly privateKey: Output<string>;
+      readonly webhookSecret: Output<string>;
+    };
+  };
+}
+
 export interface AlertWebhook {
   readonly url: string;
 
@@ -301,9 +340,10 @@ export interface PepysInputs {
 // the secrets in impd that the Pulumi program owns, by their name in impd
 export type ImpdSecretName =
   | 'boxxy-imp-door'
+  | 'stickybeak'
   | 'pepys-telemetry'
   | 'op-connect'
-  | 'preview-model-counted'
+  | 'nixie-preview-model'
   | 'github-imp-agents'
   | 'linear-imp-agents'
   | 'gh-read'

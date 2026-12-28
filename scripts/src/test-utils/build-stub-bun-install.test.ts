@@ -30,7 +30,7 @@ test('it fails with the scenario error as bun does for a version it cannot resol
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      error: 'error: @heynixie/contract@0.9.0 failed to resolve',
+      error: 'error: @heynixie/pulumi-k8s@0.9.0 failed to resolve',
     }),
   );
 
@@ -38,7 +38,7 @@ test('it fails with the scenario error as bun does for a version it cannot resol
 
   expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toStrictEqual({
     exitCode: 1,
-    stderr: 'error: @heynixie/contract@0.9.0 failed to resolve\n',
+    stderr: 'error: @heynixie/pulumi-k8s@0.9.0 failed to resolve\n',
   });
 });
 

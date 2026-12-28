@@ -7,10 +7,17 @@
 let
   topology = import ../../topology.nix;
   atcAgents = import ../../atc-agents.nix;
+  getHostPort =
+    name: lib.findFirst (entry: entry.name == name) null (import ../../exposure.nix).entries;
   impdPort = toString topology.imp.apiPort;
   # impd's API through the host's own tailnet address
   impdTailnetPort = 7071;
   inherit (topology.tailnet.nodes.geoffcloudHome) sshPort;
+  clearBandwidthLimits = ''
+    tc qdisc del dev lan0 ingress 2>/dev/null || true
+    tc qdisc del dev lan0 root 2>/dev/null || true
+    ip link del wan-in 2>/dev/null || true
+  '';
 in
 {
   imports = [
@@ -18,19 +25,74 @@ in
     ../../modules/agent-image-build.nix
     ../../modules/atc-daemon.nix
     ../../modules/boxxy-skills.nix
+    ../../modules/bridge-relays.nix
     ../../modules/github-mirror.nix
+    ../../modules/home-copy-receiver.nix
     ../../modules/pc-backup.nix
   ];
 
   networking.hostName = "geoffcloud-home";
   networking.hostId = "c7d4190e";
 
-  # base.nix gives tag:cloud and Tailscale SSH, and the tailnet policy lets the job that switches
-  # geoffcloud log in to every tag:cloud host as root. tag:imp gets neither. OpenSSH answers on the
-  # tailnet and on the home network, by key only.
-  services.tailscale.extraUpFlags = lib.mkForce [ "--advertise-tags=${topology.tailnet.tags.imp}" ];
+  systemd.services.home-bandwidth = {
+    description = "Limit internet traffic on the home server";
+    wantedBy = [
+      "multi-user.target"
+      "sys-subsystem-net-devices-lan0.device"
+    ];
+    bindsTo = [ "sys-subsystem-net-devices-lan0.device" ];
+    after = [ "sys-subsystem-net-devices-lan0.device" ];
+    path = [ pkgs.iproute2 ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
 
-  services.openssh.ports = [ sshPort ];
+    preStart = clearBandwidthLimits;
+    script = ''
+      ip link add wan-in type ifb
+      ip link set wan-in up
+      tc qdisc add dev wan-in root cake bandwidth 60mbit ingress
+      tc qdisc add dev lan0 root handle 1: prio bands 2 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+      tc qdisc add dev lan0 parent 1:2 cake bandwidth 5mbit
+      tc qdisc add dev lan0 ingress
+
+      # Keep local transfers in the first band and redirect only internet downloads.
+      shape() {
+        local protocol=$1 pref=$2 network
+        shift 2
+        for network in "$@"; do
+          tc filter add dev lan0 parent 1: protocol "$protocol" pref "$pref" flower dst_ip "$network" classid 1:1
+          tc filter add dev lan0 ingress protocol "$protocol" pref "$pref" flower src_ip "$network" action pass
+        done
+        tc filter add dev lan0 parent 1: protocol "$protocol" pref "$((pref + 1))" matchall classid 1:2
+        tc filter add dev lan0 ingress protocol "$protocol" pref "$((pref + 1))" matchall action mirred egress redirect dev wan-in
+      }
+      shape ip 10 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 224.0.0.0/4 255.255.255.255/32
+      shape ipv6 12 fe80::/10 fc00::/7 ff00::/8
+    '';
+
+    postStop = clearBandwidthLimits;
+  };
+
+  # A tag of its own, since imps' impd nodes carry tag:imp and none of those may get an SSH rule.
+  # Tailscale SSH answers on the tailnet, where the policy lets admins in, and the job of the Main
+  # run that switches this server, as root. OpenSSH answers on the home network, by key only, the
+  # way in when the tailnet is down. --ssh is a set flag, because up flags apply only at a login, and
+  # a node already in the tailnet keeps its tag until it is changed in the admin console
+  # (docs/runbooks/home-server.md).
+  services.tailscale.extraUpFlags = lib.mkForce [
+    "--advertise-tags=${topology.tailnet.tags.cloudHome}"
+  ];
+  services.tailscale.extraSetFlags = [ "--ssh" ];
+
+  # Tailscale SSH takes port 22 of the tailnet address and ignores keys, so the nightly copy and the
+  # PC's backups, whose keys each run one command, reach OpenSSH on a second port
+  # (docs/runbooks/home-copy.md, docs/runbooks/pc-backup.md)
+  services.openssh.ports = [
+    22
+    sshPort
+  ];
   users.users.root.openssh.authorizedKeys.keyFiles = [ ../../keys/zgeoff-agent.pub ];
 
   networking.firewall = {
@@ -39,10 +101,14 @@ in
     # OpenSSH answers on the home network too, by key only, so the server can be reached when the
     # tailnet can't
     interfaces.lan0 = {
-      allowedTCPPorts = [ sshPort ];
+      allowedTCPPorts = [ 22 ];
       allowedUDPPorts = [ topology.tailnet.directPort ];
     };
   };
+
+  # A tap on the case's power button does nothing, because a cat can reach it. Holding the button
+  # still cuts the power, which the motherboard does by itself.
+  services.logind.settings.Login.HandlePowerKey = "ignore";
 
   # imp-host's container inherits these resolvers. A public one keeps its lookups off the home
   # router, which the rules below close to it.
@@ -86,6 +152,25 @@ in
       CapabilityBoundingSet = "";
     };
   };
+
+  # The sessions' reads from 1Password Connect, their telemetry to pepys ingest and their calls to
+  # the stickybeak API, all on geoffcloud. The broker inside imp-host can't use the host's tailnet
+  # address, so it dials these relays on Podman's bridge, on the ports that geoffcloud's own have,
+  # and each one dials geoffcloud's relay for this server.
+  services.bridge-relays =
+    let
+      relay = name: remoteName: {
+        inherit (getHostPort name) port interface;
+        address = topology.podman.bridgeAddress;
+        allowedSubnet = topology.podman.subnet;
+        target = "${topology.tailnet.nodes.geoffcloud.address}:${toString (getHostPort remoteName).port}";
+      };
+    in
+    {
+      onepassword-connect-relay = relay "onepassword-connect-relay" "onepassword-connect-home-relay";
+      pepys-ingest-relay = relay "pepys-ingest-relay" "pepys-ingest-home-relay";
+      stickybeak-relay = relay "stickybeak-relay" "stickybeak-home-relay";
+    };
 
   boot.zfs.extraPools = [ "bulk" ];
 
@@ -150,21 +235,52 @@ in
     };
     defaultTarget = "geoffcloud-home";
     inherit (atcAgents) authProfiles;
-    agents.claude = {
-      auth = atcAgents.claudeAuth // {
-        profiles = [
+    agents =
+      let
+        claudeProfiles = [
           "claude"
           "github"
           "linear"
+          "op-connect"
+          "pepys-telemetry"
+          "stickybeak"
           "codex"
+          "files-upload"
         ];
+        claudeEnv = atcAgents.noArtifactEnv // atcAgents.uploadEnv;
+        everySkill = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
+      in
+      atcAgents.buildBoxxyAgents {
+        inherit (atcAgents) claudeAuth claudeSettings;
+        inherit claudeProfiles claudeEnv;
+      }
+      // {
+        claude = {
+          auth = atcAgents.claudeAuth // {
+            profiles = claudeProfiles;
+          };
+          settings = atcAgents.claudeSettings;
+          env = claudeEnv;
+          skills = everySkill;
+        };
+        codex = {
+          auth.profiles = [
+            "codex"
+            "github"
+            "pepys-telemetry"
+            "stickybeak"
+          ];
+          skills = everySkill;
+        };
       };
-      settings = atcAgents.claudeSettings;
-      env = atcAgents.noArtifactEnv;
-      skills = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
+    # the clients that geoffcloud's daemon lets in, through the atc gateway or straight from the
+    # owner's machines
+    principals = {
+      "0hpE6styFKfCcbWrvigzCp9HbZU5nVgY".targets = [ "geoffcloud-home" ];
+      "service:boxxy".targets = [ "geoffcloud-home" ];
+      "service:nixie".targets = [ "geoffcloud-home" ];
+      "service:wringer-ro".targets = [ "geoffcloud-home" ];
     };
-    # the client ID that the owner's machines present, as at geoffcloud's daemon
-    principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY".targets = [ "geoffcloud-home" ];
   };
 
   # the shared skills that each session above loads
@@ -187,6 +303,12 @@ in
     clientPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHBa/wayQ2m7Z2T2XbLOjs1mB+LCvoSvqx4KlSmXJIfD pc-backup";
   };
 
+  # keeps geoffcloud-ovh's nightly copy, still encrypted, on bulk (docs/runbooks/home-copy.md)
+  services.home-copy-receiver = {
+    enable = true;
+    senderPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDbt+Rvlm04XcwDY4APCxb2XiKU7hjJK+vb7K9cVh+kY home-copy";
+  };
+
   # 36 GiB of 2 MiB pages for imps: 12 agent imps at their 3 GiB maximum
   boot.kernel.sysctl."vm.nr_hugepages" = 18432;
 
@@ -195,6 +317,13 @@ in
   boot.kernelParams = [ "zfs.zfs_arc_max=${toString (8192 * 1024 * 1024)}" ];
 
   environment.systemPackages = with pkgs; [
+    # a patched copy for `atc daemon id`; the service runs the unpatched release
+    (callPackage ../../packages/atc-interactive.nix {
+      atc = callPackage ../../packages/atc.nix { };
+    })
+    # copy-impd-db-host and restore-impd-db, which a switch that moves imp runs
+    # (scripts/switch-geoffcloud.sh)
+    (callPackage ../../packages/impd-db-tools { })
     efibootmgr
     git
     gptfdisk

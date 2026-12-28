@@ -8,6 +8,7 @@ import { releaseRegistry } from './release-registry.ts';
 export function planPinTable(
   records: readonly ReleaseRecord[],
   files: Readonly<Record<string, string>>,
+  releaseCommit?: string,
 ): string | Error {
   const text = files[pinTableFile];
   const table = text === undefined ? {} : parsePinTable(text);
@@ -19,7 +20,31 @@ export function planPinTable(
   const takenRecords = text === undefined ? releaseRegistry : records;
   const taken = collectTakenValues(takenRecords, files);
 
-  return taken instanceof Error ? taken : renderTable({ ...table, ...taken });
+  if (taken instanceof Error) {
+    return taken;
+  }
+
+  if (taken['nixie'] === undefined) {
+    return renderTable({ ...table, ...taken });
+  }
+
+  const commit = releaseCommit ?? table['nixie']?.['commit'];
+
+  if (commit === undefined || !/^[a-f0-9]{40}$/u.test(commit)) {
+    return new Error('set nixie.commit from the selected v2 release before writing the table');
+  }
+
+  const seed = table['nixie'];
+  const service = taken['nixie'];
+
+  if (
+    releaseCommit === undefined &&
+    (seed?.['version'] !== service?.['version'] || seed?.['digest'] !== service?.['digest'])
+  ) {
+    return new Error('seed nixie version, digest and commit together from the selected release');
+  }
+
+  return renderTable({ ...table, ...taken, nixie: { ...taken['nixie'], commit } });
 }
 
 function collectTakenValues(

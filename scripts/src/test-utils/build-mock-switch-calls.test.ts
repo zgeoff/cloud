@@ -99,3 +99,22 @@ test('it names the failed system and commit in a rollback', () => {
     `activate-system --roll-back ${calls.built} abc ; status=$?;`,
   );
 });
+
+test('it builds the calls of the home server for its target', () => {
+  const calls = buildMockSwitchCalls({
+    host: 'root@home.test',
+    home: '/h',
+    nixImage: 'nix:1',
+    target: 'geoffcloud-home',
+  });
+
+  expect({
+    built: calls.built,
+    checks: calls.checks,
+    copy: calls.copyDatabase('abcdef012').at(-1),
+  }).toStrictEqual({
+    built: '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-home-26.05.test',
+    checks: [calls.images, calls.pool, calls.startImp, calls.atcDaemon],
+    copy: 'COPY_IMPD_DB_ALLOW_UNMOUNTED=1 copy-impd-db-host pre-abcdef0',
+  });
+});

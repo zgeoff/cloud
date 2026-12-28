@@ -109,16 +109,17 @@ last token in use until it expires.
 
 ## Run a brokered smoke turn
 
-1. Sign in through the gateway with `read`, `spawn`, `transcript` and `kill` access to `geoffcloud`.
-   You need `kill` to remove the session you start with `spawn`. Ask the owner to complete browser
-   sign-in if needed. Call `atc_spawn_options_get`. Expect an available `geoffcloud` target and
-   `brokerAuth: true` for both the target and Claude, with `geoffcloud` in Claude's `spawnTargets`.
+1. Sign in through the gateway with `read`, `spawn`, `transcript` and `kill` access to
+   `geoffcloud-ovh`. You need `kill` to remove the session you start with `spawn`. Ask the owner to
+   complete browser sign-in if needed. Call `atc_spawn_options_get`. Expect an available
+   `geoffcloud` target and `brokerAuth: true` for both the target and Claude, with `geoffcloud` in
+   Claude's `spawnTargets`.
 2. Use a reviewed public checkout pinned to a commit with no project hooks. Claude can use the
    workspace's project settings and hooks once you trust the workspace. Get the owner's approval to
    create a fresh imp, run one Claude turn and destroy the test imp and its files. Call
-   `atc_session_spawn` with daemon and target `geoffcloud`, agent `claude`, `detached: true` and a
-   Git workspace. Set `trustClonedWorkspace: true` and omit `cwd`. Use a unique name and idempotency
-   key for the run.
+   `atc_session_spawn` with daemon `geoffcloud-ovh`, target `geoffcloud`, agent `claude`,
+   `detached: true` and a Git workspace. Set `trustClonedWorkspace: true` and omit `cwd`. Use a
+   unique name and idempotency key for the run.
 
    Ask Claude to write `gateway-smoke-ok` to `gateway-smoke.txt`, run `cat gateway-smoke.txt`, then
    run `gh api user --jq .login`. Expect a session in the checkout. Record its ID and imp name

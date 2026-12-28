@@ -17,7 +17,7 @@ test('it refuses two daemons whose names make the same rule name', () => {
 test('it gives each daemon a rule, which reaches an agent only for a critical daemon', () => {
   const rules = buildGrafanaRules({
     atcDaemons: [
-      { name: 'geoffcloud', address: '100.69.47.33:8415', alertSeverity: 'critical' },
+      { name: 'geoffcloud-ovh', address: '100.69.47.33:8415', alertSeverity: 'critical' },
       { name: 'home-pc', address: '100.67.122.120:8415', alertSeverity: 'warning' },
     ],
   });
@@ -27,15 +27,21 @@ test('it gives each daemon a rule, which reaches an agent only for a critical da
       .filter((rule): rule is WatchedRule => rule.name.startsWith('ATCDaemonUnreachable'))
       .map((rule) => pick(rule, ['name', 'folder', 'acts'])),
   ).toStrictEqual([
-    { name: 'ATCDaemonUnreachableGeoffcloud', folder: 'services', acts: 'agent' },
+    { name: 'ATCDaemonUnreachableGeoffcloudOvh', folder: 'services', acts: 'agent' },
     { name: 'ATCDaemonUnreachableHomePc', folder: 'services', acts: 'none' },
   ]);
 });
 
 test('it leaves out the nixie rules when no readiness URL is set', () => {
   expect(buildGrafanaRules().map((rule) => rule.name)).not.toIncludeAnyMembers([
-    'NixieTurnsFailing',
+    'NixieUnavailable',
     'NixieDegraded',
-    'NixieDefinitionsStale',
   ]);
+});
+
+test('it watches availability and degraded health for the unified service', () => {
+  const rules = buildGrafanaRules({ nixieReadinessURL: 'http://example.test/ready' });
+  const names = rules.map((rule) => rule.name).filter((name) => name.startsWith('Nixie'));
+
+  expect(names).toStrictEqual(['NixieUnavailable', 'NixieDegraded']);
 });

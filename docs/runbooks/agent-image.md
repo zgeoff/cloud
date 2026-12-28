@@ -45,16 +45,20 @@ sessions would lose work. See
 
 ## Bun versions
 
-Keep every Bun that a zgeoff repository pins in its `.bun-version` installed in the agent image. The
-release check's `bun-pins` job fails when a public repository that is neither archived nor a fork
-pins one that the image lacks. The job cannot read a private repository, so when a private
-repository moves to a Bun that the image lacks, add that version yourself.
+Keep every Bun that a zgeoff repository pins in its `.bun-version` installed in the agent image, so
+a session runs the Bun that its checkout pins. The release check's `bun-pins` job fails when a
+public repository that is neither archived nor a fork pins one that the image lacks. The job cannot
+read a private repository, so when a private repository moves to a Bun that the image lacks, add
+that version yourself.
 
 1. Read the `bun-linux-x64.zip` line of the release's `SHASUMS256.txt`, at
    `https://github.com/oven-sh/bun/releases/download/bun-v<version>/SHASUMS256.txt`.
 2. In `images/agent/Dockerfile`, add a `BUN_<NAME>_VERSION` and `BUN_<NAME>_SHA256` pair, and name
-   it in the `RUN` loop below them. Leave `BUN_VERSION`, which `/opt/bun/default` links to, until
-   `@noslop/cli` names another Bun in its `engines`.
+   it in the `RUN` loop below them. Change `BUN_VERSION`, which `/opt/bun/default` links to, only to
+   follow the Bun in the `engines` of `@noslop/cli`. The `stickybeak` CLI runs on
+   `BUN_NEXT_VERSION`, so keep that pin at a version its `engines` accept. After your pull request
+   merges, expect the `test-agent-image` job of the `Main` run to pass. It builds the image, and the
+   build fails on a download that doesn't match its checksum.
 
 ## `AgentImageBuildFailed`
 

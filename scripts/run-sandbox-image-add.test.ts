@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'bun:test';
+import { join } from 'node:path';
 import { createImpClient } from '@impz/client';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { runSandboxImageAdd } from './run-sandbox-image-add.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 import { startScriptsImpd } from './src/test-utils/start-scripts-impd.ts';
@@ -373,5 +375,149 @@ test('it exits 2 when the Job leaves out its environment', async () => {
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     ['run-sandbox-image-add: IMPD_URL and NIXIE_SECRETS_FILE must be set\n'],
+  ]);
+});
+
+test('it verifies the pre-staged model and adds only the three pinned release images', async () => {
+  const ctx = setupTest();
+  const directory = createTempDir('sandbox-mounted-');
+  const tokenPath = join(directory.path, 'impd-token');
+
+  await Bun.write(tokenPath, `${ctx.impd.token}\n`);
+
+  const model = `oven/bun:1.5.0-slim@sha256:${'1'.repeat(64)}`;
+
+  const manifest = {
+    model,
+    code: `ghcr.io/zgeoff/nixie-code@sha256:${'2'.repeat(64)}`,
+    computer: `ghcr.io/zgeoff/nixie-computer@sha256:${'3'.repeat(64)}`,
+    draw: `ghcr.io/zgeoff/nixie-render@sha256:${'4'.repeat(64)}`,
+  };
+
+  for (const ref of Object.values(manifest)) {
+    ctx.impd.stubImage(ref, { digest: ref.slice(ref.indexOf('@') + 1) });
+  }
+
+  await ctx.impd.client.images.add({ name: 'nixie-model-guest-111111111111', ref: model });
+
+  const runner = buildStubRunner((call) =>
+    call.argv.join(' ') === 'nixie sandbox-manifest'
+      ? { stdout: JSON.stringify(manifest) }
+      : undefined,
+  );
+
+  const result = await runSandboxImageAdd({
+    env: {
+      IMPD_URL: ctx.impd.url,
+      NIXIE_IMPD_TOKEN_PATH: tokenPath,
+      NIXIE_EXPECTED_SANDBOX_IMAGES: JSON.stringify({
+        model,
+        code: manifest.code.replace('@', ':0.7.2@'),
+        computer: manifest.computer.replace('@', ':0.7.2@'),
+        draw: manifest.draw.replace('@', ':0.7.2@'),
+      }),
+    },
+    run: runner.run,
+    createImpClient,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(result).toBe(0);
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual([['nixie', 'sandbox-manifest']]);
+
+  expect(ctx.impd.calls).toStrictEqual([
+    'images/list',
+    `images/add nixie-code-222222222222 ${manifest.code}`,
+    `images/add nixie-computer-333333333333 ${manifest.computer}`,
+    `images/add nixie-render-444444444444 ${manifest.draw}`,
+    'images/list',
+  ]);
+
+  expect(ctx.printErr.mock.calls).toStrictEqual([]);
+  expect(ctx.printOut.mock.calls.flat().join('')).not.toContain(ctx.impd.token);
+});
+
+test('it adds nothing if the v2 model guest has not been staged', async () => {
+  const ctx = setupTest();
+  const directory = createTempDir('sandbox-mounted-');
+  const tokenPath = join(directory.path, 'impd-token');
+
+  await Bun.write(tokenPath, ctx.impd.token);
+
+  const manifest = JSON.stringify({
+    model: `oven/bun:1.5.0-slim@sha256:${'1'.repeat(64)}`,
+    code: `ghcr.io/zgeoff/nixie-code@sha256:${'2'.repeat(64)}`,
+    computer: `ghcr.io/zgeoff/nixie-computer@sha256:${'3'.repeat(64)}`,
+    draw: `ghcr.io/zgeoff/nixie-render@sha256:${'4'.repeat(64)}`,
+  });
+
+  const runner = buildStubRunner(() => ({ stdout: manifest }));
+
+  const result = await runSandboxImageAdd({
+    env: {
+      IMPD_URL: ctx.impd.url,
+      NIXIE_IMPD_TOKEN_PATH: tokenPath,
+      NIXIE_EXPECTED_SANDBOX_IMAGES: manifest,
+    },
+    run: runner.run,
+    createImpClient,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(result).toBe(1);
+  expect(ctx.impd.calls).toStrictEqual(['images/list']);
+
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    ['run-sandbox-image-add: pre-stage the pinned Bun model guest in impd first\n'],
+  ]);
+});
+
+test('it fails before any command when the v2 mounted token is missing', async () => {
+  const ctx = setupTest();
+  const runner = buildStubRunner();
+
+  const result = await runSandboxImageAdd({
+    env: {
+      IMPD_URL: ctx.impd.url,
+      NIXIE_IMPD_TOKEN_PATH: '/nonexistent/impd-token',
+      NIXIE_EXPECTED_SANDBOX_IMAGES: '{}',
+    },
+    run: runner.run,
+    createImpClient,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(result).toBe(1);
+  expect(runner.calls).toStrictEqual([]);
+  expect(ctx.impd.calls).toStrictEqual([]);
+});
+
+test('it keeps manifest diagnostics out of v2 Job logs', async () => {
+  const ctx = setupTest();
+  const tokenPath = join(createTempDir('sandbox-mounted-').path, 'impd-token');
+
+  await Bun.write(tokenPath, ctx.impd.token);
+
+  const runner = buildStubRunner(() => ({ exitCode: 1, stderr: ctx.impd.token }));
+
+  const result = await runSandboxImageAdd({
+    env: {
+      IMPD_URL: ctx.impd.url,
+      NIXIE_IMPD_TOKEN_PATH: tokenPath,
+      NIXIE_EXPECTED_SANDBOX_IMAGES: '{}',
+    },
+    run: runner.run,
+    createImpClient,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(result).toBe(1);
+
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    ['run-sandbox-image-add: cannot read v2 sandbox manifest\n'],
   ]);
 });

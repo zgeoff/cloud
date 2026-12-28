@@ -67,7 +67,7 @@ test('it fails naming the one bad artifact', async () => {
       {
         args: [],
         stdout:
-          '{"version":"8.21.0","artifacts":{"bad":[{"id":"img-01a2","kind":"image","name":"pv-base","parts":[{"part":"disk","problem":"missing"}]}],"badCount":1}}\n',
+          '{"version":"8.21.0","artifacts":{"bad":[{"id":"img-01a2","kind":"image","name":"base","parts":[{"part":"disk","problem":"missing"}]}],"badCount":1}}\n',
       },
     ],
   });
@@ -78,7 +78,7 @@ test('it fails naming the one bad artifact', async () => {
     exitCode: 1,
     stdout: '',
     stderr:
-      "impd's image pv-base has its disk missing\nre-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)\n",
+      "impd's image base has its disk missing\nre-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)\n",
   });
 
   expect(

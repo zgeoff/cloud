@@ -7,6 +7,33 @@ import { getReleaseRecord } from '../src/test-utils/get-release-record.ts';
 import { network } from '../src/test-utils/network.ts';
 import { readReleaseValues } from './read-release-values.ts';
 
+test.each([
+  { message: 'no assets match the file pattern', lastTag: 'v0.185.2', error: 'release not found' },
+  { message: 'HTTP 503', lastTag: 'v0.185.1', error: 'HTTP 503' },
+])('it reports the download failure at $lastTag after $message', async (scenario) => {
+  const stub = buildStubRunner(
+    (call) =>
+      call.argv[2] === 'download' && call.argv[3] === 'v0.185.1'
+        ? { exitCode: 1, stderr: scenario.message }
+        : undefined,
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/nixie': [{ tag: 'v0.185.2' }, { tag: 'v0.185.1' }, { tag: 'v0.185.0' }],
+      },
+    }),
+  );
+
+  const read = await readReleaseValues({
+    record: getReleaseRecord('nixie'),
+    version: '0.185.2',
+    pinned: ['0.185.0'],
+    run: stub.run,
+  });
+
+  expect(read).toStrictEqual(new Error(scenario.error));
+  expect(stub.calls.at(-1)?.argv).toContain(scenario.lastTag);
+});
+
 test('it reads an atc release SHA256SUMS for a sums source', async () => {
   const stub = buildStubRunner(
     buildStubReleaseGH({
@@ -125,40 +152,6 @@ test('it fails an imp release whose plugin asset lists no digest', async () => {
       'the release lists no sha256 digest for pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz',
     ),
   );
-});
-
-test('it reads the nixie digests and flags from the notes for a release-notes source', async () => {
-  const stub = buildStubRunner(
-    buildStubReleaseGH({
-      releases: {
-        'zgeoff/nixie': [
-          {
-            tag: 'v0.32.0',
-            notes: `## Migrations\n\n- 0009 adds an index\n\n## Images\n\n- \`ghcr.io/zgeoff/nixie@sha256:${'5'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie-web@sha256:${'6'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie-backup@sha256:${'7'.repeat(64)}\`\n`,
-          },
-          { tag: 'v0.31.0', notes: '## Images\n' },
-        ],
-      },
-    }),
-  );
-
-  const read = await readReleaseValues({
-    record: getReleaseRecord('nixie'),
-    version: '0.32.0',
-    pinned: ['0.31.0', '0.31.0'],
-    run: stub.run,
-  });
-
-  expect(read).toStrictEqual({
-    values: {
-      digests: {
-        nixie: `sha256:${'5'.repeat(64)}`,
-        'nixie-web': `sha256:${'6'.repeat(64)}`,
-        'nixie-backup': `sha256:${'7'.repeat(64)}`,
-      },
-    },
-    flags: ['migrations'],
-  });
 });
 
 test('it reads the auto-mode package from the npm registry for an npm-tarball source', async () => {

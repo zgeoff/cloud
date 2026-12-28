@@ -47,8 +47,8 @@ const nixieModelSecretNames = [
 export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef): ImpdTokenSpec[] {
   return [
     {
-      // the atc daemon's token: glm, then each secret that an auth profile of the daemon names in
-      // nixos/hosts/geoffcloud/configuration.nix
+      // the atc daemon's token: glm, each secret that an auth profile of the daemon names in
+      // nixos/hosts/geoffcloud/configuration.nix, and stickybeak's, for the agents' sessions
       name: 'atc-cloud',
       scope: 'manage',
       imps: ['harness-*'],
@@ -62,6 +62,8 @@ export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef)
         getRef('gh-read'),
         getRef('gh-build'),
         'codex-chatgpt',
+        'files-upload',
+        getRef('stickybeak'),
       ],
     },
     {
@@ -70,12 +72,6 @@ export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef)
       imps: ['nixie-*'],
       grantable: [...nixieModelSecretNames],
       imageRefPrefix: 'ghcr.io/zgeoff/nixie-',
-    },
-    {
-      name: 'preview',
-      scope: 'manage',
-      imps: ['pv-*'],
-      grantable: ['gh', getRef('preview-model-counted')],
     },
     { name: 'agent-image-build', scope: 'manage' },
   ];

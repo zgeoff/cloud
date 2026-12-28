@@ -20,13 +20,13 @@ async function setupTest() {
   const ci = ciSchema.parse(Bun.YAML.parse(ciText));
   const main = jobsSchema.parse(Bun.YAML.parse(mainText));
 
-  const listing = await $`git ls-files --cached --others --exclude-standard`.cwd(root).text();
+  const listing = await $`git ls-files -z --cached --others --exclude-standard`.cwd(root).text();
 
   return {
     ci,
     jobs: main.jobs,
     root,
-    files: listing.split('\n').filter(Boolean),
+    files: listing.split('\0').filter(Boolean),
   };
 }
 
@@ -43,6 +43,31 @@ test('it gives each job that pick-tests gates an entry in ci.yml, and each entry
   });
 
   expect(gated.toSorted()).toStrictEqual(Object.keys(ctx.ci['slow-tests']).toSorted());
+});
+
+test('it installs the Pulumi CLI in no workflow through pulumi/actions, which needs a version list from raw.githubusercontent.com', async () => {
+  const ctx = await setupTest();
+
+  const usesSchema = z.object({ uses: z.string().optional() });
+  const stepsSchema = z.object({ steps: z.array(usesSchema).optional() });
+  const workflowSchema = z.object({ jobs: z.record(z.string(), usesSchema.and(stepsSchema)) });
+
+  const used = ctx.files
+    .filter((file) => /^\.github\/workflows\/[^/]+\.ya?ml$/u.test(file))
+    .flatMap((file) => {
+      const text = readFileSync(join(ctx.root, file), 'utf8');
+      const workflow = workflowSchema.parse(Bun.YAML.parse(text));
+      const jobs = Object.values(workflow.jobs);
+      const steps = [...jobs, ...jobs.flatMap((job) => job.steps ?? [])];
+
+      // GitHub resolves an action's owner and name in any case
+      return steps.map((step) => `${file}: ${(step.uses ?? '').toLowerCase()}`);
+    });
+
+  expect({
+    pulumiActions: used.filter((entry) => entry.includes(': pulumi/actions@')),
+    readsCheckout: used.some((entry) => entry.includes(': actions/checkout@')),
+  }).toStrictEqual({ pulumiActions: [], readsCheckout: true });
 });
 
 test('it lists only paths that match a file of the checkout', async () => {

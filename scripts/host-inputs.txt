@@ -9,8 +9,8 @@
 # The flake and its modules. The checks only test the host, and no system holds them.
 nixos
 :(exclude)nixos/checks
-# the home server's own files, which its operator switches by hand. host-inputs.test.ts fails when
-# another host's file names one of the modules here
+# the home server's own files, which decide only its system (home-inputs.txt).
+# host-inputs.test.ts fails when another host's file names one of the modules here
 :(exclude)nixos/hosts/geoffcloud-home
 :(exclude)nixos/modules/github-mirror.nix
 :(exclude)nixos/modules/github-mirror.sh
@@ -18,7 +18,6 @@ nixos
 # the shared constants that nixos/topology.nix and nixos/exposure.nix read
 packages/topology
 # the services whose packages the host builds from source
-packages/preview
 packages/git-mirror
 # the Onidel provider that the drift check runs, and the lock file that the services' dependencies
 # come from

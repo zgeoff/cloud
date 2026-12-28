@@ -35,7 +35,7 @@ export const impRecord: ReleaseRecord = {
       },
     },
 
-    // the agent image builds on imp-base, and the host's preview service boots its imps from it
+    // the agent image builds on imp-base
     {
       id: 'imp-base',
       title: 'the imp-base image (`images/agent/Dockerfile`)',
@@ -43,11 +43,6 @@ export const impRecord: ReleaseRecord = {
         {
           file: 'images/agent/Dockerfile',
           pattern: String.raw`^FROM ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)@(?<digest>sha256:[0-9a-f]{64})$`,
-          parts: { version, digest: { kind: 'digest', image: 'imp-base' } },
-        },
-        {
-          file: 'nixos/hosts/geoffcloud/configuration.nix',
-          pattern: String.raw`^ {4}impRegistryImage = "ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)@(?<digest>sha256:[0-9a-f]{64})";$`,
           parts: { version, digest: { kind: 'digest', image: 'imp-base' } },
         },
       ],

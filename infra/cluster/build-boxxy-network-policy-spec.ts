@@ -1,14 +1,7 @@
 import type { input } from '@pulumi/kubernetes/types';
 import { topology } from '@zgeoff/cloud-topology';
 import { boxxyDoorPort, boxxyLabels, boxxyPort } from './build-boxxy-spec.ts';
-import { cloudflaredPeer } from './build-pepys-network-policy-specs.ts';
-
-// one peer with both selectors: as two peers, they would admit every pod of the namespace; nixie's
-// Traefik chart sets the label
-const nixieTraefikPeer: input.networking.v1.NetworkPolicyPeer = {
-  namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'nixie-ingress' } },
-  podSelector: { matchLabels: { 'app.kubernetes.io/name': 'traefik' } },
-};
+import { cloudflaredPeer, nixieTraefikPeer } from './build-pepys-network-policy-specs.ts';
 
 // The NodePort's callers, hq's deploy runner among them, by their tailnet addresses: netfilter runs
 // FORWARD, where kube-router filters, before the masquerade in POSTROUTING.
@@ -22,8 +15,8 @@ export function buildBoxxyNetworkPolicySpec(
   return {
     podSelector: { matchLabels: boxxyLabels },
 
-    // egress keeps the namespace's deny of the tailnet: the server reaches GitHub, Anthropic and
-    // OpenAI on the internet
+    // this policy leaves egress alone: the namespace's deny of the tailnet holds, the server reaches
+    // GitHub, Anthropic and OpenAI on the internet, and a policy of its own opens impd's listener
     policyTypes: ['Ingress'],
 
     // nixie's Traefik carries the tailnet route, and k3s binds the NodePort to the tailnet range

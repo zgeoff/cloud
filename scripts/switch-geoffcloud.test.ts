@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
-import { createTempDir } from '@zgeoff/testing/fs';
+import { createTempDir, writeTreeFiles } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
 import { buildMockSwitchCalls } from './src/test-utils/build-mock-switch-calls.ts';
 import { buildMockSystemManifest } from './src/test-utils/build-mock-system-manifest.ts';
@@ -45,6 +45,7 @@ async function setupTest() {
   // the script and what it runs, untracked, as the check and the build ignore untracked files
   await Promise.all(
     [
+      'check-atc-daemon-unit.sh',
       'check-hugetlb-pool.sh',
       'check-imp-pin.sh',
       'check-imp-start.sh',
@@ -56,8 +57,12 @@ async function setupTest() {
       'host/read-system-manifest.sh',
       'nix-image.sh',
       'print-geoffcloud-address.sh',
+      'pull-image.sh',
       'stop-ordinary-page-imps.sh',
       'switch-geoffcloud.sh',
+      'switch-target.sh',
+      'top-up-hugetlb-pool.sh',
+      'wait-for-impd.sh',
     ].map((name) => copyFile(join(import.meta.dir, name), join(clone, 'scripts', name))),
   );
 
@@ -65,7 +70,7 @@ async function setupTest() {
 
   await writeFile(
     join(clone, 'packages', 'topology', 'constants.json'),
-    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"}}}}\n',
+    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}},"atc":{"daemonPort":8415}}\n',
   );
 
   // a docker and an ssh that answer nothing, until a test names its answers
@@ -98,6 +103,11 @@ async function setupTest() {
           '100.64.0.7      STREAM 100.64.0.7\n100.64.0.7      DGRAM  \n100.64.0.7      RAW    \n',
       },
       {
+        args: ['ahostsv4', '100.64.0.8'],
+        stdout:
+          '100.64.0.8      STREAM 100.64.0.8\n100.64.0.8      DGRAM  \n100.64.0.8      RAW    \n',
+      },
+      {
         args: ['ahostsv4', 'other.test'],
         stdout:
           '100.64.0.2      STREAM other.test\n100.64.0.2      DGRAM  \n100.64.0.2      RAW    \n',
@@ -124,6 +134,7 @@ async function setupTest() {
       'paste',
       'rm',
       'sed',
+      'sleep',
       'sort',
       'tail',
       'tar',
@@ -137,6 +148,13 @@ async function setupTest() {
     buildSaw,
     nixImage,
     calls,
+    homeCalls: buildMockSwitchCalls({
+      host: 'root@100.64.0.8',
+      home,
+      nixImage,
+      hostAddress: '100.64.0.8',
+      target: 'geoffcloud-home',
+    }),
     git: async (cwd: string, args: readonly string[]) => {
       const stdout = await runGit(cwd, gitEnv, args);
 
@@ -145,6 +163,69 @@ async function setupTest() {
     commit: (files: Readonly<Record<string, string>>) => createSwitchCommit(clone, gitEnv, files),
   };
 }
+
+test('it checks the applied v2 health and starts the pinned model guest before and after a switch', async () => {
+  const ctx = await setupTest();
+  const commit = await ctx.commit({ 'nixos/marker': 'committed\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  const digest = `0123456789ab${'0'.repeat(52)}`;
+  const start = ctx.calls.buildStartImp('nixie-model-guest-0123456789ab', 512);
+
+  createStubBin(ctx.stubDirectory, 'ssh', {
+    answers: [
+      {
+        args: ctx.calls.nixie.slice(1),
+        stdout: '{"status":"ready"}',
+      },
+      {
+        args: ctx.calls.manifest.slice(1),
+        stdout: JSON.stringify({ model: `oven/bun:1.5.0-slim@sha256:${digest}` }),
+      },
+      { args: ctx.calls.images.slice(1), stdout: '{"artifacts":{"bad":[],"badCount":0}}\n' },
+      { args: ctx.calls.pool.slice(1), stdout: '0\n' },
+      { args: start.slice(1) },
+      { args: ctx.calls.activation(commit).slice(1) },
+      { args: ctx.calls.readCurrent.slice(1), stdout: `${ctx.calls.built}\n` },
+      { args: ctx.calls.listFailedUnits.slice(1) },
+      { args: ctx.calls.impdAnswers.slice(1) },
+    ],
+  });
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      `== build ${commit.slice(0, 7)}`,
+      `built ${ctx.calls.built}`,
+      '== copy to root@100.64.0.7',
+      '== check root@100.64.0.7 before the switch',
+      '== nixie v2 ready',
+      '== impd reports no bad artifact',
+      '== root@100.64.0.7 configures no hugetlb pool',
+      '== switch root@100.64.0.7',
+      `== root@100.64.0.7 runs ${ctx.calls.built}`,
+      '== nixie v2 ready',
+      '== impd reports no bad artifact',
+      '== root@100.64.0.7 configures no hugetlb pool',
+      `== deployed/host moved to ${commit}`,
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+
+  const calls = readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory);
+
+  expect(calls.filter((call) => call.includes(start.at(-1) ?? ''))).toStrictEqual([start, start]);
+});
 
 test('it activates the store path its build printed', async () => {
   const ctx = await setupTest();
@@ -166,8 +247,7 @@ test('it activates the store path its build printed', async () => {
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -187,12 +267,12 @@ test('it activates the store path its build printed', async () => {
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -202,6 +282,7 @@ test('it activates the store path its build printed', async () => {
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -209,6 +290,7 @@ test('it activates the store path its build printed', async () => {
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -257,8 +339,7 @@ test('it moves deployed host from an earlier commit to the switched one', async 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -278,12 +359,12 @@ test('it moves deployed host from an earlier commit to the switched one', async 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -293,6 +374,7 @@ test('it moves deployed host from an earlier commit to the switched one', async 
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -300,6 +382,7 @@ test('it moves deployed host from an earlier commit to the switched one', async 
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -331,8 +414,7 @@ test("it copies impd's database before it changes the host when the commits move
       copyDatabase: { commit, stdout: 'copy: /root/imp-db-backups/pre\n' },
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -352,6 +434,7 @@ test("it copies impd's database before it changes the host when the commits move
   );
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -360,6 +443,7 @@ test("it copies impd's database before it changes the host when the commits move
     ctx.calls.activation(commit, earlier, '/root/imp-db-backups/pre'),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -386,8 +470,7 @@ test("it stops with nothing switched, saying how to go on, when impd's database 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -405,6 +488,7 @@ test("it stops with nothing switched, saying how to go on, when impd's database 
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -435,8 +519,7 @@ test('it stops with nothing switched when the copy names no folder that a rollba
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -454,6 +537,7 @@ test('it stops with nothing switched when the copy names no folder that a rollba
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -484,8 +568,7 @@ test('it switches with no database copy when IMP_SKIP_DB_COPY is 1', async () =>
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -502,6 +585,7 @@ test('it switches with no database copy when IMP_SKIP_DB_COPY is 1', async () =>
   expect(result.stdout).toInclude("== made no copy of impd's database (IMP_SKIP_DB_COPY=1)\n");
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -509,6 +593,7 @@ test('it switches with no database copy when IMP_SKIP_DB_COPY is 1', async () =>
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -536,8 +621,7 @@ test("it copies impd's database when it cannot read an imp pin", async () => {
       copyDatabase: { commit, stdout: 'copy: /root/imp-db-backups/pre\n' },
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -553,6 +637,7 @@ test("it copies impd's database when it cannot read an imp pin", async () => {
   expect(result.exitCode).toBe(0);
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -561,6 +646,7 @@ test("it copies impd's database when it cannot read an imp pin", async () => {
     ctx.calls.activation(commit, earlier, '/root/imp-db-backups/pre'),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -594,8 +680,7 @@ test('it fails naming the command that moves deployed host when origin refuses t
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -615,12 +700,12 @@ test('it fails naming the command that moves deployed host when origin refuses t
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -635,6 +720,7 @@ test('it fails naming the command that moves deployed host when origin refuses t
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -642,6 +728,7 @@ test('it fails naming the command that moves deployed host when origin refuses t
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -747,8 +834,7 @@ test("it hands the host's lock the commit deployed host named before the build",
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -768,12 +854,12 @@ test("it hands the host's lock the commit deployed host named before the build",
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -783,6 +869,7 @@ test("it hands the host's lock the commit deployed host named before the build",
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -790,6 +877,7 @@ test("it hands the host's lock the commit deployed host named before the build",
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -820,8 +908,7 @@ test("it fails with the host's refusal and how to get past it when the host reco
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -844,7 +931,7 @@ test("it fails with the host's refusal and how to get past it when the host reco
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -858,6 +945,7 @@ test("it fails with the host's refusal and how to get past it when the host reco
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -906,8 +994,7 @@ test('it leaves a tag that a newer switch moved during the activation, and fails
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -927,12 +1014,12 @@ test('it leaves a tag that a newer switch moved during the activation, and fails
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -947,6 +1034,7 @@ test('it leaves a tag that a newer switch moved during the activation, and fails
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -954,6 +1042,7 @@ test('it leaves a tag that a newer switch moved during the activation, and fails
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -981,8 +1070,7 @@ test('it prints the failed units the host reports after the switch', async () =>
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1002,13 +1090,13 @@ test('it prints the failed units the host reports after the switch', async () =>
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
       'alloy.service loaded failed failed Alloy',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -1018,6 +1106,7 @@ test('it prints the failed units the host reports after the switch', async () =>
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1025,6 +1114,7 @@ test('it prints the failed units the host reports after the switch', async () =>
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -1050,8 +1140,7 @@ test('it builds the checked commit when the checkout is edited during the build'
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1071,12 +1160,12 @@ test('it builds the checked commit when the checkout is edited during the build'
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -1086,6 +1175,7 @@ test('it builds the checked commit when the checkout is edited during the build'
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1093,6 +1183,7 @@ test('it builds the checked commit when the checkout is edited during the build'
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1127,8 +1218,7 @@ test('it never builds an untracked file', async () => {
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1148,12 +1238,12 @@ test('it never builds an untracked file', async () => {
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -1163,6 +1253,7 @@ test('it never builds an untracked file', async () => {
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1170,6 +1261,7 @@ test('it never builds an untracked file', async () => {
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1209,8 +1301,7 @@ test('it builds the checked commit when a commit lands after the check', async (
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1230,12 +1321,12 @@ test('it builds the checked commit when a commit lands after the check', async (
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${checked}`,
@@ -1246,6 +1337,7 @@ test('it builds the checked commit when a commit lands after the check', async (
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ['git-moved-head'],
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1253,6 +1345,7 @@ test('it builds the checked commit when a commit lands after the check', async (
     ctx.calls.activation(checked),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1289,7 +1382,11 @@ test('it builds and never copies with build only', async () => {
     stderr: '',
   });
 
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([ctx.calls.build]);
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
+    ctx.calls.build,
+  ]);
+
   expect(readdirSync(join(ctx.tempDirectory, 'tmp'))).toStrictEqual([]);
 });
 
@@ -1337,14 +1434,13 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [
         {
           stdout:
-            '{"version":"8.21.0","artifacts":{"bad":[{"id":"img-01a2","kind":"image","name":"pv-base","parts":[{"part":"disk","problem":"missing"}]}],"badCount":1}}\n',
+            '{"version":"8.21.0","artifacts":{"bad":[{"id":"img-01a2","kind":"image","name":"base","parts":[{"part":"disk","problem":"missing"}]}],"badCount":1}}\n',
         },
       ],
       pool: [{ stdout: '0\n' }],
@@ -1363,18 +1459,18 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
     ].join('\n'),
     stderr: [
-      "impd's image pv-base has its disk missing",
+      "impd's image base has its disk missing",
       "re-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)",
-      "impd's image pv-base has its disk missing",
+      "impd's image base has its disk missing",
       "re-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)",
       `the checks after the switch to ${commit.slice(0, 7)} failed; no rollback, the checks failed before the switch too`,
       '',
@@ -1382,6 +1478,7 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1389,6 +1486,7 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1419,8 +1517,7 @@ test('it fails the switch naming both counts, with no rollback, when the hugetlb
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1440,11 +1537,11 @@ test('it fails the switch naming both counts, with no rollback, when the hugetlb
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '',
     ].join('\n'),
@@ -1457,6 +1554,7 @@ test('it fails the switch naming both counts, with no rollback, when the hugetlb
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1464,6 +1562,7 @@ test('it fails the switch naming both counts, with no rollback, when the hugetlb
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1491,8 +1590,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1522,7 +1620,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 reserved its whole hugetlb pool: 10240 pages',
       '== stop order on root@100.64.0.7: teapot, anvil',
@@ -1531,7 +1629,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
       '== stopped 2 imps; each keeps its disk and needs a cold boot at its next use',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 reserved its whole hugetlb pool: 10240 pages',
       `== deployed/host moved to ${commit}`,
@@ -1541,6 +1639,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1552,6 +1651,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1582,8 +1682,7 @@ test('it never activates and stops no imp while an image builder runs on 4 kib p
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1605,7 +1704,7 @@ test('it never activates and stops no imp while an image builder runs on 4 kib p
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -1618,6 +1717,7 @@ test('it never activates and stops no imp while an image builder runs on 4 kib p
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1653,8 +1753,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1680,7 +1779,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== stop order on root@100.64.0.7: anvil, teapot',
       '== stop anvil: its running guest is on 4 KiB pages',
@@ -1688,7 +1787,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
       '== stopped 2 imps; each keeps its disk and needs a cold boot at its next use',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '',
     ].join('\n'),
@@ -1701,6 +1800,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1712,6 +1812,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1742,18 +1843,15 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
         {
-          stdout:
-            '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
         },
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1774,20 +1872,20 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
     ].join('\n'),
     stderr: [
-      'nixie is not ready after 30 tries: imp_host: impd refused the client',
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       `== roll back root@100.64.0.7 from ${commit.slice(0, 7)}`,
       `the checks after the switch to ${commit.slice(0, 7)} failed; rolled back to ${earlier.slice(0, 7)}, which passes the checks`,
       '',
@@ -1795,6 +1893,7 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1802,8 +1901,10 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1834,8 +1935,7 @@ test('it rolls back to the previous system and fails when impd starts no imp aft
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1857,15 +1957,15 @@ test('it rolls back to the previous system and fails when impd starts no imp aft
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -1880,6 +1980,7 @@ test('it rolls back to the previous system and fails when impd starts no imp aft
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1887,8 +1988,10 @@ test('it rolls back to the previous system and fails when impd starts no imp aft
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1925,18 +2028,15 @@ test("it records the copy it took of impd's database with the activation, for th
       },
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
         {
-          stdout:
-            '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
         },
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1957,6 +2057,7 @@ test("it records the copy it took of impd's database with the activation, for th
   );
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -1965,8 +2066,10 @@ test("it records the copy it took of impd's database with the activation, for th
     ctx.calls.activation(commit, earlier, copy),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -1991,8 +2094,7 @@ test('it switches the host that the environment names', async () => {
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -2021,12 +2123,12 @@ test('it switches the host that the environment names', async () => {
       `built ${ctx.calls.built}`,
       '== copy to root@other.test',
       '== check root@other.test before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@other.test configures no hugetlb pool',
       '== switch root@other.test',
       `== root@other.test runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@other.test configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -2036,6 +2138,7 @@ test('it switches the host that the environment names', async () => {
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    calls.inspectImage,
     calls.build,
     calls.resolve,
     calls.copy,
@@ -2043,6 +2146,7 @@ test('it switches the host that the environment names', async () => {
     calls.activation(commit),
     calls.readCurrent,
     calls.listFailedUnits,
+    ...calls.settle,
     ...calls.checks,
   ]);
 });
@@ -2214,7 +2318,10 @@ test('it builds with build only when deployed host names a commit that main lack
     stderr: '',
   });
 
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([ctx.calls.build]);
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
+    ctx.calls.build,
+  ]);
 
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
@@ -2324,7 +2431,7 @@ test('it never builds outside a git checkout', async () => {
   await mkdir(loose);
 
   await Promise.all(
-    ['switch-geoffcloud.sh', 'nix-image.sh'].map((name) =>
+    ['switch-geoffcloud.sh', 'nix-image.sh', 'switch-target.sh'].map((name) =>
       copyFile(join(ctx.clone, 'scripts', name), join(loose, name)),
     ),
   );
@@ -2374,7 +2481,11 @@ test('it never switches after a failed build', async () => {
     stderr: ["error: builder for '/nix/store/x.drv' failed with exit code 1", ''].join('\n'),
   });
 
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([ctx.calls.build]);
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
+    ctx.calls.build,
+  ]);
+
   expect(readdirSync(join(ctx.tempDirectory, 'tmp'))).toStrictEqual([]);
 });
 
@@ -2407,13 +2518,12 @@ test('it never switches when docker cannot reach its daemon', async () => {
 
   const stdout = `== build ${commit.slice(0, 7)}\n`;
 
-  // docker 28.0.4, on CI's ubuntu-24.04 runner image 20261004, and 29.7.2 word the error
-  // differently, and set -e passes docker's status through
+  // docker 28 words the error as its daemon client always has, and 29.8.2 as it did on 2026-12-26
   expect(result).toBeOneOf([
     {
-      exitCode: 125,
+      exitCode: 1,
       stdout,
-      stderr: `docker: Cannot connect to the Docker daemon at unix://${socket}. Is the docker daemon running?\n\nRun 'docker run --help' for more information\n`,
+      stderr: `Cannot connect to the Docker daemon at unix://${socket}. Is the docker daemon running?\n`,
     },
     {
       exitCode: 1,
@@ -2422,7 +2532,10 @@ test('it never switches when docker cannot reach its daemon', async () => {
     },
   ]);
 
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([ctx.calls.build]);
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
+  ]);
+
   expect(readdirSync(join(ctx.tempDirectory, 'tmp'))).toStrictEqual([]);
 });
 
@@ -2448,7 +2561,10 @@ test('it never switches when the build prints no system path', async () => {
     stderr: ['the build printed no system path: warning: x', ''].join('\n'),
   });
 
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([ctx.calls.build]);
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
+    ctx.calls.build,
+  ]);
 });
 
 test('it never activates when the copy fails', async () => {
@@ -2481,6 +2597,7 @@ test('it never activates when the copy fails', async () => {
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -2553,6 +2670,7 @@ test.each([
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    calls.inspectImage,
     calls.build,
     calls.resolve,
   ]);
@@ -2616,6 +2734,7 @@ test('it copies to the first address the runner resolves for the host', async ()
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    calls.inspectImage,
     calls.build,
     calls.resolve,
     calls.copy,
@@ -2675,11 +2794,11 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
       '',
     ].join('\n'),
     stderr: [
-      'nixie is not ready after 30 tries: no report from nixie-0: ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
-      "cannot read an image to start an imp on from nixie's sandbox manifest",
+      "cannot read the v2 model guest from nixie's sandbox manifest",
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       `the activation of ${commit.slice(0, 7)} failed with exit 255; no rollback, the checks failed before the switch too`,
       '',
@@ -2687,6 +2806,7 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    calls.inspectImage,
     calls.build,
     calls.resolve,
     calls.copy,
@@ -2724,8 +2844,7 @@ test('it rolls back to the previous system and fails when switch to configuratio
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -2750,11 +2869,11 @@ test('it rolls back to the previous system and fails when switch to configuratio
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -2770,12 +2889,14 @@ test('it rolls back to the previous system and fails when switch to configuratio
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -2806,8 +2927,7 @@ test("it exits 75 with no hint and no rollback while another switch holds the ho
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -2830,7 +2950,7 @@ test("it exits 75 with no hint and no rollback while another switch holds the ho
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -2840,6 +2960,7 @@ test("it exits 75 with no hint and no rollback while another switch holds the ho
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -2878,12 +2999,10 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
         {
-          stdout:
-            '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
         },
@@ -2909,7 +3028,7 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -2920,7 +3039,7 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
     stderr: [
       'warning: the following units failed: atc-daemon.service',
       `== roll back root@100.64.0.7 from ${commit.slice(0, 7)}`,
-      'nixie is not ready after 30 tries: imp_host: impd refused the client',
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       `the activation of ${commit.slice(0, 7)} failed with exit 4; rolled back to ${earlier.slice(0, 7)}, which still fails the checks`,
       '',
     ].join('\n'),
@@ -2933,12 +3052,14 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
   );
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -2969,8 +3090,7 @@ test('it fails naming the exit of a rollback whose own activation fails', async 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -2998,7 +3118,7 @@ test('it fails naming the exit of a rollback whose own activation fails', async 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -3014,6 +3134,7 @@ test('it fails naming the exit of a rollback whose own activation fails', async 
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3048,8 +3169,7 @@ test('it rolls back and fails when the connection drops as it reads the system t
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3072,11 +3192,11 @@ test('it rolls back and fails when the connection drops as it reads the system t
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -3090,6 +3210,7 @@ test('it rolls back and fails when the connection drops as it reads the system t
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3097,6 +3218,7 @@ test('it rolls back and fails when the connection drops as it reads the system t
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3127,8 +3249,7 @@ test('it rolls back to the previous system and fails when the host runs another 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3150,11 +3271,11 @@ test('it rolls back to the previous system and fails when the host runs another 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -3167,6 +3288,7 @@ test('it rolls back to the previous system and fails when the host runs another 
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3174,6 +3296,7 @@ test('it rolls back to the previous system and fails when the host runs another 
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3202,8 +3325,7 @@ test('it switches and moves the tag when listing the failed units fails', async 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3223,12 +3345,12 @@ test('it switches and moves the tag when listing the failed units fails', async 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -3238,6 +3360,7 @@ test('it switches and moves the tag when listing the failed units fails', async 
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3245,6 +3368,7 @@ test('it switches and moves the tag when listing the failed units fails', async 
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3279,8 +3403,7 @@ test('it activates the revision under the lock with the held commit and leaves t
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3302,12 +3425,12 @@ test('it activates the revision under the lock with the held commit and leaves t
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== root@100.64.0.7 runs ${commit.slice(0, 7)}`,
@@ -3325,6 +3448,7 @@ test('it activates the revision under the lock with the held commit and leaves t
   expect(sent).toStrictEqual([script]);
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3334,6 +3458,7 @@ test('it activates the revision under the lock with the held commit and leaves t
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3388,6 +3513,7 @@ test('it holds a new system with another kernel, naming the kernel', async () =>
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3450,6 +3576,7 @@ test('it holds a new system whose nftables unit and fstab change, naming each on
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3510,6 +3637,7 @@ test('it holds a new system that no longer starts tailscaled at boot, naming the
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3580,6 +3708,7 @@ test('it holds when diff cannot compare the manifests', async () => {
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3637,6 +3766,7 @@ test("it holds when the system's manifest cannot be read", async () => {
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3671,8 +3801,7 @@ test("it copies impd's database after the holds when an unattended revision move
       copyDatabase: { commit, stdout: 'copy: /root/imp-db-backups/pre\n' },
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3694,14 +3823,14 @@ test("it copies impd's database after the holds when an unattended revision move
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       "== copy impd's database on root@100.64.0.7",
       'copy: /root/imp-db-backups/pre',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== root@100.64.0.7 runs ${commit.slice(0, 7)}`,
@@ -3711,6 +3840,7 @@ test("it copies impd's database after the holds when an unattended revision move
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3721,6 +3851,7 @@ test("it copies impd's database after the holds when an unattended revision move
     ctx.calls.activation(commit, recorded, '/root/imp-db-backups/pre'),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -3747,8 +3878,7 @@ test('it holds an unattended revision that moves the imp pin, copying nothing, w
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"unavailable","parts":{"backup":{"isReady":false,"reason":"the last backup is late"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           exitCode: 1,
         },
       ],
@@ -3764,13 +3894,14 @@ test('it holds an unattended revision that moves the imp pin, copying nothing, w
   expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
     exitCode: 3,
     stderr: [
-      'nixie is not ready after 30 tries: backup: the last backup is late',
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       'held: the switch moves imp, and the checks failed before it, so a failed switch would not roll back; the next push tries again',
       '',
     ].join('\n'),
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3806,8 +3937,7 @@ test("it fails with the host's status, and rolls nothing back, when the host ref
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3832,7 +3962,7 @@ test("it fails with the host's status, and rolls nothing back, when the host ref
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -3842,6 +3972,7 @@ test("it fails with the host's status, and rolls nothing back, when the host ref
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3886,18 +4017,15 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
         {
-          stdout:
-            '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
         },
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3924,20 +4052,20 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
     ].join('\n'),
     stderr: [
-      'nixie is not ready after 30 tries: imp_host: impd refused the client',
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       `== roll back root@100.64.0.7 from ${commit.slice(0, 7)}`,
       `the checks after the switch to ${commit.slice(0, 7)} failed; rolled back to ${recorded.slice(0, 7)}, which passes the checks`,
       '',
@@ -3951,6 +4079,7 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
   );
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -3960,8 +4089,10 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -4071,8 +4202,7 @@ test('it builds the revision it is given while the checkout stays on another bra
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -4094,12 +4224,12 @@ test('it builds the revision it is given while the checkout stays on another bra
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== root@100.64.0.7 runs ${commit.slice(0, 7)}`,
@@ -4109,6 +4239,7 @@ test('it builds the revision it is given while the checkout stays on another bra
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
@@ -4118,6 +4249,7 @@ test('it builds the revision it is given while the checkout stays on another bra
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -4140,4 +4272,422 @@ test('it fails with a usage error when it gets no revision or no held commit', a
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
+});
+
+test('it switches the home server with its own build, checks and tag', async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/home`]);
+
+  const commit = await ctx.commit({ 'nixos/marker': 'home\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '18432\n18432\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      activate: { commit, expected: earlier },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  // a GEOFFCLOUD_HOST in the operator's shell must not send the home server's system to geoffcloud
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home', GEOFFCLOUD_HOST: 'root@100.64.0.7' },
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      `== build ${commit.slice(0, 7)}`,
+      `built ${ctx.homeCalls.built}`,
+      '== copy to root@100.64.0.8',
+      '== check root@100.64.0.8 before the switch',
+      '== impd reports no bad artifact',
+      '== root@100.64.0.8 reserved its whole hugetlb pool: 18432 pages',
+      '== atc-daemon is active and listens',
+      '== switch root@100.64.0.8',
+      `== root@100.64.0.8 runs ${ctx.homeCalls.built}`,
+      '== impd reports no bad artifact',
+      '== root@100.64.0.8 reserved its whole hugetlb pool: 18432 pages',
+      '== atc-daemon is active and listens',
+      `== deployed/home moved to ${commit}`,
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.homeCalls.inspectImage,
+    ctx.homeCalls.build,
+    ctx.homeCalls.resolve,
+    ctx.homeCalls.copy,
+    ...ctx.homeCalls.mounts,
+    ...ctx.homeCalls.checks,
+    ctx.homeCalls.activation(commit, earlier),
+    ctx.homeCalls.readCurrent,
+    ctx.homeCalls.listFailedUnits,
+    ...ctx.homeCalls.settle,
+    ...ctx.homeCalls.checks,
+  ]);
+
+  const tags = await ctx.git(ctx.origin, ['tag', '--list', 'deployed/*']);
+  const deployedHome = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/home']);
+
+  expect({ tags, deployedHome }).toStrictEqual({ tags: 'deployed/home', deployedHome: commit });
+});
+
+test("it reserves the rest of the home server's short pool after the activation", async () => {
+  const ctx = await setupTest();
+  const commit = await ctx.commit({ 'nixos/marker': 'home\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [
+        { stdout: '18432\n18432\n' },
+        { stdout: '18222\n18432\n' },
+        { stdout: '18432\n18432\n' },
+      ],
+      topUpPool: { pages: 18_432 },
+      atcDaemon: [{ stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      activate: { commit },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(-7)).toStrictEqual([
+    ctx.homeCalls.impdAnswers,
+    ctx.homeCalls.pool,
+    ctx.homeCalls.topUpPool(18_432),
+    ...ctx.homeCalls.checks,
+  ]);
+});
+
+test("it copies the home server's database before a switch that moves the imp pin", async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/home`]);
+
+  const commit = await ctx.commit({
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/1234abcd";\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  const copy = `/root/imp-db-backups/pre-${commit.slice(0, 7)}-20261008T120000`;
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '18432\n18432\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      copyDatabase: { commit, stdout: `copy: ${copy} (73728 bytes, mode 600)\n` },
+      activate: { commit, expected: earlier, copy },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(6, 12)).toStrictEqual([
+    ...ctx.homeCalls.checks,
+    ctx.homeCalls.copyDatabase(commit),
+    ctx.homeCalls.activation(commit, earlier, copy),
+  ]);
+});
+
+test('it rolls the home server back when its atc daemon is down after the switch', async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/home`]);
+
+  const commit = await ctx.commit({ 'nixos/marker': 'home\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '18432\n18432\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }, { stdout: 'failed\n0\n' }, { stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      activate: { commit, expected: earlier },
+      rollBack: { commit },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: [
+      "atc-daemon.service on root@100.64.0.8 is 'failed', not active",
+      `== roll back root@100.64.0.8 from ${commit.slice(0, 7)}`,
+      `the checks after the switch to ${commit.slice(0, 7)} failed; rolled back to ${earlier.slice(0, 7)}, which passes the checks`,
+      '',
+    ].join('\n'),
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(-7)).toStrictEqual([
+    ctx.homeCalls.rollback(commit),
+    ...ctx.homeCalls.settle,
+    ...ctx.homeCalls.checks,
+  ]);
+
+  const deployedHome = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/home']);
+
+  expect(deployedHome).toBe(earlier);
+});
+
+// The command the switch sends for a rollback, run against the real activate-system.sh, under a
+// systemd-run that gives the unit only the variables it is named, as systemd does
+test("it gives the home server's rollback restore impd's dataset on the pool fast", async () => {
+  const ctx = await setupTest();
+
+  const host = join(ctx.tempDirectory, 'host');
+  const failed = join(host, 'failed-system');
+  const previous = join(host, 'previous-system');
+  const restoreSaw = join(host, 'restore-saw');
+  const hostBin = join(host, 'bin');
+
+  await writeTreeFiles(host, {
+    'state/switches': `abc1234 ${failed}\n`,
+    'state/previous': `def5678 ${previous}\n`,
+    'state/impd-copy': '/root/imp-db-backups/pre-abc1234-20261008T120000\n',
+  });
+
+  await mkdir(join(failed, 'sw', 'bin'), { recursive: true });
+  await mkdir(join(previous, 'bin'), { recursive: true });
+  await mkdir(hostBin, { recursive: true });
+
+  await writeFile(
+    join(failed, 'sw', 'bin', 'restore-impd-db'),
+    `#!/bin/sh\necho "$IMPD_DATASET $*" > '${restoreSaw}'\n`,
+    { mode: 0o755 },
+  );
+
+  await writeFile(join(previous, 'bin', 'switch-to-configuration'), '#!/bin/sh\n', { mode: 0o755 });
+
+  await writeFile(
+    join(hostBin, 'systemd-run'),
+    [
+      '#!/bin/bash',
+      'passed=()',
+      'while [ "$1" != bash ]; do',
+      '  if [ "$1" = -E ]; then shift; if [ -v "$1" ]; then declare -n ref="$1"; passed+=("$1=$ref"); fi; fi',
+      '  shift',
+      'done',
+      `exec /usr/bin/env -i "\${passed[@]}" STATE_DIR='${host}/state' LOCK_FILE='${host}/lock' PROFILE='${host}/profile' "$@"`,
+      '',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+
+  await Promise.all(
+    ['nix-env', 'journalctl'].map((name) =>
+      writeFile(join(hostBin, name), '#!/bin/sh\n', { mode: 0o755 }),
+    ),
+  );
+
+  const sent = ctx.homeCalls.rollback('abc1234').at(-1) ?? '';
+  const command = join(host, 'command.sh');
+
+  await writeFile(
+    command,
+    `export PATH='${hostBin}':"$PATH"\n${sent.replace(ctx.homeCalls.built, failed)}\n`,
+  );
+
+  const activate = await Bun.file(join(import.meta.dir, 'host', 'activate-system.sh')).text();
+
+  const result = await runBashScript({
+    tempDirectory: ctx.tempDirectory,
+    stubDirectory: ctx.stubDirectory,
+    script: command,
+    args: [],
+    commands: ['bash', 'cat', 'date', 'dirname', 'flock', 'mkdir', 'rm', 'tail'],
+    env: {},
+    stdin: activate,
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  const saw = await Bun.file(restoreSaw).text();
+
+  expect(saw).toBe(
+    `fast/imp --roll-back /root/imp-db-backups/pre-abc1234-20261008T120000 ${previous}\n`,
+  );
+});
+
+test('it refuses an unknown target before anything runs', async () => {
+  const ctx = await setupTest();
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-laptop' },
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      "switch-target: SWITCH_TARGET must be geoffcloud or geoffcloud-home, not 'geoffcloud-laptop'\n",
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
+});
+
+test('it switches the home server unattended, and leaves its tag to the job', async () => {
+  const ctx = await setupTest();
+  const recorded = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${recorded}:refs/tags/deployed/home`]);
+
+  const commit = await ctx.commit({ 'nixos/marker': 'home\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '18432\n18432\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      readRunningManifest: { stdout: buildMockSystemManifest() },
+      readNewManifest: { stdout: buildMockSystemManifest() },
+      activate: { commit, expected: recorded },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: ['--unattended', commit, recorded],
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  const deployedHome = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/home']);
+
+  expect(deployedHome).toBe(recorded);
+});
+
+test('it switches nothing on the home server when a boot partition is not mounted', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commit({ 'nixos/marker': 'home\n' });
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  // mountpoint exits non-zero for a folder that is no mount
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: { mounts: [{}, { exitCode: 32 }] },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr:
+      '/boot-fallback is not mounted on root@100.64.0.8, or could not be checked, so nothing switched; mount it, then switch again (docs/runbooks/home-server.md)\n',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(-2)).toStrictEqual(
+    ctx.homeCalls.mounts,
+  );
 });

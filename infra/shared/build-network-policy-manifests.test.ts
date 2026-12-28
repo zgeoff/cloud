@@ -29,6 +29,7 @@ test('it gives every namespace the egress deny, kube-system and default included
     'nixie-ingress',
     'observability',
     'onepassword',
+    'stickybeak',
   ]);
 });
 
@@ -43,7 +44,8 @@ test('it places each allow in the namespace of the pods it selects', () => {
     ['observability', 'imp-health-probe-egress'],
     ['nixie', 'nixie-egress'],
     ['nixie', 'nixie-sandbox-images-egress'],
-    ['ingress', 'cloudflared-egress'],
+    ['boxxy', 'boxxy-egress'],
+    ['stickybeak', 'stickybeak-egress'],
     ['pepys', 'egress-deny-all'],
     ['pepys', 'pepys-garage-egress'],
     ['pepys', 'pepys-s2-egress'],

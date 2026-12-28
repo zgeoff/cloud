@@ -282,6 +282,8 @@ const mintGrantable = [
   'gh-read',
   'gh-build',
   'codex-chatgpt',
+  'files-upload',
+  'stickybeak',
 ];
 
 function createImpToken(state: HostState) {

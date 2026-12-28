@@ -29,6 +29,8 @@ export function buildMockInstallEnv(
     NOSLOP_GITHUB_APP_ID: '737373',
     NOSLOP_GITHUB_APP_PRIVATE_KEY: 'noslop-key',
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '818181',
+    BOXXY_IMPD_URL: 'https://impd.example.test',
+    BOXXY_IMPD_TOKEN: 'impd-token-8888',
     BOXXY_IMP_AUDIENCE: 'boxxy.imp.example',
     BOXXY_IMP_ISSUERS: JSON.stringify([
       {

@@ -35,23 +35,24 @@ dependency's tags. The release check stops if a version line it reads is missing
 no listed version tag matches. After the release check finds a version, the writer starts each bump
 from a clean tree so a failed update cannot leave edits in another dependency's PR.
 
-Look up the inputs to update for each dependency and the sources of their values in the release
-registry. Use the checksum for the exact asset the build downloads and the digest for the exact
-image it pulls. The writer rejects missing values and keeps a pin if its reported version is newer.
-For a versioned pin at the target, the writer rejects a different checksum or digest. If a GitHub
-release appears before npm serves that version, the npm reader fails the current bump. A later poll
-can retry the bump.
+Look up the inputs to update for each dependency and the sources of their values in the
+[release registry](../../../scripts/release/release-registry.ts). Use the checksum for the exact
+asset the build downloads and the digest for the exact image it pulls. The writer rejects missing
+values and keeps a pin if its reported version is newer. For a versioned pin at the target, the
+writer rejects a different checksum or digest. If a GitHub release appears before npm serves that
+version, the npm reader fails the current bump. A later poll can retry the bump.
 
 ## Pins and locks
 
 Keep inputs that must agree in the same bump. Update the imp host image with the NixOS module locked
 to the release commit. Update the imp Pulumi package with the plugin that runs the host's drift
 check. If the package and plugin disagree, the release check reports the older version so a bump can
-bring both to the same release. Update the Nixie contract, Pulumi kit and images together so callers
-can follow the deployed release. Leave those package updates to the release check so a separate
-Renovate bump cannot split the pairings. In the agent image, update the noslop package version and
-`NOSLOP_VERSION` together, and the boxxy CLI package version and `BOXXY_CLI_VERSION` together,
-because the build checks that the version in each package manifest matches its argument.
+bring both to the same release. Update the Nixie Pulumi kit with the Nixie images. Leave those
+package updates to the release check so a separate Renovate bump cannot split the pairings. In the
+agent image, update the noslop package version and `NOSLOP_VERSION` together, the boxxy CLI package
+version and `BOXXY_CLI_VERSION` together, and the stickybeak CLI package version and
+`STICKYBEAK_CLI_VERSION` together, because the build checks that the version in each package
+manifest matches its argument.
 
 The bump writer refuses a missing or ambiguous pin line before it writes the plan. The writer
 derives the checked-in pin table from the build and deployment inputs. Use `check:release-pins`
@@ -61,6 +62,10 @@ requested package versions. Run Bun in the lock's own project to use the release
 lets named packages update on release day. The writer regenerates the restore Jobs when their backup
 image pin changes so they use the image selected by the stack. When a lock step returns an error,
 the writer restores the edited pins, the pin table and the registered lock files.
+
+Update the stickybeak server, the machine image its previews boot from and the CLI in the agent
+image together, because they ship from one release. When the release reaches GitHub before npm
+serves the CLI, the whole bump fails until a later poll.
 
 Update the Pepys host binary, the deployment's `@pepys/*` packages and its Bun lock together so the
 cloud image builds from one Pepys release.
@@ -100,8 +105,10 @@ head even if the base changes the diff.
 
 The app sets the version label from the largest version increase across the pins that advance. Patch
 and minor bumps can merge on green checks. Major bumps require review, as do pre-1.0 minor bumps by
-default. A dependency can opt in to automatic merges for pre-1.0 minor bumps, as Codex does. imp
-opts in to automatic merges for every release, majors and prereleases included, because the
+default. A dependency can opt in to automatic merges for pre-1.0 minor bumps, as Codex, Pepys and
+stickybeak do, and for major bumps, as stickybeak does because a bad release breaks only previews.
+
+imp opts in to automatic merges for every release, majors and prereleases included, because the
 [host switch](./host-switches.md#the-checks-and-the-rollback) can roll back a release that fails the
 checks after the switch. For Nixie, the bot expects an explicit statement of no migrations in the
 target and listed intervening releases. The bot holds the PR if migration information is missing.

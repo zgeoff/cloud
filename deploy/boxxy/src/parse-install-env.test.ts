@@ -56,6 +56,7 @@ test('it reads each caller token, the Apps, the read App and the repos', () => {
         ],
         imps: [],
       },
+      impd: { url: 'https://impd.example.test', token: 'impd-token-8888' },
       claudeToken: 'claude-token-6666',
       noslopApp: {
         id: '737373',
@@ -82,6 +83,8 @@ test.each([
   'BOXXY_ATC_SKILLS_ROOT',
   'CLAUDE_CODE_OAUTH_TOKEN',
   'NOSLOP_GITHUB_APP_PRIVATE_KEY',
+  'BOXXY_IMPD_URL',
+  'BOXXY_IMPD_TOKEN',
   'BOXXY_IMP_AUDIENCE',
   'BOXXY_IMP_ISSUERS',
   'BOXXY_IMP_CALLERS',
@@ -115,7 +118,7 @@ test.each([
 
   expect(parsed).toStrictEqual({
     kind: 'refused',
-    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMPD_URL to impd's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
   });
 });
 
@@ -161,6 +164,7 @@ test('it reads the public door when both door variables are set', () => {
         issuers: [expect.any(Object)],
         imps: [],
       },
+      impd: { url: 'https://impd.example.test', token: 'impd-token-8888' },
       claudeToken: 'claude-token-6666',
       noslopApp: { id: '737373', privateKey: 'noslop-key', installationID: '818181' },
     },
@@ -182,7 +186,7 @@ test.each([
 
   expect(parsed).toStrictEqual({
     kind: 'refused',
-    message: `the boxxy server can't read these variables: BOXXY_DOOR_PUBLIC_URL. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+    message: `the boxxy server can't read these variables: BOXXY_DOOR_PUBLIC_URL. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMPD_URL to impd's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
   });
 });
 
@@ -210,7 +214,7 @@ test.each([
 
   expect(parsed).toStrictEqual({
     kind: 'refused',
-    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMPD_URL to impd's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
   });
 });
 
@@ -252,6 +256,20 @@ test.each([
 
   expect(parsed).toStrictEqual({
     kind: 'refused',
-    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMPD_URL to impd's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+  });
+});
+
+test.each([
+  ['is no URL', 'impd.example.test'],
+  ['uses http', 'http://impd.example.test'],
+  ['has a path', 'https://impd.example.test/rpc'],
+  ['carries a sign-in', 'https://user@impd.example.test'],
+])('it refuses an impd address that %s, and quotes neither it nor the token', (_, value) => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data', { BOXXY_IMPD_URL: value }));
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't read these variables: BOXXY_IMPD_URL. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMPD_URL to impd's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
   });
 });

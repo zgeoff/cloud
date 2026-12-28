@@ -72,23 +72,54 @@ imp on unnamed, and the server refuses that call. The apply and the server both 
 to `owner`, which only the owner token and a passkey sign-in act as. See
 [Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
 
+Grafana's MCP server reads Grafana with a token of the `mcp-viewer` service account, whose role is
+Viewer, and runs with its write tools off. The owner mints the token by hand, and Pulumi passes it
+to the pod in a Kubernetes Secret and keeps it encrypted in the stack's state. The server asks its
+own callers for no token, because the host admits only home-pc to it. Any process on home-pc can
+therefore read Grafana's dashboards, metrics and logs, and the owner accepts this. To replace the
+token, see
+[Rotate or recover Grafana's MCP token](../../runbooks/observe.md#rotate-or-recover-grafanas-mcp-token).
+
+stickybeak takes API calls with the owner's or the agents' bearer token, and its config holds only
+the SHA-256 of each. Each token can call every procedure. An agent session on geoffcloud-ovh or the
+home server calls the API at `stickybeak.imp.internal` with no token of its own, and impd's broker
+adds the agents' token. Any device on the tailnet can open a preview link, and an imp can't reach
+the tailnet, so an agent can't open one. stickybeak reaches impd with a token that manages only the
+`previews` project. Pulumi creates the token and mounts it in the pod. See
+[Operate stickybeak](../../runbooks/stickybeak.md).
+
+A preview's imp gets only the impd secrets that its repo's entry in `stickybeak.repos` names. With
+`nixie-preview-model`, the broker adds nixie's model credential to the preview's requests to
+`api.anthropic.com`, so the preview never holds the key, but anything that runs in it can spend on
+that credential. [Model spend](../compute/model-spend.md) says what limits that spend.
+
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
 `boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the
-atc daemon's principal `service:boxxy` limits it to the `geoffcloud` target. The owner sees every
-session it starts in atc.
+principal `service:boxxy` limits it to the one imp target of each cloud server's atc daemon. The
+owner sees every session it starts in atc.
 
-Each process step, which runs a script and no agent, and each noslop review run as the server's own
-user in its pod, so any code there can read the server's variables through `/proc/1/environ`. A
-session that the atc plug-in starts runs on the atc daemon's host, outside the pod, and can't read
-them. Those variables hold the caller tokens, the keys of the boxxy, noslop and `zgeoff-agents`
-GitHub Apps, the atc service token and the Claude token.
+The boxxy server can run noslop's review as a process in the pod, or through a worker that runs each
+review in an imp on geoffcloud-ovh, and hq's flow picks which. The worker reaches impd with the
+`boxxy-reviews` token, which Pulumi makes and passes to the pod in its Secret. The token manages
+only the `reviews` project, and can grant only `gh-read`, `codex-chatgpt` and `claude-setup-token`.
+Each review's imp gets those three as broker grants, so it holds none of their values. Like every
+impd token, this one also reads impd's list of secrets, which holds each secret's name and hosts and
+an OAuth secret's sign-in claims, and impd records no audit entry for that read. Any code in the pod
+can read the token, and so run imps in `reviews` that use all three secrets. The owner accepts this.
+
+Each process step, which runs a script and no agent, and each `noslop-review` process run as the
+server's own user in its pod, so any code there can read the server's variables through
+`/proc/1/environ`. A session that the atc plug-in starts runs on the atc daemon's host, outside the
+pod, and can't read them. Those variables hold the caller tokens, the keys of the boxxy, noslop and
+`zgeoff-agents` GitHub Apps, the atc service token, the `boxxy-reviews` impd token and the Claude
+token.
 
 The server mints its read-only GitHub token from the `zgeoff-agents` key, which can mint a token
-with every permission the App's installation holds, write included. So a process step or a review
-can reach a GitHub credential through that key, though its own environment sets none. The owner
-accepts this. An evaluator can't read the variables, because it runs in a bubblewrap sandbox with a
-`/proc` of its own. See [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that
-hold each credential.
+with every permission the App's installation holds, write included. So a process step or a
+`noslop-review` process can reach a GitHub credential through that key, though its own environment
+sets none. The owner accepts this. An evaluator can't read the variables, because it runs in a
+bubblewrap sandbox with a `/proc` of its own. See
+[Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that hold each credential.
 
 The boxxy pod runs with an `Unconfined` seccomp profile and an unmasked `/proc`, in its own user
 namespace, in a namespace that enforces the `privileged` Pod Security level. Code in the pod can
@@ -114,9 +145,9 @@ flowchart LR
 
 Use an atc auth profile to select a named impd secret and configure the guest client to use the
 broker. Before starting a session that uses the broker, atc checks that its impd credential can make
-the requested grants. atc, Nixie and the preview service can grant access within their assigned
-guests. For each restricted launcher, impd enforces its management scope, imp name patterns and list
-of permitted secrets.
+the requested grants. atc and Nixie can grant access within their assigned guests. For each
+restricted launcher, impd enforces its management scope, imp name patterns and list of permitted
+secrets.
 
 geoffcloud-ovh's atc daemon resolves a private workspace's branch on the host, and clones it there
 when the imp's own clone fails. It does both with a read-only token of the `zgeoff-agents` GitHub
@@ -128,13 +159,10 @@ write included, so root on the host can reach GitHub write access. The owner acc
 
 The broker identifies the guest from its connection and checks the grant against the destination and
 any method or path filter before attaching the upstream credential. A guest can open an ordinary
-tunnel to a public host without a grant if the egress policy allows it. Keep the preview model route
-filter tied to the preview's imp name because the counting proxy uses the route to decide whose
-spend to count. See [Model spend](../compute/model-spend.md) for the proxy and its limits.
-
-When you add a vault item, check which guests can read it through a 1Password Connect grant. The
-broker attaches the Connect bearer, and the guest gets the item's value if the read is authorized.
-For example, a session can read its upload bearer this way and send it to the files API.
+tunnel to a public host without a grant if the egress policy allows it. When you add a vault item,
+check which guests can read it through a 1Password Connect grant. The broker attaches the Connect
+bearer, and the guest gets the item's value if the read is authorized. For example, a session can
+read its upload bearer this way and send it to the files API.
 
 To give a guest GitHub access through the `zgeoff-agents` GitHub App, grant it one of the App's two
 role secrets in impd. Each role is a `github-app` secret with its own copy of the App's private key
@@ -156,16 +184,25 @@ A guest with `gh-build` can push a workflow to a branch, and it runs there befor
 with the repository's own secrets. Keep each deploy and release secret in an environment that only
 `main` can use.
 
-On geoffcloud-ovh's atc daemon, the `boxxy-read` agent selects the `github-read` profile, which
-grants `gh-read` on every repository of the session repo's owner that the App's installation covers.
-The `boxxy-build` agent selects the `github-build` profile, which grants `gh-build` on the session's
-own repository alone. Keep both secrets on the grantable list of the daemon's impd token,
-`atc-cloud`, so that atc's check before a session passes.
-[`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list.
+On the atc daemons of geoffcloud-ovh and the home server, the `boxxy-read` agent selects the
+`github-read` profile, which grants `gh-read` on every repository of the session repo's owner that
+the App's installation covers. The `boxxy-build` agent selects the `github-build` profile, which
+grants `gh-build` on the session's own repository alone. Keep both secrets on the grantable list of
+each daemon's impd token, so that atc's check before a session passes.
+[`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list of
+geoffcloud-ovh's token, `atc-cloud`. For the home server's token, follow
+[Set up its atc daemon](../../runbooks/home-server.md#set-up-its-atc-daemon).
+
+A session on the home server reads 1Password Connect, sends its logs to pepys ingest and calls the
+stickybeak API, and all three run on geoffcloud-ovh. The requests to each pass through two relays,
+one on each server. The home server's relay takes them from its broker, and geoffcloud-ovh's takes
+them only from the home server's tailnet address, on a port that serves only that service. While
+geoffcloud-ovh is down, a session there can't use any of them.
 
 Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.
-Both roles take their key from the `zgeoff-agents-github-app` 1Password item, and Pulumi passes the
-same item to the boxxy server. To replace the key, update that item in `cloud-deploy`, as
+Pulumi declares only geoffcloud-ovh's impd, so change the home server's copies of both secrets by
+hand. Both roles take their key from the `zgeoff-agents-github-app` 1Password item, and Pulumi
+passes the same item to the boxxy server. To replace the key, update that item in `cloud-deploy`, as
 [Rotate stack credentials](../../runbooks/prod-apply.md#rotate-stack-credentials) says.
 
 Rotate a secret's value under the same binding to preserve existing grants. If you change where or
@@ -182,9 +219,8 @@ key, and checks the audience and time bounds. Pepys requires the telemetry beare
 identity for guest logs. The Pepys forwarder route uses signed proof with a separate audience and
 trust set, so forwarders can't claim a guest identity.
 
-Preview and Pepys verify GitHub's signature against the request body before trusting a delivery.
-Preview ignores forks and repositories outside its allowlist to protect any GitHub grant it
-installs. The files API compares bearer digests to assign the owner or agent role. Anyone with a
-file's unguessable link can download it. Agents can look up and remove agent uploads. An agent gets
-the same missing response for an owner's upload as for an unknown ID. See
+stickybeak and Pepys verify GitHub's signature against the request body before trusting a delivery.
+The files API compares bearer digests to assign the owner or agent role. Anyone with a file's
+unguessable link can download it. Agents can look up and remove agent uploads. An agent gets the
+same missing response for an owner's upload as for an unknown ID. See
 [Uploaded files](../data/uploaded-files.md) for the lifetime of a download link.

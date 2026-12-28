@@ -1,4 +1,4 @@
-# A stand-in model API for the geoffcloud-spend-cap check: answers a POST of one path with one
+# A stand-in model API for the model-gateway check: answers a POST of one path with one
 # JSON body, given as an argument, as a 200 over HTTP/1.1, and records every request it gets as
 # one line, "<method> <path>", in a log file, after it reads the request's body.
 #

@@ -135,10 +135,9 @@ the deployed revision before changing production. Check again at the applied rev
    apply.
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
    review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
-   money, delete data or cannot be undone. If it replaces Grafana's MCP token, arrange a new token
-   through
-   [Rotate or recover Grafana's MCP token](./observe.md#rotate-or-recover-grafanas-mcp-token).
-   Confirm that you have approval and the credentials for the reviewed plan.
+   money, delete data or cannot be undone. If the plan replaces Grafana's `mcp-viewer` service
+   account, expect the MCP server's token to stop working during the apply, and mint its replacement
+   in step 8. Confirm that you have approval and the credentials for the reviewed plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
    `bun run ops:up -- --yes --refresh --run-program` with the same resource selection or replacement
    flags as the preview. Expect a successful apply. On failure, keep the tag in place. Inspect live
@@ -147,6 +146,10 @@ the deployed revision before changing production. Check again at the applied rev
    and both drift results on the PR or issue. Resolve any remaining drift before moving the tag.
 7. [Advance the tag](#advance-deployedprod) or [set the first tag](#set-the-first-deployedprod-tag).
    Expect the remote tag to resolve to the applied revision.
+8. If the apply replaced Grafana's `mcp-viewer` service account, mint a token on the replacement
+   account and apply again through
+   [Rotate or recover Grafana's MCP token](./observe.md#rotate-or-recover-grafanas-mcp-token).
+   Expect a Grafana query through the MCP server to succeed.
 
 ### Advance `deployed/prod`
 
@@ -286,10 +289,10 @@ after you lose the environment or the Tailscale credential.
 
 1. Get the owner's review of the tailnet policy change that adds `tag:cloud-host-switch`, and
    [apply it by hand](#apply-by-hand), because the release holds a change to the policy. Expect that
-   tag to be the only one that may SSH to `tag:cloud`, as root, and the `tag:cloud-deploy` tag to
-   have no SSH.
-2. Create the GitHub environment `host-switch`, and restrict it to the branch `main`. No other job
-   uses it. Check the rule with
+   tag to be the only tag that may SSH to `tag:cloud` and `tag:cloud-home`, as root, and the
+   `tag:cloud-deploy` tag to have no SSH.
+2. Create the GitHub environment `host-switch`, and restrict it to the branch `main`. Only the
+   `switch-host` and `switch-home` jobs use it. Check the rule with
    `gh api repos/zgeoff/cloud/environments/host-switch/deployment-branch-policies --jq '[.branch_policies[] | {name,type}]'`.
    Expect one rule, `{"name":"main","type":"branch"}`.
 3. Create the Tailscale GitHub OpenID Connect credential with Auth Keys write access and only

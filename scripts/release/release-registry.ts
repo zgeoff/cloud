@@ -39,7 +39,7 @@ type ReleaseSource =
       readonly images: readonly string[];
       readonly assetDigests?: boolean;
     }
-  | { readonly kind: 'release-notes' }
+  | { readonly kind: 'nixie-release' }
   | { readonly kind: 'npm-tarball'; readonly packageName: string }
 
   // a package that a bun.lock installs, which pins its version and each package's sha512
@@ -128,9 +128,12 @@ export interface ReleaseRecord {
   // when other packages' releases share the repository; 30 when unset
   readonly releaseLimit?: number;
 
-  // lets a minor bump of a 0.x release merge on its own, as it does from 1.0 on; majors still wait
-  // for review. Unset, a 0.x minor bump waits, because most 0.x minors break.
+  // lets a minor bump of a 0.x release merge on its own, as it does from 1.0 on. Unset, a 0.x
+  // minor bump waits for review, because most 0.x minors break.
   readonly mergeZeroMinors?: boolean;
+
+  // lets a major bump merge on its own. Unset, it waits for review.
+  readonly mergeMajors?: boolean;
 
   // takes every release, prereleases included, and lets each bump merge on its own, majors too: the
   // checks after the host switch and its rollback catch a release that breaks the host
@@ -277,50 +280,24 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
     name: 'nixie',
     repo: 'zgeoff/nixie',
     tagPrefix: 'v',
-    source: { kind: 'release-notes' },
+    source: { kind: 'nixie-release' },
     pins: [
       {
         id: 'nixie',
-        title: 'nixie (`infra/Pulumi.prod.yaml`)',
+        title: 'nixie v2 images and Pulumi kit',
         lines: [
+          releaseImage('image', 'nixie', 'digest'),
+          releaseImage('backupImage', 'nixie-backup', 'backupDigest'),
+          releaseImage('codeImage', 'nixie-code', 'codeDigest'),
+          releaseImage('computerImage', 'nixie-computer', 'computerDigest'),
+          releaseImage('drawImage', 'nixie-render', 'drawDigest'),
           {
             file: 'infra/Pulumi.prod.yaml',
-            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/nixie:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
-            parts: { version, digest: { kind: 'digest', image: 'nixie' } },
-          },
-        ],
-      },
-      {
-        id: 'nixie-web',
-        title: 'nixie-web (`infra/Pulumi.prod.yaml`)',
-        lines: [
-          {
-            file: 'infra/Pulumi.prod.yaml',
-            pattern: String.raw`^ +webImage: ghcr\.io\/zgeoff\/nixie-web:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
-            parts: { version, digest: { kind: 'digest', image: 'nixie-web' } },
-          },
-        ],
-      },
-      {
-        id: 'nixie-backup',
-        title: 'the nixie-backup image (`infra/Pulumi.prod.yaml`)',
-        lines: [
-          {
-            file: 'infra/Pulumi.prod.yaml',
-            pattern: String.raw`^ +backupImage: ghcr\.io\/zgeoff\/nixie-backup:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
-            parts: { version, digest: { kind: 'digest', image: 'nixie-backup' } },
-          },
-        ],
-        lock: { kind: 'restore-jobs', lockFiles: ['deploy/nixie/restore-job.yaml'] },
-      },
-      {
-        id: 'nixie-contract',
-        title: 'the nixie contract and Pulumi kit packages (`package.json`, `infra/package.json`)',
-        lines: [
-          {
-            file: 'package.json',
-            pattern: String.raw`^ {4}"@heynixie\/contract": "(?<version>\d+\.\d+\.\d+)",?$`,
-            parts: { version },
+            pattern: String.raw`^ +modelGuestImage: oven/bun:(?<modelTag>\w[\w.-]{0,127})@(?<modelDigest>sha256:[0-9a-f]{64})$`,
+            parts: {
+              modelTag: { kind: 'image-tag', image: 'oven/bun' },
+              modelDigest: { kind: 'digest', image: 'oven/bun' },
+            },
           },
           {
             file: 'infra/package.json',
@@ -330,7 +307,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         ],
         lock: {
           kind: 'bun-lock',
-          packageNames: ['@heynixie/contract', '@heynixie/pulumi-k8s'],
+          packageNames: ['@heynixie/pulumi-k8s'],
           lockFile: 'bun.lock',
         },
       },
@@ -339,6 +316,61 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).',
   },
   pepysRecord,
+  {
+    name: 'stickybeak',
+    repo: 'zgeoff/stickybeak',
+    tagPrefix: 'v',
+    source: { kind: 'image-digests', images: ['stickybeak', 'stickybeak-machine'] },
+
+    // a bad release breaks only previews, so no bump waits for review
+    mergeZeroMinors: true,
+    mergeMajors: true,
+    pins: [
+      // one pin, so the server and the image its previews boot from stay on one release; each
+      // digest has a group of its own, because a pin's lines must agree on a group they share
+      {
+        id: 'stickybeak',
+        title: 'stickybeak and its machine image (`infra/Pulumi.prod.yaml`)',
+        lines: [
+          {
+            file: 'infra/Pulumi.prod.yaml',
+            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/stickybeak:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
+            parts: { version, digest: { kind: 'digest', image: 'stickybeak' } },
+          },
+          {
+            file: 'infra/Pulumi.prod.yaml',
+            pattern: String.raw`^ +machineImage: ghcr\.io\/zgeoff\/stickybeak-machine:(?<version>\d+\.\d+\.\d+)@(?<machineDigest>sha256:[0-9a-f]{64})$`,
+            parts: { version, machineDigest: { kind: 'digest', image: 'stickybeak-machine' } },
+          },
+        ],
+      },
+
+      // stickybeak releases its CLI to npm at the server's version
+      {
+        id: 'stickybeak-cli',
+        title: "stickybeak's CLI in the agent image (`images/agent/stickybeak/`)",
+        lines: [
+          {
+            file: 'images/agent/Dockerfile',
+            pattern: String.raw`^ARG STICKYBEAK_CLI_VERSION=(?<version>\d+\.\d+\.\d+)$`,
+            parts: { version },
+          },
+          {
+            file: 'images/agent/stickybeak/package.json',
+            pattern: String.raw`^ {4}"@stickybeak\/cli": "(?<version>\d+\.\d+\.\d+)",?$`,
+            parts: { version },
+          },
+        ],
+        lock: {
+          kind: 'bun-lock',
+          packageNames: ['@stickybeak/cli'],
+          lockFile: 'images/agent/stickybeak/bun.lock',
+        },
+      },
+    ],
+    rollout:
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). impd imports the machine image, then the server restarts. Check the deploy (`docs/runbooks/stickybeak.md`). Sessions run the new CLI once they start on a rebuilt agent image (`docs/runbooks/agent-image.md`).',
+  },
   {
     name: 'boxxy-cli',
     repo: 'zgeoff/boxxy',
@@ -464,3 +496,11 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
   },
   cloudImagesRecord,
 ];
+
+function releaseImage(field: string, image: string, digest: string): PinLine {
+  return {
+    file: 'infra/Pulumi.prod.yaml',
+    pattern: String.raw`^ +${field}: ghcr\.io/zgeoff/${image}:(?<version>\d+\.\d+\.\d+)@(?<${digest}>sha256:[0-9a-f]{64})$`,
+    parts: { version: { kind: 'version' }, [digest]: { kind: 'digest', image } },
+  };
+}

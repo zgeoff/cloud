@@ -17,6 +17,7 @@ async function setupTest() {
       'nixos/packages',
       'nixos/hosts/geoffcloud',
       'images/atc-gateway',
+      'images/agent/stickybeak',
       'images/pepys',
       'deploy/pepys',
       'infra',
@@ -34,6 +35,11 @@ async function setupTest() {
   await writeFile(
     join(root, 'images/agent/noslop/package.json'),
     '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
+  );
+
+  await writeFile(
+    join(root, 'images/agent/stickybeak/package.json'),
+    '{\n  "dependencies": {\n    "@stickybeak/cli": "0.1.0"\n  }\n}\n',
   );
 
   // the imp plugin pin at the imp release most cases name; a case that moves imp rewrites it
@@ -55,7 +61,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -72,12 +78,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -87,6 +88,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -104,6 +106,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
     ['gh', 'release', 'list', '-R', 'zgeoff/impz'],
     ['gh', 'release', 'list', '-R', 'zgeoff/nixie'],
     ['gh', 'release', 'list', '-R', 'zgeoff/pepys'],
+    ['gh', 'release', 'list', '-R', 'zgeoff/stickybeak'],
     ['gh', 'release', 'list', '-R', 'zgeoff/boxxy'],
     ['gh', 'release', 'list', '-R', 'zgeoff/auto-mode'],
     ['gh', 'release', 'list', '-R', 'zgeoff/noslop'],
@@ -116,7 +119,7 @@ test('it finds the atc line with every pinned version when one pin is older', as
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "2.26.2";\n');
@@ -133,12 +136,7 @@ test('it finds the atc line with every pinned version when one pin is older', as
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -148,6 +146,7 @@ test('it finds the atc line with every pinned version when one pin is older', as
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -161,12 +160,12 @@ test('it finds the atc line with every pinned version when one pin is older', as
   expect(bumps).toStrictEqual(['atc 4.3.0 4.3.0 2.26.2 4.3.0']);
 });
 
-test('it finds the imp and nixie lines when their pins are older', async () => {
+test('it finds imp and nixie updates together', async () => {
   const ctx = await setupTest();
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(
@@ -193,12 +192,7 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.6.2@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.6.2@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.6.2@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.6.2"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.6.2@sha256:${'3'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -208,6 +202,7 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -218,10 +213,7 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
 
   const bumps = await readReleaseBumps(ctx.root, stub.run);
 
-  expect(bumps).toStrictEqual([
-    'imp 1.0.1 1.0.0 0.33.0 1.0.0',
-    'nixie 0.7.0 0.6.2 0.6.2 0.6.2 0.6.2',
-  ]);
+  expect(bumps).toStrictEqual(['imp 1.0.1 1.0.0 0.33.0 1.0.0', 'nixie 0.7.0 0.6.2']);
 });
 
 test('it finds the auto-mode line when the agent image pin is older', async () => {
@@ -229,7 +221,7 @@ test('it finds the auto-mode line when the agent image pin is older', async () =
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.17.0\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.17.0\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -246,12 +238,7 @@ test('it finds the auto-mode line when the agent image pin is older', async () =
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -261,6 +248,7 @@ test('it finds the auto-mode line when the agent image pin is older', async () =
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -279,7 +267,7 @@ test('it finds the noslop line when its image and package pins are older', async
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.3.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.3.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -296,12 +284,7 @@ test('it finds the noslop line when its image and package pins are older', async
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -316,6 +299,7 @@ test('it finds the noslop line when its image and package pins are older', async
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -334,7 +318,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -351,12 +335,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   // 40 releases of the server, newer than the CLI's newest
@@ -371,6 +350,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [...servers, { tag: '@boxxy/cli@0.3.0' }, { tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -392,6 +372,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
     ['zgeoff/impz', '30'],
     ['zgeoff/nixie', '30'],
     ['zgeoff/pepys', '30'],
+    ['zgeoff/stickybeak', '30'],
     ['zgeoff/boxxy', '300'],
     ['zgeoff/auto-mode', '30'],
     ['zgeoff/noslop', '30'],
@@ -404,7 +385,7 @@ test('it takes the highest version among the tags of the dependency own form', a
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.2.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.2.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.2.0";\n');
@@ -421,12 +402,7 @@ test('it takes the highest version among the tags of the dependency own form', a
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -441,6 +417,7 @@ test('it takes the highest version among the tags of the dependency own form', a
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -459,7 +436,7 @@ test('it takes a prerelease of imp and of no other dependency', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.2.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.2.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.2.0";\n');
@@ -476,12 +453,7 @@ test('it takes a prerelease of imp and of no other dependency', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -491,6 +463,7 @@ test('it takes a prerelease of imp and of no other dependency', async () => {
         'zgeoff/impz': [{ tag: 'v1.2.3-rc.1' }, { tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -509,7 +482,7 @@ test('it finds nothing for a pin newer than the newest release', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.4.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.4.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -526,12 +499,7 @@ test('it finds nothing for a pin newer than the newest release', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -541,6 +509,7 @@ test('it finds nothing for a pin newer than the newest release', async () => {
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -576,12 +545,7 @@ test('it fails on a missing pin before it reads a release', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(buildStubReleaseGH({}));
@@ -602,7 +566,7 @@ test('it fails on a doubled pin', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -619,7 +583,7 @@ test('it fails on a doubled pin', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    image: ghcr.io/zgeoff/nixie:0.6.2@sha256:${'5'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.6.2@sha256:${'5'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -635,7 +599,7 @@ test('it fails on a doubled pin', async () => {
 
   expect(bumps).toStrictEqual(
     new Error(
-      String.raw`infra/Pulumi.prod.yaml has 2 lines that match '^ +image: ghcr\.io\/zgeoff\/nixie:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$', want 1`,
+      String.raw`infra/Pulumi.prod.yaml has 2 lines that match '^ +image: ghcr\.io\/zgeoff\/stickybeak:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$', want 1`,
     ),
   );
 
@@ -647,7 +611,7 @@ test('it fails when a repository has no release of its form', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -664,12 +628,7 @@ test('it fails when a repository has no release of its form', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -691,7 +650,7 @@ test('it gives the gh error when a release list fails', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG STICKYBEAK_CLI_VERSION=0.1.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -708,12 +667,7 @@ test('it gives the gh error when a release list fails', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
-  );
-
-  await writeFile(
-    join(ctx.root, 'package.json'),
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner((call) =>

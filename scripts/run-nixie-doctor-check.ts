@@ -2,17 +2,23 @@ import { constants } from 'node:fs';
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { toSettledResult } from '@zgeoff/std';
+import { buildPullImageArgv } from './build-pull-image-argv.ts';
+import { findJSONField } from './find-json-field.ts';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import { findNixieVersion } from './nixie-verify/find-nixie-version.ts';
 import { readAdminCluster } from './nixie-verify/read-admin-cluster.ts';
+import { parsePinTable } from './release/parse-pin-table.ts';
+import { pinTableFile } from './release/pin-table-file.ts';
 import type { RunOptions, RunResult, Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
+import { toPulledBase } from './to-pulled-base.ts';
 
 export interface RunNixieDoctorCheckOptions {
   readonly run: Runner;
 
   // the applied commit's stack config, whose nixie pin names the release to check
   readonly stackConfigPath: string;
+  readonly pinTablePath?: string;
 
   // the release job's admin kubeconfig, which only mints the doctor's token on the runner
   readonly adminKubeconfig: string;
@@ -20,8 +26,9 @@ export interface RunNixieDoctorCheckOptions {
   // an empty folder for nixie's checkout and the doctor's kubeconfig
   readonly workDir: string;
 
-  // the folder that holds the doctor container's Dockerfile
+  // the folder that holds the doctor container's Dockerfile, which readTextFile reads
   readonly imageContext: string;
+  readonly readTextFile: (path: string) => Promise<string>;
 
   // the runner's kubectl, which the container gets read-only
   readonly kubectlPath: string;
@@ -77,6 +84,17 @@ export async function runNixieDoctorCheck(
   const checkout = join(options.workDir, 'nixie');
   const kubeconfigDirectory = join(options.workDir, 'kube');
   const env = { PATH: options.path, HOME: options.home };
+  const dockerfile = join(options.imageContext, 'Dockerfile');
+
+  const dockerfileText = await options.readTextFile(dockerfile);
+
+  const base = toPulledBase(dockerfile, dockerfileText);
+
+  if ('refusal' in base) {
+    options.printErr(`run-nixie-doctor-check: ${base.refusal}\n`);
+
+    return 1;
+  }
 
   const prepared = await runSteps(options, [
     {
@@ -103,6 +121,13 @@ export async function runNixieDoctorCheck(
       options: { env, timeoutMs: 30_000 },
     },
     {
+      // 4 pulls and the 100 s the pull script waits between them, so a pull that the registry
+      // fails is tried again, where the build would fail on it
+      what: "pull the doctor's base image",
+      argv: buildPullImageArgv(base.image),
+      options: { env, timeoutMs: 240_000 },
+    },
+    {
       what: "build the doctor's container image",
       argv: ['docker', 'build', '--quiet', '--tag', image, options.imageContext],
       options: { env, timeoutMs: 300_000 },
@@ -110,6 +135,12 @@ export async function runNixieDoctorCheck(
   ]);
 
   if (!prepared) {
+    return 1;
+  }
+
+  if (!(await matchesRelease(options, checkout, version, stackConfigText))) {
+    options.printErr('run-nixie-doctor-check: v2 checkout or image differs from the release pin\n');
+
     return 1;
   }
 
@@ -191,6 +222,41 @@ async function runBounded(
   const ran = await run(argv, { ...options, forceStop });
 
   return ran.timedOut && ran.exitCode === 0 ? { ...ran, exitCode: 124 } : ran;
+}
+
+async function matchesRelease(
+  options: Readonly<RunNixieDoctorCheckOptions>,
+  checkout: string,
+  version: string,
+  stack: string,
+): Promise<boolean> {
+  const text = await toSettledResult(readFile(options.pinTablePath ?? pinTableFile, 'utf8'));
+
+  if (text.status === 'rejected') {
+    return false;
+  }
+
+  const table = parsePinTable(text.value);
+  const entry = table instanceof Error ? undefined : table['nixie'];
+  const commit = entry?.['commit'];
+  const config = findJSONField(Bun.YAML.parse(stack), 'config');
+  const ref = findJSONField(findJSONField(config, 'geoff-cloud:nixie'), 'image');
+
+  if (
+    commit === undefined ||
+    !/^[a-f0-9]{40}$/u.test(commit) ||
+    entry?.['version'] !== version ||
+    ref !== `ghcr.io/zgeoff/nixie:${version}@${entry['digest'] ?? ''}`
+  ) {
+    return false;
+  }
+
+  const head = await runBounded(options.run, ['git', '-C', checkout, 'rev-parse', 'HEAD'], {
+    env: { PATH: options.path, HOME: options.home },
+    timeoutMs: 30_000,
+  });
+
+  return head.exitCode === 0 && head.stdout.toString().trim() === commit;
 }
 
 interface APIHost {
@@ -461,6 +527,7 @@ if (import.meta.main) {
     adminKubeconfig: process.env['KUBECONFIG'] ?? '',
     workDir: join(process.env['RUNNER_TEMP'] ?? '', 'nixie-doctor'),
     imageContext: 'images/nixie-doctor',
+    readTextFile: (path) => readFile(path, 'utf8'),
     kubectlPath: Bun.which('kubectl') ?? '',
     user: `${String(process.getuid?.() ?? 0)}:${String(process.getgid?.() ?? 0)}`,
     path: process.env['PATH'] ?? '',

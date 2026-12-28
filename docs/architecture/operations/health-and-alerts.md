@@ -53,13 +53,9 @@ ports. A daemon can be unreachable even when the gateway passes its pod checks. 
 hostname in the kubelet's `Host` header for `/healthz` and `/readyz`, because the gateway rejects a
 foreign host even on those private health routes.
 
-Nixie can answer HTTP `200` at `/health/ready` with a failed dependency or with failing conversation
-turns. The cluster checks the report's top-level status separately from its advisory
-`conversation_turns` part, so a ready status can coexist with a turns alert. Preserve the probes'
-body matches when changing how the report is serialized. To switch the host, nixie must report ready
-overall and for each reported readiness part and dependency. When the readiness check passes, the
-switch script prints any failed advisory parts. See [Host switches](../deployment/host-switches.md)
-for the readiness check after the activation.
+The cluster probes Nixie's availability and reported status separately. A successful HTTP response
+can still report degraded health. A [host switch](../deployment/host-switches.md) requires a
+successful health command and a ready status. An advisory failure alone can leave the service ready.
 
 ## Metrics and missing reports
 

@@ -16,7 +16,7 @@ test('it passes when the doctor succeeded', () => {
 
   expect({ exitCode, stdout: ctx.printOut.mock.calls.flat().join('') }).toStrictEqual({
     exitCode: 0,
-    stdout: "nixie's prod doctor passed\n",
+    stdout: "nixie's production check passed\n",
   });
 });
 
@@ -29,7 +29,7 @@ test.each([
 
   expect({ exitCode, stdout: ctx.printOut.mock.calls.flat().join('') }).toStrictEqual({
     exitCode: 1,
-    stdout: `::error::nixie's prod doctor ended '${row.outcome}'; the apply job's step Check nixie with its doctor logs why\n`,
+    stdout: `::error::nixie's production check ended '${row.outcome}'; the apply job's step Check nixie with its doctor logs why\n`,
   });
 });
 
@@ -40,6 +40,6 @@ test('it fails when the doctor gave no outcome', () => {
   expect({ exitCode, stdout: ctx.printOut.mock.calls.flat().join('') }).toStrictEqual({
     exitCode: 1,
     stdout:
-      "::error::nixie's prod doctor ended ''; the apply job's step Check nixie with its doctor logs why\n",
+      "::error::nixie's production check ended ''; the apply job's step Check nixie with its doctor logs why\n",
   });
 });

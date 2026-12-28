@@ -15,7 +15,12 @@
 # succeeds prints "deployed/host moved to <revision>." and appends the same line to
 # $GITHUB_STEP_SUMMARY. A refused or failed push fails with git's exit status and an error that
 # names the revision and the lease. A missing or extra argument is a usage error (exit 2).
+#
+# With SWITCH_TARGET=geoffcloud-home the tag is deployed/home.
 set -euo pipefail
+
+# shellcheck source-path=SCRIPTDIR
+source "$(dirname "${BASH_SOURCE[0]}")/switch-target.sh"
 
 if [ "$#" -ne 2 ] || [ -z "$1" ] || [ -z "$2" ]; then
   echo "usage: move-deployed-host.sh <revision> <held tag value>" >&2
@@ -31,9 +36,9 @@ auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
 echo "::add-mask::$auth"
 status=0
 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$server/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
-  git push -q --force-with-lease="refs/tags/deployed/host:$held" "$url" "$revision:refs/tags/deployed/host" || status=$?
+  git push -q --force-with-lease="refs/tags/$switch_tag:$held" "$url" "$revision:refs/tags/$switch_tag" || status=$?
 if [ "$status" != 0 ]; then
-  echo "::error::The host runs $revision, but deployed/host did not move from $held (git exited $status): a newer switch may have moved it. Check the host's running commit and the tag, then move the tag by hand: docs/runbooks/host-switches.md."
+  echo "::error::The host runs $revision, but $switch_tag did not move from $held (git exited $status): a newer switch may have moved it. Check the host's running commit and the tag, then move the tag by hand: $switch_runbook."
   exit "$status"
 fi
-echo "deployed/host moved to $revision." | tee -a "$GITHUB_STEP_SUMMARY"
+echo "$switch_tag moved to $revision." | tee -a "$GITHUB_STEP_SUMMARY"

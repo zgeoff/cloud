@@ -19,7 +19,6 @@ let
     "impd-.*"
     "podman.*"
     "atc-.*"
-    "preview.*"
     "model-gateway.*"
     "git-mirror.*"
     "cloudflared.*"

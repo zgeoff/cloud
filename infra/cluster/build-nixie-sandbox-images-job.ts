@@ -1,11 +1,11 @@
 import type { input } from '@pulumi/kubernetes/types';
 import { topology } from '@zgeoff/cloud-topology';
 import { podLabels } from '../shared/pod-labels.ts';
-import { nixieAgeKeyKey, nixieSecretsFileKey } from './constants.ts';
 
 export interface NixieSandboxImagesJobInputs {
   readonly image: string;
   readonly secret: string;
+  readonly images: Readonly<Record<'model' | 'code' | 'computer' | 'draw', string>>;
 }
 
 export type NixieSandboxImagesJob = input.batch.v1.Job & {
@@ -50,10 +50,7 @@ export function buildNixieSandboxImagesJob(
               secret: {
                 secretName: inputs.secret,
                 defaultMode: 0o440,
-                items: [
-                  { key: nixieSecretsFileKey, path: nixieSecretsFileKey },
-                  { key: nixieAgeKeyKey, path: nixieAgeKeyKey },
-                ],
+                items: [{ key: 'impd-token', path: 'impd-token' }],
               },
             },
             {
@@ -72,14 +69,17 @@ export function buildNixieSandboxImagesJob(
               command: ['bun', `${scriptDirectory}/${nixieSandboxImagesScriptKey}`],
               env: [
                 { name: 'IMPD_URL', value: `https://${topology.imp.apiHost}` },
-                { name: 'NIXIE_SECRETS_FILE', value: `/etc/nixie/secrets/${nixieSecretsFileKey}` },
-                { name: 'SOPS_AGE_KEY_FILE', value: `/etc/nixie/secrets/${nixieAgeKeyKey}` },
+                { name: 'NIXIE_IMPD_TOKEN_PATH', value: '/run/secrets/impd-token' },
+                {
+                  name: 'NIXIE_EXPECTED_SANDBOX_IMAGES',
+                  value: JSON.stringify(inputs.images),
+                },
 
                 // the image's user has no home directory
                 { name: 'HOME', value: '/tmp' },
               ],
               volumeMounts: [
-                { name: 'secrets', mountPath: '/etc/nixie/secrets', readOnly: true },
+                { name: 'secrets', mountPath: '/run/secrets', readOnly: true },
                 { name: 'script', mountPath: scriptDirectory, readOnly: true },
                 { name: 'tmp', mountPath: '/tmp' },
               ],

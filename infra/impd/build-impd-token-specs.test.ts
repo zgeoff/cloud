@@ -19,6 +19,8 @@ test("it declares each token with impd's scope, imps and image ref prefix, and a
         { name: 'gh-read', generation: 'generation-of-gh-read' },
         { name: 'gh-build', generation: 'generation-of-gh-build' },
         'codex-chatgpt',
+        'files-upload',
+        { name: 'stickybeak', generation: 'generation-of-stickybeak' },
       ],
     },
     {
@@ -58,15 +60,6 @@ test("it declares each token with impd's scope, imps and image ref prefix, and a
         'nixie-model-e39dbb99c0a45473de4',
       ],
       imageRefPrefix: 'ghcr.io/zgeoff/nixie-',
-    },
-    {
-      name: 'preview',
-      scope: 'manage',
-      imps: ['pv-*'],
-      grantable: [
-        'gh',
-        { name: 'preview-model-counted', generation: 'generation-of-preview-model-counted' },
-      ],
     },
     { name: 'agent-image-build', scope: 'manage' },
   ]);

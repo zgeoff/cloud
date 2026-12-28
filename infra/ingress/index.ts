@@ -51,6 +51,9 @@ interface IngressInputs {
 
   // set only with the boxxy server, while its public door serves /mcp on its public hostname
   readonly boxxyDoorRoute?: TunnelRoute | undefined;
+
+  // set only with stickybeak: the in-cluster URL of its webhook listener
+  readonly stickybeakWebhookServiceURL?: Output<string> | undefined;
 }
 
 interface IngressOutputs {
@@ -64,7 +67,7 @@ interface IngressOutputs {
   readonly pepysWebhookURL?: Output<string>;
   readonly pepysAPIURL?: Output<string>;
   readonly boxxyDoorURL?: Output<string>;
-  readonly previewWebhookURL: Output<string>;
+  readonly stickybeakWebhookURL?: Output<string>;
 }
 
 export function createIngress(inputs: IngressInputs): IngressOutputs {
@@ -101,6 +104,7 @@ export function createIngress(inputs: IngressInputs): IngressOutputs {
     pepys: inputs.pepysRoute,
     pepysAPI: createPepysAPIIngress(inputs, identityProviderID),
     boxxyDoor: createBoxxyDoorIngress(inputs, identityProviderID),
+    stickybeakWebhookServiceURL: inputs.stickybeakWebhookServiceURL,
   });
 
   return {
@@ -118,7 +122,9 @@ export function createIngress(inputs: IngressInputs): IngressOutputs {
     ...(routes.pepysURL === undefined ? {} : { pepysWebhookURL: routes.pepysURL }),
     ...(routes.pepysAPIURL === undefined ? {} : { pepysAPIURL: routes.pepysAPIURL }),
     ...(routes.boxxyDoorURL === undefined ? {} : { boxxyDoorURL: routes.boxxyDoorURL }),
-    previewWebhookURL: routes.previewWebhookURL,
+    ...(routes.stickybeakWebhookURL === undefined
+      ? {}
+      : { stickybeakWebhookURL: routes.stickybeakWebhookURL }),
   };
 }
 

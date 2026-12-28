@@ -18,8 +18,8 @@
       "separateMajorMinor": false
     },
     {
-      "description": "The release check bumps @heynixie/contract and @heynixie/pulumi-k8s in the nixie bump pull request, beside the nixie image pin (scripts/release/release-registry.ts), so the scripts' nixie calls type-check against the release that deploys and the kit that registers nixie matches its image. A Renovate bump would move either package without the image",
-      "matchDepNames": ["@heynixie/contract", "@heynixie/pulumi-k8s"],
+      "description": "The release check pins @heynixie/pulumi-k8s with the nixie images (scripts/release/release-registry.ts).",
+      "matchDepNames": ["@heynixie/pulumi-k8s"],
       "enabled": false
     },
     {
@@ -46,6 +46,11 @@
     {
       "description": "The release check bumps the boxxy CLI in the agent image, with ARG BOXXY_CLI_VERSION in images/agent/Dockerfile beside the package (scripts/release/release-registry.ts), and the image build fails when the two differ. A Renovate bump or lock refresh would move the package or its dependencies without that pin",
       "matchFileNames": ["images/agent/boxxy/**"],
+      "enabled": false
+    },
+    {
+      "description": "The release check bumps the stickybeak CLI in the agent image, with ARG STICKYBEAK_CLI_VERSION in images/agent/Dockerfile beside the package (scripts/release/release-registry.ts), and the image build fails when the two differ. A Renovate bump or lock refresh would move the package without that pin",
+      "matchFileNames": ["images/agent/stickybeak/**"],
       "enabled": false
     },
     {

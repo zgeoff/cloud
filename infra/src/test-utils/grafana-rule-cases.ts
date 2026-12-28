@@ -17,7 +17,7 @@ interface GrafanaRuleCases {
 export const grafanaRuleCases: GrafanaRuleCases = {
   inputs: {
     atcDaemons: [
-      { name: 'geoffcloud', address: '100.69.47.33:8415', alertSeverity: 'critical' },
+      { name: 'geoffcloud-ovh', address: '100.69.47.33:8415', alertSeverity: 'critical' },
       { name: 'home-pc', address: '100.67.122.120:8415', alertSeverity: 'warning' },
     ],
     nixieReadinessURL: 'http://nixie.example.invalid/health/ready',

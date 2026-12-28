@@ -12,9 +12,9 @@
 {
   # the derivation's name
   name,
-  # the package's folder in the repo, such as ../../packages/preview
+  # the package's folder in the repo, such as ../../packages/git-mirror
   root,
-  # the package's key in bun.lock's workspaces, such as packages/preview
+  # the package's key in bun.lock's workspaces, such as packages/git-mirror
   workspace,
 }:
 let

@@ -23,7 +23,7 @@ async function setupTest() {
     tempDirectory: temp.path,
     stubDirectory,
     script: join(import.meta.dir, 'run-switch-step.sh'),
-    commands: [],
+    commands: ['dirname'],
     env: { GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary },
     output,
     summary,
@@ -110,4 +110,39 @@ test('it fails with a usage error when it gets no command', async () => {
   });
 
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+});
+
+test.each([
+  [
+    '3',
+    'held',
+    "The home server's switch is held, so the server stays on its last commit. Switch it by hand: docs/runbooks/home-server.md#read-a-held-or-failed-switch.",
+  ],
+  [
+    '1',
+    'failed',
+    "The home server's switch failed (exit 1). Read the step's log: docs/runbooks/home-server.md#read-a-held-or-failed-switch.",
+  ],
+])("it names the home server's runbook when its step exits %s", async (status, outcome, line) => {
+  const ctx = await setupTest();
+
+  const result = await runBashScript({
+    ...ctx,
+    args: ['step', 'x', status],
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: Number(status),
+    stdout: `step printed x\n::error::${line}\n`,
+    stderr: 'step said x\n',
+  });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toBe(`outcome=${outcome}\n`);
+
+  const summaryText = await Bun.file(ctx.summary).text();
+
+  expect(summaryText).toBe(`${line}\n`);
 });

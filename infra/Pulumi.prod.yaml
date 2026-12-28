@@ -8,26 +8,34 @@ config:
     backupImage: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2@sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377
     publicURL: https://atc.geoff.cloud
     daemons:
-      geoffcloud:
+      geoffcloud-ovh:
         address: 100.69.47.33:8415
         daemonID: 087031fd-6df6-42fb-a2e9-76e1f0e363d9
       home-pc:
         address: 100.67.122.120:8415
         daemonID: 66b7b2ec-c98d-4cca-bb92-e52c5a58b863
         alertSeverity: warning
-    defaultDaemon: geoffcloud
+      geoffcloud-home:
+        address: 100.77.108.100:8415
+        daemonID: 82ce5b82-0f65-43bc-90db-51032624eeec
+    defaultDaemon: geoffcloud-home
     trustForwardedFrom:
       - 127.0.0.1
     serviceClientDigests:
       wringer-ro: 103b0b349a550d29ba54f9f0a4d16efc66c661f9f073198e0ff9675d3d45ef30
   geoff-cloud:discordAlerts: 'true'
   geoff-cloud:nixie:
-    image: ghcr.io/zgeoff/nixie:0.183.1@sha256:dedaff5077d10fefca33a3790c26bd36bdb7baccc55851e069f0d33d67ef2093
-    webImage: ghcr.io/zgeoff/nixie-web:0.183.1@sha256:bbf6e926a75ab7f0a9e45665d0dc83bd61613e788d8824e354e83a7e4fa2cc61
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.183.1@sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd
+    phase: v2
+    ownerZone: Australia/Sydney
+    image: ghcr.io/zgeoff/nixie:0.187.1@sha256:394cd92ab794955bf4179e51d1953185eb4ea94a92404facda62eb1ffdaa86de
+    backupImage: ghcr.io/zgeoff/nixie-backup:0.187.1@sha256:117c0b39333708e08ad694a9de36bd9bf52d493854a13e918f87f51309830fa0
+    codeImage: ghcr.io/zgeoff/nixie-code:0.187.1@sha256:b9064919f977420b3221be2df44963d1a731a997741c25356562c5052efb94aa
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.187.1@sha256:4df8a89f743eb7857b214279ce56d29ed2b98bbd469e023aebd8198ece29cc9b
+    drawImage: ghcr.io/zgeoff/nixie-render:0.187.1@sha256:f62243c4fecc8c486ef8f45592ce91195d1233f0fab2d1451ebe9939aac4d853
+    modelGuestImage: oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
-    image: ghcr.io/zgeoff/cloud-files:2cc701e68754d391ed6341805c4d0a5cdbd63c51@sha256:6d9fa4e943f32f5247909747980e7e11e6661b8dc35d7d5bbca16105dc8b1531
+    image: ghcr.io/zgeoff/cloud-files:47cec76cee489109b33b4f7afff5792a2ac16045@sha256:8a76815a2ac355066dfd510b0cac37bee13518c839ef6b6c022a1c0a0a40874c
     hostname: files.geoff.cloud
     agentTokenDigests:
       atc: e7029a3548b85f37a6f74abc94f0c64d37daa573fc2e85f2b39f447a17489784
@@ -43,7 +51,7 @@ config:
       wow-forever: 9c7ec1cfaf6ac25bea1f2f4d7c38be8894b79cb4b34cca4430679f7dd21a8bce
       zgeoff: 8b0c70a3aa87a41fc5b4180a19391b26e7480f14fbe5df862281d734804687f7
   geoff-cloud:pepys:
-    image: ghcr.io/zgeoff/cloud-pepys:0.6.4-2cc701e68754@sha256:9ce6496c5474c6846cb9d0c111eac2a349c52c1c29f143e8f68c66e2f70ca523
+    image: ghcr.io/zgeoff/cloud-pepys:0.6.4-57b21090eb88@sha256:778a24208ccf341e6d434c8a4076ae622cf075ca206acb01858caeba24d99f8a
     apiHostname: pepys.geoff.cloud
     tailnetHostname: pepys-api.geoff.cloud
     webhookHostname: pepys-webhook.geoff.cloud
@@ -54,7 +62,7 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:c980c415d75adcda76554470440318fae87aca8c@sha256:e1ba3a97fd26d731e9047199f5a9efcc51cac4b04242b5e119a8260372e33c6a
+    image: ghcr.io/zgeoff/cloud-boxxy:f8d5639b7fad396dd2e514c0015b388aa31cb8aa@sha256:841541448ec95398cadb38830e8e754424ade11c903fc5844d65804d36d0f2de
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
       - zgeoff/atc
@@ -75,5 +83,15 @@ config:
       - zgeoff/wringer
     publicDoor:
       hostname: boxxy.geoff.cloud
+  geoff-cloud:stickybeak:
+    hostname: stickybeak.geoff.cloud
+    image: ghcr.io/zgeoff/stickybeak:0.1.1@sha256:2c5e0722ffd7ccb665ca737920b80565cfdfc40b14115c72e5bc6996c8c191d4
+    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.1@sha256:593f895824f7dc847b6071b3b8f40b1a5bf437b5ca9e4b92b6abbe1c126d8fd8
+    repos:
+      - name: zgeoff/stickybeak
+      - name: zgeoff/nixie
+        secrets:
+          - nixie-model
+      - name: zgeoff/vers
   geoff-cloud:atcGatewayOwnerEmail:
     secure: v1:qtn2w/XR0+liFzQ/:W1+yrhJlqaefFrlRSnptVnSirINfeT8elzOilqkmF0VmHbE=

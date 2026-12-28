@@ -46,8 +46,7 @@ covers.
 4. Compare `impz list` with the recovery point. Keep unreferenced files until you reconcile the
    inventory because disks and checkpoints can remain after their database rows are gone. With impd
    up, run `bash scripts/check-impd-artifacts.sh root@<geoffcloud_tailnet_address>` on generations
-   that report artifact health. If `pv-base` has missing files, re-add the reference from the
-   `preview-image` unit and recheck. Expect the intended guests and readable artifacts.
+   that report artifact health. Expect the intended guests and readable artifacts.
 5. Reapply revocations while callers are blocked because clients can regain access after the
    restore. Replace credentials issued after the copy and recover missing secret values from their
    original sources or the saved `secrets/` directory. Expect each consumer to authenticate with its
@@ -164,11 +163,12 @@ steps has been rehearsed on the server.
      -o keylocation=file:///var/lib/zfs-keys/tank.key -o mountpoint=legacy tank/imp
    ```
 
-2. Use the replacement pool because formatting an existing zvol destroys its cluster data. Follow
-   steps 1 through 3 of [Create the datasets](./tank-cloud.md#create-the-datasets). Mount the host
-   secrets and database backup datasets first. Create the bind sources for imp-host and atc on the
-   mounted secrets dataset with mode `0700`. Start `tank-cloud.target`. Expect the secrets binds on
-   ZFS and `/var/lib/rancher` on the replacement zvol before writing files or starting services.
+2. Use only the replacement pool, because these steps format a zvol, and formatting an existing zvol
+   destroys its cluster data. Follow steps 1 through 3 of
+   [Create the datasets](./tank-cloud.md#create-the-datasets). Mount the host secrets and database
+   backup datasets first. Create the bind sources for imp-host and atc on the mounted secrets
+   dataset with mode `0700`. Start `tank-cloud.target`. Expect the secrets binds on ZFS and
+   `/var/lib/rancher` on the replacement zvol before writing files or starting services.
 3. Keep the old impd offline because two imp-host containers can clear each other's restic locks.
    Remove the lost `imp-geoffcloud` device and mint a single-use, pre-approved, non-ephemeral
    `tag:imp` key in the console. Stage `tailscale-authkey`, `imp-host.env` and `backup-password` on
@@ -196,14 +196,15 @@ steps has been rehearsed on the server.
    operator login and verify the `cloud-prod-apply` token from `cloud-deploy`. If the operator login
    is lost, mint a manage token inside imp-host. Keep a saved token only if it authenticates with
    the intended scope. Revoke stale records before replacing lost values. Restore
-   [build](./agent-image.md#stage-the-build-token) and [preview](./preview.md#set-the-service-up)
-   credentials. Restore the atc daemon bearer from `cloud-deploy` to the encrypted bind before
-   running `bun scripts/install-atc-gateway-credentials.ts`, which also restores the daemon's
-   [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On home-pc, update the existing
-   cloud target credential source if its token changed. If the source uses a systemd credential,
-   update the unit's source file and restart the daemon. Check
-   [nixie's impd token](./nixie.md#mint-nixies-impd-token) before applying workloads and retain its
-   original `deployment_key`. Restore the model gateway's
+   [build](./agent-image.md#stage-the-build-token) credentials. If `impz secrets list` lacks
+   `stickybeak`, [restore impd's secret](./stickybeak.md#restore-impds-secret), because the
+   installer below stops without it. Restore the atc daemon bearer from `cloud-deploy` to the
+   encrypted bind before running `bun scripts/install-atc-gateway-credentials.ts`, which also
+   restores the daemon's [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On
+   home-pc, update the existing cloud target credential source if its token changed. If the source
+   uses a systemd credential, update the unit's source file and restart the daemon. Check
+   [nixie's impd token](./nixie.md#check-the-impd-token) before applying workloads and retain its
+   original v2 root key. Restore the model gateway's
    [control token](./model-gateway.md#set-up-the-control-token) and
    [plan route key](./model-gateway.md#add-the-chatgpt-plan-route) from the existing vault items.
    [Restore drift credentials](./prod-apply.md#set-up-host-drift-credentials). Expect
@@ -220,14 +221,34 @@ steps has been rehearsed on the server.
    kubeconfig, you can apply changes to another cluster. Check that the resulting `k3s-kubeconfig`
    document in `cloud-deploy` reaches the fresh cluster, because applies use the kubeconfig. Keep
    the Pulumi cluster mode `managed`.
-3. Pulumi can discard state for Kubernetes objects it cannot reach. Confirm the old cluster is gone
-   and keep callers, writers and backups blocked through the rebuild. Use
-   [Apply by hand](./prod-apply.md#apply-by-hand) to pause other applies and record baseline drift.
-   Account for the cluster loss and any approved firewall reattachment. Set
-   `PULUMI_K8S_DELETE_UNREACHABLE=true` only for the recovery preview and its approved refresh
-   apply. Expect the plan to recreate missing objects and include only approved infrastructure
-   changes. If the apply fails, inspect live objects and rerun the preview before retrying.
-4. Check replacement claims with `k3s kubectl get pvc -A`. A bound claim can still hold an empty
+3. Before any Pulumi run, pause automation and other applies with the owner. Keep callers, writers
+   and backup jobs blocked. Pulumi reads `nixie/nixie-data` before it registers the managed claim. A
+   fresh cluster cannot pass that check with the lost claim's UID.
+4. With the owner's approval, manually provision isolated replacement storage on the verified
+   cluster. Check the `nixie` namespace and `local-path-retain` StorageClass, creating them if
+   missing with the repo's settings. Require the local-path provisioner, `Retain` and
+   `WaitForFirstConsumer`. Create `nixie-data` there with that class, `ReadWriteOnce` and 10 GiB. If
+   a claim already exists, stop and identify its contents before proceeding.
+5. Mount the claim at `/data` in an isolated recovery pod to trigger binding. Verify the bound
+   volume and empty destination. Keep the pod off production impd and out of service endpoints.
+   [Fetch and restore](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage)
+   manually with the original v2 root key, approved data snapshot and latest published keys. Use
+   `/data/nixie.db` and `/data/files`. Verify the store opens held, check the restore point and
+   files, then stop the recovery process and unmount the claim. Never resume the trial server.
+6. Record the cluster, claim, bound volume, restore evidence and UID from
+   `k3s kubectl -n nixie get pvc nixie-data -o jsonpath='{.metadata.uid}'`. Have the owner review
+   that binding and approve the replacement UID. After approval, update the vault item referenced by
+   `NIXIE_IMPORTED_CLAIM_UID` with that UID. Verify it against the bound claim again before rollout.
+   Never bypass the guard or register an empty claim.
+7. Pulumi can discard state for Kubernetes objects it cannot reach. Confirm the old cluster is gone.
+   Use [Apply by hand](./prod-apply.md#apply-by-hand) to record baseline drift. Verify Pulumi tracks
+   the manually provisioned objects under their existing identities. If the preview would recreate
+   or replace them, stop for owner-reviewed state reconciliation and preview again. Account for the
+   cluster loss and any approved firewall reattachment. Set `PULUMI_K8S_DELETE_UNREACHABLE=true`
+   only for the recovery preview and its approved refresh apply. Expect the plan to recreate missing
+   objects and include only approved infrastructure changes. If the apply fails, inspect live
+   objects and rerun the preview before retrying.
+8. Check replacement claims with `k3s kubectl get pvc -A`. A bound claim can still hold an empty
    store. With the recovery flag unset, run `bun run ops:preview -- --refresh --run-program --diff`.
    Review and apply any remaining service-account token Secret change through the manual procedure.
    Run `bun run ops:store-nixie-verify-kubeconfig` once the verification account exists. Expect the
@@ -240,11 +261,12 @@ steps has been rehearsed on the server.
    writes or interfere with a running backup. Confirm each target claim against the replacement
    cluster. If the old volume files survived, keep them until you verify recovery. Follow the
    [atc gateway](./atc-gateway.md#restore-gateway-state), [Boxxy](./boxxy.md#restore-from-a-backup),
-   [files](./files.md#restore-the-live-claim) and [nixie](./nixie.md#restore-from-a-backup) restore
-   procedures. Use the original nixie deployment key. Reapply any access revocations made after the
-   selected backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified
-   nixie records while nixie is paused. Get the owner's approval before resuming nixie, and resume
-   it only after you reconcile the model gateway's spend in step 2.
+   and [files](./files.md#restore-the-live-claim) restore procedures. If you already restored Nixie
+   during the cluster rebuild, verify that store without restoring it again. Otherwise
+   [recover v2](./nixie.md#recover-v2). Reapply any access revocations made after the selected
+   backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified nixie
+   records while nixie is paused. Get the owner's approval before resuming nixie, and resume it only
+   after step 2, where you restore the model gateway's files and reconcile its spend.
 2. [Restore the host state](./host-state-backup.md#restore-after-you-lose-the-host), such as the atc
    daemon's and Grafana's databases. Expect a session or a dashboard you know.
 3. Pause ingest and backups before you [restore the event log](./pepys.md#restore-the-event-log)

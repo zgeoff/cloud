@@ -43,7 +43,7 @@ async function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'move-deployed-host.sh'),
     cwd: clone,
-    commands: ['base64', 'git', 'tee'],
+    commands: ['base64', 'dirname', 'git', 'tee'],
     env: {
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
@@ -168,4 +168,30 @@ test('it fails with a usage error when it gets one argument', async () => {
     stdout: '',
     stderr: 'usage: move-deployed-host.sh <revision> <held tag value>\n',
   });
+});
+
+test('it moves deployed/home for the home server and leaves deployed/host', async () => {
+  const ctx = await setupTest();
+
+  await ctx.git(ctx.cwd, ['push', '-q', 'origin', `${ctx.first}:refs/tags/deployed/home`]);
+
+  const result = await runBashScript({
+    ...ctx,
+    args: [ctx.third, ctx.first],
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: `${ctx.maskLine}deployed/home moved to ${ctx.third}.\n`,
+    stderr: '',
+  });
+
+  const tags = await ctx.git(ctx.origin, [
+    'rev-parse',
+    'refs/tags/deployed/home',
+    'refs/tags/deployed/host',
+  ]);
+
+  expect(tags).toBe(`${ctx.third}\n${ctx.first}`);
 });

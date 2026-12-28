@@ -4,13 +4,7 @@ import { defineRig } from '@zgeoff/rig';
 // lane's suffix to that lane's limit.
 export default defineRig({
   // bunfig.toml's pathIgnorePatterns, less the e2e journey, which rig's e2e lane runs
-  ignore: [
-    'workers/**',
-    'packages/preview/**',
-    'packages/files/**',
-    'packages/git-mirror/**',
-    'deploy/boxxy/**',
-  ],
+  ignore: ['workers/**', 'packages/files/**', 'packages/git-mirror/**', 'deploy/boxxy/**'],
 
   // the e2e journeys run without the root preload's test network and faker seed
   bunfigs: [{ path: 'scripts/e2e/bunfig.toml', files: ['scripts/e2e/**'] }],

@@ -106,10 +106,12 @@ a tailnet identity, test another way to get back in.
    live backup and restore settings before retrying. Check whether the apply resumed the schedule
    before starting a manual job. Expect writers and restore jobs to use the replacement settings.
 4. After you switch to the new repository, resume backups and read from a fresh snapshot using the
-   replacement credentials. For nixie, [test a restore](./nixie.md#test-a-restore) with a matching
-   data and key set. Verify that you have a readable recovery point before asking the owner to
-   approve retiring the old repository. You could lose your last recovery point if you retire the
-   old repository too early. Revoke credentials found in backups whose contents were exposed.
+   replacement credentials. For Nixie,
+   [test only on scratch storage](./nixie.md#test-a-backup-on-scratch-storage) with the latest
+   published key snapshot even for older data. Leave the live claim untouched. Verify that you have
+   a readable recovery point before asking the owner to approve retiring the old repository. You
+   could lose your last recovery point if you retire the old repository too early. Revoke
+   credentials found in backups whose contents were exposed.
 
 ## Change the ZFS key
 
@@ -142,10 +144,9 @@ OpenZFS keeps the master keys during a wrapping key change. See
    `zfs load-key -n` using their configured location. If interrupted, return to step 2 and keep
    every key file until both checks pass. If a reboot leaves a root locked, finish the rotation
    before [starting the mounts and services](./tank-cloud.md#if-the-key-fails-to-load-at-boot).
-5. If the [copy to the home server](./home-copy.md) is on, keep the saved old key until every copy
-   opens with the new one. On `geoffcloud`, run `systemctl start home-copy-sender.service`. Then
-   stage the new key in `/run` on the home server, as step 1 of
-   [Restore a dataset](./home-copy.md#restore-a-dataset) says, and run
-   `zfs load-key -n -L file:///run/home-copy-restore.key bulk/geoffcloud/<dataset>` for each
-   dataset. Expect each to verify, then remove the key file. A copy that was set aside still opens
-   only with the old key, so keep the old key for as long as you keep that copy.
+5. Keep the saved old key until every [copy on the home server](./home-copy.md) opens with the new
+   one. On `geoffcloud-ovh`, run `systemctl start home-copy-sender.service`. Then stage the new key
+   in `/run` on the home server, as step 1 of [Restore a dataset](./home-copy.md#restore-a-dataset)
+   says, and run `zfs load-key -n -L file:///run/home-copy-restore.key bulk/geoffcloud/<dataset>`
+   for each dataset. Expect each to verify, then remove the key file. A copy that was set aside
+   still opens only with the old key, so keep the old key for as long as you keep that copy.

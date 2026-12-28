@@ -1,11 +1,12 @@
 import type { Provider } from '@pulumi/kubernetes';
-import type { Output } from '@pulumi/pulumi';
+import type { Output, Resource } from '@pulumi/pulumi';
 import type {
   ATCGatewayInputs,
   BoxxyInputs,
   FilesInputs,
   NixieInputs,
   PepysInputs,
+  StickybeakInputs,
 } from '../inputs/index.ts';
 import { createK3sNamespaceEgressDenies } from '../shared/create-k3s-namespace-egress-denies.ts';
 import { createK3sNamespacePatches } from '../shared/create-k3s-namespace-patches.ts';
@@ -26,8 +27,13 @@ import { createOnePasswordConnect } from './create-one-password-connect.ts';
 import { createPepysTailnetRoute } from './create-pepys-tailnet-route.ts';
 import type { PepysAPIRoute, PepysRoute } from './create-pepys.ts';
 import { createPepys } from './create-pepys.ts';
+import { createStickybeak } from './create-stickybeak.ts';
 import { nixieReadinessURL } from './nixie-readiness-url.ts';
+import type { BoxxyImpd } from './require-boxxy-impd.ts';
+import { requireBoxxyImpd } from './require-boxxy-impd.ts';
 import { requireImpdTrustDocument } from './require-impd-trust-document.ts';
+import type { StickybeakImpd } from './require-stickybeak-impd.ts';
+import { requireStickybeakImpd } from './require-stickybeak-impd.ts';
 
 export { createClusterProvider } from './create-cluster-provider.ts';
 
@@ -40,6 +46,7 @@ interface ClusterInputs {
 
   // set only after the owner approves the deploy
   readonly nixie?: NixieInputs;
+  readonly nixieModelGuest?: Resource;
 
   // set only after the owner approves the deploy
   readonly files?: FilesInputs;
@@ -47,6 +54,11 @@ interface ClusterInputs {
   // set only after the owner approves the deploy
   readonly pepys?: PepysInputs;
   readonly boxxy?: BoxxyInputs;
+  readonly stickybeak?: StickybeakInputs;
+
+  // the image and token for previews: required while stickybeak deploys
+  readonly stickybeakImpd?: StickybeakImpd;
+  readonly boxxyImpd?: BoxxyImpd;
 
   // impd's identity trust document, which pepys and boxxy trust: required while either deploys
   readonly impdTrustDocument?: Output<string>;
@@ -81,6 +93,12 @@ interface ClusterOutputs {
 
   // the boxxy server's public door, set while stack config "boxxy.publicDoor" is set
   readonly boxxyDoorRoute?: BoxxyDoorRoute;
+
+  // stickybeak's API and preview links on the host's tailnet address, through nixie's Traefik
+  readonly stickybeakTailnetURL?: Output<string>;
+
+  // the in-cluster URL of stickybeak's webhook listener, for the shared tunnel's rule
+  readonly stickybeakWebhookServiceURL?: Output<string>;
 }
 
 export function createCluster(cluster: Provider, inputs: ClusterInputs): ClusterOutputs {
@@ -94,6 +112,11 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     inputs.boxxy === undefined
       ? undefined
       : requireImpdTrustDocument('boxxy', inputs.impdTrustDocument);
+
+  const boxxyImpd = inputs.boxxy === undefined ? undefined : requireBoxxyImpd(inputs.boxxyImpd);
+
+  const stickybeakImpd =
+    inputs.stickybeak === undefined ? undefined : requireStickybeakImpd(inputs.stickybeakImpd);
 
   createK3sNamespacePatches(cluster);
   createK3sNamespaceEgressDenies(cluster);
@@ -112,11 +135,13 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     inputs.nixie === undefined
       ? undefined
       : createNixie(cluster, inputs.nixie, {
+          modelGuest: requireNixieModelGuest(inputs.nixieModelGuest),
           zoneID: inputs.zoneID,
           kubeconfig: inputs.kubeconfig,
           routesNamespaces: buildNixieRoutesNamespaces({
             pepys: pepysTailnetHostname !== undefined || pepysForwarderHostname !== undefined,
             boxxy: inputs.boxxy !== undefined,
+            stickybeak: inputs.stickybeak !== undefined,
           }),
         });
 
@@ -171,12 +196,21 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     release !== undefined && Bun.semver.satisfies(release, '>=0.5.0') ? pepys?.ingest : undefined;
 
   const boxxy =
-    inputs.boxxy === undefined || nixie === undefined || boxxyTrust === undefined
+    inputs.boxxy === undefined ||
+    nixie === undefined ||
+    boxxyTrust === undefined ||
+    boxxyImpd === undefined
       ? undefined
       : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes, {
           ingest: receiver,
           impdTrustDocument: boxxyTrust,
+          impdToken: boxxyImpd.token,
         });
+
+  const stickybeak =
+    inputs.stickybeak === undefined || nixie === undefined || stickybeakImpd === undefined
+      ? undefined
+      : createStickybeak(cluster, inputs.stickybeak, nixie.tailnetRoutes, stickybeakImpd);
 
   return {
     onePasswordConnectServiceURL: connect.serviceURL,
@@ -187,6 +221,12 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     ...(pepysForwarderURL === undefined ? {} : { pepysForwarderURL }),
     ...(boxxy === undefined ? {} : { boxxyTailnetURL: boxxy.tailnetURL }),
     ...(boxxy?.doorRoute === undefined ? {} : { boxxyDoorRoute: boxxy.doorRoute }),
+    ...(stickybeak === undefined
+      ? {}
+      : {
+          stickybeakTailnetURL: stickybeak.tailnetURL,
+          stickybeakWebhookServiceURL: stickybeak.webhookServiceURL,
+        }),
     ...(nixie === undefined ? {} : { nixieURL: nixie.url, nixieReadinessURL }),
     ...(gateway === undefined ? {} : buildATCGatewayRouteOutputs(gateway)),
   };
@@ -197,8 +237,8 @@ interface PepysTailnetHostnames {
   readonly forwarder: string | undefined;
 }
 
-// pepys's and boxxy's tailnet routes go through nixie's Traefik, which alone holds the host's
-// tailnet 443
+// pepys's, boxxy's and stickybeak's tailnet routes go through nixie's Traefik, which alone holds the
+// host's tailnet 443
 function requireNixieRoutes(inputs: ClusterInputs): PepysTailnetHostnames {
   const hostnames = {
     api: inputs.pepys?.config.tailnetHostname,
@@ -209,6 +249,7 @@ function requireNixieRoutes(inputs: ClusterInputs): PepysTailnetHostnames {
     ['pepys.tailnetHostname', hostnames.api],
     ['pepys.forwarder', hostnames.forwarder],
     ['boxxy.tailnetHostname', inputs.boxxy?.config.tailnetHostname],
+    ['stickybeak.hostname', inputs.stickybeak?.config.hostname],
   ] as const;
 
   for (const [key, hostname] of keys) {
@@ -220,4 +261,12 @@ function requireNixieRoutes(inputs: ClusterInputs): PepysTailnetHostnames {
   }
 
   return hostnames;
+}
+
+function requireNixieModelGuest(image: Resource | undefined): Resource {
+  if (image === undefined) {
+    throw new Error('nixie needs impd to stage its model guest');
+  }
+
+  return image;
 }

@@ -3,7 +3,7 @@ import { buildATCTunnelIngresses } from './build-atc-tunnel-ingresses.ts';
 import { buildBoxxyDoorRoutes } from './build-boxxy-door-routes.ts';
 import { buildImpdMCPIngresses } from './build-impd-mcp-ingresses.ts';
 import { buildPepysAPIRoutes } from './build-pepys-api-routes.ts';
-import { buildPreviewWebhookRoute } from './build-preview-webhook-route.ts';
+import { buildStickybeakWebhookRoute } from './build-stickybeak-webhook-route.ts';
 import { buildTunnelIngresses } from './build-tunnel-ingresses.ts';
 import type { OriginAccess, TunnelIngress, TunnelRoute } from './build-tunnel-ingresses.ts';
 
@@ -38,11 +38,11 @@ interface SidecarTunnelSpec {
 
 export interface TunnelRouteSpecs {
   readonly sharedIngresses: TunnelIngress[];
-  readonly previewWebhookRecord: TunnelRecordSpec;
   readonly filesRecord?: TunnelRecordSpec;
   readonly pepysRecord?: TunnelRecordSpec;
   readonly pepysAPIRecord?: TunnelRecordSpec;
   readonly boxxyDoorRecord?: TunnelRecordSpec;
+  readonly stickybeakWebhookRecord?: TunnelRecordSpec;
   readonly atc?: SidecarTunnelSpec;
   readonly impdMCP?: SidecarTunnelSpec;
 }
@@ -54,6 +54,9 @@ interface ServiceRoutes {
   readonly pepys?: TunnelRoute | undefined;
   readonly pepysAPI?: SignInIngress | undefined;
   readonly boxxyDoor?: SignInIngress | undefined;
+
+  // the in-cluster URL of stickybeak's webhook listener
+  readonly stickybeakWebhookServiceURL?: Output<string> | undefined;
   readonly impdMCP?: ImpdMCPIngress | undefined;
 }
 
@@ -67,17 +70,20 @@ export function buildTunnelRouteSpecs(
   const pepysAPI = routes.pepysAPI;
   const boxxyDoor = routes.boxxyDoor;
   const impdMCP = routes.impdMCP;
-  const previewWebhookRoute = buildPreviewWebhookRoute();
+
+  const stickybeakWebhook =
+    routes.stickybeakWebhookServiceURL === undefined
+      ? undefined
+      : buildStickybeakWebhookRoute(routes.stickybeakWebhookServiceURL);
 
   return {
     sharedIngresses: buildTunnelIngresses([
-      previewWebhookRoute,
       ...(files === undefined ? [] : [files]),
       ...(pepys === undefined ? [] : [pepys]),
       ...(pepysAPI === undefined ? [] : buildPepysAPIRoutes(pepysAPI.route, pepysAPI.access)),
       ...(boxxyDoor === undefined ? [] : buildBoxxyDoorRoutes(boxxyDoor.route, boxxyDoor.access)),
+      ...(stickybeakWebhook === undefined ? [] : [stickybeakWebhook]),
     ]),
-    previewWebhookRecord: { hostname: previewWebhookRoute.hostname, tunnelID: sharedTunnelID },
     ...(files === undefined
       ? {}
       : { filesRecord: { hostname: files.hostname, tunnelID: sharedTunnelID } }),
@@ -90,6 +96,14 @@ export function buildTunnelRouteSpecs(
     ...(boxxyDoor === undefined
       ? {}
       : { boxxyDoorRecord: { hostname: boxxyDoor.route.hostname, tunnelID: sharedTunnelID } }),
+    ...(stickybeakWebhook === undefined
+      ? {}
+      : {
+          stickybeakWebhookRecord: {
+            hostname: stickybeakWebhook.hostname,
+            tunnelID: sharedTunnelID,
+          },
+        }),
     ...(gateway === undefined
       ? {}
       : {

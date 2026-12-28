@@ -13,16 +13,16 @@
   </p>
 </div>
 
-**cloud** is the whole of `geoff.cloud`, a private cloud on a tailnet. One VM runs NixOS, k3s and
-[impz](https://github.com/zgeoff/impz), and everything on it is code in this repo.
+**cloud** is the whole of `geoff.cloud`, a private cloud on a tailnet. One OVH server runs NixOS,
+k3s and [impz](https://github.com/zgeoff/impz), and everything on it is code in this repo.
 
 ## What runs here
 
 - [atc](https://github.com/zgeoff/atc) and its coding agents, whose sessions can share an imp
 - [nixie](https://github.com/zgeoff/nixie), the assistant
 - [pepys](https://github.com/zgeoff/pepys) and the [boxxy](https://github.com/zgeoff/boxxy) server
-- [files.geoff.cloud](./docs/architecture/data/uploaded-files.md), and a
-  [preview](./docs/architecture/compute/preview-lifecycle.md) for eligible pull requests
+- [stickybeak](https://github.com/zgeoff/stickybeak), which deploys previews of commits
+- [files.geoff.cloud](./docs/architecture/data/uploaded-files.md)
 
 ## Work on it
 

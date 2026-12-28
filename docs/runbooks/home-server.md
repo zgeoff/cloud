@@ -1,9 +1,11 @@
 # Run the home server
 
-Update `geoffcloud-home`, the server at the owner's home, give a machine access to its imps or its
-agent sessions, or reinstall it. Switch this server by hand, because merging to `main` changes
-nothing on it. You need the agent key at `~/.ssh/zgeoff-agent`, and Docker on your machine, which
-runs Nix.
+Update `geoffcloud-home`, the server at the owner's home, or give a machine access to its imps or
+its agent sessions. To reinstall it, follow [Reinstall the home server](./home-server-reinstall.md).
+The `Main` run switches this server when a merged commit changes one of its inputs. To switch it by
+hand, you need Docker on your machine, which runs Nix, and
+[tailnet SSH as an admin](#let-the-main-run-switch-it). When the tailnet is down, sign in over the
+home network with the agent key at `~/.ssh/zgeoff-agent`.
 
 The two NVMe drives mirror each other. Each holds an EFI partition, half of `rpool` for the system
 and half of `fast` for imps. The hard drive holds `bulk` alone, with no mirror. Nothing backs this
@@ -14,11 +16,72 @@ longer has.
 
 ## Update the server
 
-A switch that changes imp-host's unit restarts it, which stops every running imp. The commands reach
-the server at `geoffcloud-home` on the tailnet. When the tailnet is down, use the server's address
-on the home network in its place, in `nix copy` too. OpenSSH answers on both, with the same keys.
+Merge to `main`. When a commit after `deployed/home` changes a path in
+[`scripts/home-inputs.txt`](../../scripts/home-inputs.txt), the `switch-home` job of the `Main` run
+builds the system, activates it, checks the server and moves `deployed/home`. For any other commit,
+expect the job's summary to say that nothing switched. A switch that changes imp-host's unit
+restarts it, which stops every running imp, and the job doesn't wait for agents. While the server is
+off, the job fails on that push and on each later one, until a switch passes. The job is skipped
+when `switch-host` is held or fails. See
+[host switches](../architecture/deployment/host-switches.md).
 
-1. From the repository root, open a shell in the Nix image that the repo pins.
+## Read a held or failed switch
+
+1. Open the `switch-home` job of the `Main` push run, and read the log of the failed step. In
+   Discord, expect "The home server's switch is held for a manual switch" or "The home server's
+   switch failed".
+2. When the job could not SSH to the server, check that the server is on and in the tailnet. Then
+   rerun the job.
+3. When the log shows `held:` and a reason, the server still runs its last commit. When the reason
+   is a change to the boot, access or disk layout, [switch by hand](#switch-by-hand), because each
+   later push checks every commit since `deployed/home` again and holds until you do. Get the
+   owner's approval before you switch a change to the disk layout. The switch doesn't apply it to
+   the drives.
+4. At the end of a failed switch's log, read the reason, then what the rollback did. After
+   `rolled back to <commit>, which passes the checks`, fix the change in a new pull request. After
+   any other outcome, check the server:
+
+   ```bash
+   ssh root@geoffcloud-home 'journalctl -u switch-geoffcloud -b --no-pager; systemctl --failed'
+   ssh root@geoffcloud-home 'readlink /run/current-system; tail -n 1 /var/lib/host-build-lag/switches'
+   ```
+
+5. When the switch says that a boot partition is not mounted, nothing switched. Mount it with
+   `mount /boot` or `mount /boot-fallback` on the server, then rerun the job. If it doesn't mount,
+   check that drive.
+6. When a switch refuses with exit 70, or says that the tag did not move, the server records another
+   commit than `deployed/home`. When the server runs the commit it records last, move the tag to it
+   with `git push --force origin <commit>:refs/tags/deployed/home`, then rerun the job.
+
+## Switch by hand
+
+From a clean checkout of `main`, run:
+
+```bash
+bun run ops:switch-home
+```
+
+The command builds `main`, copies the system, activates it over Tailscale SSH, checks the server and
+moves `deployed/home`. It rolls a failed switch back when the checks passed before it. Pass
+`-- --build-only` to build without reaching the server. To reach the server at a destination other
+than its tailnet address, set `GEOFFCLOUD_HOME_HOST`. See
+[host switches](../architecture/deployment/host-switches.md#the-checks-and-the-rollback) for the
+checks.
+
+## Let the Main run switch it
+
+Do this once, in this order. Any other order can lock you out of SSH on the tailnet. The job
+switches nothing until step 6 makes the `deployed/home` tag.
+
+1. Get the owner's review of the tailnet policy change that names `tag:cloud-home`, and
+   [apply it by hand](./prod-apply.md#apply-by-hand), because the `release` job
+   [holds a change to the policy](./prod-apply.md#answer-a-held-run).
+2. In the Tailscale admin console, give the `geoffcloud-home` device `tag:cloud-home` in place of
+   `tag:imp`. Leave `imp-geoffcloud-home` on `tag:imp`.
+3. Switch by hand from `main` over the home network, which turns Tailscale SSH on and opens port
+   2222 for the [nightly copy](./home-copy.md). The copy fails each night until you do. Keep a
+   second SSH session on the home network open until step 5 passes. From the repository root, open a
+   shell in the Nix image that the repo pins.
 
    ```bash
    . scripts/nix-image.sh
@@ -26,7 +89,7 @@ on the home network in its place, in `nix copy` too. OpenSSH answers on both, wi
      -v "$PWD":/src:ro -v "$HOME/.ssh/zgeoff-agent":/key:ro -w /src "$NIX_IMAGE" sh
    ```
 
-2. In that shell, build the system and copy it to the server.
+   In that shell, build the system and copy it to the server's address on the home network.
 
    ```bash
    export NIX_CONFIG='experimental-features = nix-command flakes'
@@ -35,18 +98,28 @@ on the home network in its place, in `nix copy` too. OpenSSH answers on both, wi
    git config --global --add safe.directory '*'
    system=$(nix build --no-link --print-out-paths \
      'path:/src?dir=nixos#nixosConfigurations.geoffcloud-home.config.system.build.toplevel')
-   nix copy --substitute-on-destination --to ssh://root@geoffcloud-home "$system"
+   nix copy --substitute-on-destination --to ssh://root@<lan_address> "$system"
    echo "$system"
    ```
 
-3. On the server, check that both EFI partitions are mounted. **Stop if either is missing**: the
+   On the server, check that both EFI partitions are mounted. **Stop if either is missing**: the
    switch then writes the boot files to the system pool, where the server can't start from them.
 
    ```bash
    findmnt /boot && findmnt /boot-fallback
    ```
 
-4. Switch to the path that step 2 printed.
+   Copy impd's database with the new system's tool, because the switch can start a newer impd that
+   migrates it, and the older impd then refuses it. **Stop if the copy fails.** Keep the folder in
+   the last line of the copy's output, and the output of `readlink` and `date`.
+
+   ```bash
+   readlink -f /run/current-system
+   date -u +%Y%m%dT%H%M%SZ
+   COPY_IMPD_DB_ALLOW_UNMOUNTED=1 <system_path>/sw/bin/copy-impd-db-host pre-home-set-up
+   ```
+
+   Then switch to the path that the build printed.
 
    ```bash
    nix-env -p /nix/var/nix/profiles/system --set <system_path>
@@ -54,8 +127,33 @@ on the home network in its place, in `nix copy` too. OpenSSH answers on both, wi
    systemctl --failed
    ```
 
-   Expect no failed unit. To go back, run `nix-env -p /nix/var/nix/profiles/system --rollback`, then
+   Expect no failed unit. To go back, get the owner's approval, because you lose what impd and atc
+   saved since the copy. Put the databases back first. The commands stop the atc daemon and
+   imp-host, and each replaces its database only when the new release migrated it.
+
+   ```bash
+   <system_path>/sw/bin/atc-daemon-database roll-back <switch_time>
+   IMPD_DATASET=fast/imp <system_path>/sw/bin/restore-impd-db --roll-back <copy_folder> <old_system_path>
+   ```
+
+   Then run `nix-env -p /nix/var/nix/profiles/system --rollback`, and
    `/nix/var/nix/profiles/system/bin/switch-to-configuration switch`.
+
+4. Add `-p 2222` to the SSH command of the [PC's backups](./pc-backup.md#connect-to-the-repository)
+   on the PC, and run one backup. Port 22 no longer takes the backup key, and no alert tells you
+   when the backups stop.
+5. Check SSH over the tailnet, at the address that the scripts use. Accept the host key only when
+   its fingerprint matches the server's own.
+
+   ```bash
+   ssh root@$(bash scripts/print-geoffcloud-address.sh geoffcloudHome) true
+   ```
+
+6. Record the commit and make the tag, which turns the job on. If `main` has moved since step 3, do
+   step 3 again first, because this switch takes no copy of impd's database. From a clean checkout
+   of `main`, run `bun run ops:switch-home`. It activates the same system, writes the commit to
+   `/var/lib/host-build-lag/switches` on the server and pushes `deployed/home`. Expect
+   `git ls-remote origin refs/tags/deployed/home` to show the commit.
 
 ## Give a machine access to its imps
 
@@ -87,17 +185,48 @@ op read op://fleet/claude-setup-token-<slot>/credential |
 ## Set up its atc daemon
 
 The server runs an atc daemon of its own, so its agent sessions keep running when every other
-machine is off. The daemon needs three files, and doesn't start without the first two. A reinstall
-loses them.
+machine is off. While `geoffcloud-ovh` is down, those sessions can't use 1Password Connect, pepys
+ingest or the stickybeak API. The daemon needs three files, and doesn't start without the first two.
+A reinstall loses them.
 
 1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
-   `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with. A
-   reinstall keeps them on `fast`. When `fast` is new, add each missing one first, because impd
-   refuses a token that names a secret it doesn't hold. For `codex-chatgpt`,
-   [sign Codex in](#sign-codex-in). Take the kind and host of the GitHub and Linear secrets from
-   [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts).
+   `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with,
+   `gh-read` and `gh-build`, which boxxy's agents use GitHub with, `files-upload`, which a session
+   uploads files with, `op-connect`, which a session reads the `imp` vault with, `pepys-telemetry`,
+   which a session sends its logs to pepys with, and `stickybeak`, which a session calls the
+   stickybeak API with. A reinstall keeps them on `fast`. Add each missing one first, such as all of
+   them when `fast` is new, because impd refuses a token that names a secret it doesn't hold. For
+   `codex-chatgpt`, [sign Codex in](#sign-codex-in). For `files-upload`,
+   [send the token to impd](./files.md#replace-the-copies-in-impd). Take the kind and host of the
+   GitHub and Linear secrets, and the permissions of `gh-read` and `gh-build`, from
+   [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts). Use the private key
+   of the `zgeoff-agents-github-app` item as the value of `gh-read` and `gh-build`. For
+   `op-connect`, `pepys-telemetry` and `stickybeak`, run this on your machine:
+
+   ```bash
+   op read --no-newline op://cloud-deploy/onepassword-connect-token/credential |
+     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
+       impz secrets add op-connect --kind static --hosts op-connect.imp.internal \
+       --header authorization --scheme bearer --upstream http://10.88.0.1:18081
+   op read op://cloud-deploy/pepys-telemetry/credential |
+     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
+       impz secrets add pepys-telemetry --kind static --hosts pepys.imp.internal \
+       --upstream http://10.88.0.1:18083 --identity
+   op read --no-newline op://cloud-deploy/stickybeak-agent-token/credential |
+     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
+       impz secrets add stickybeak --kind static --hosts stickybeak.imp.internal \
+       --header authorization --scheme bearer --upstream http://10.88.0.1:18087
+   ```
+
+   A new `fast` also has new identity keys, which pepys must trust. Follow
+   [Trust an imp host](./pepys.md#trust-an-imp-host).
+
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
-   impd's database, so remove an old one first.
+   impd's database, so remove an old one first. When the daemon already runs and only needs another
+   secret, skip steps 2 to 5 and run `podman exec imp-host impz tokens update atc-home` with the
+   whole `--grantable` list below, because new tokens lock boxxy and nixie out until step 5. Leave
+   no secret out of the list, because the update replaces it, and a secret that you leave off loses
+   its grants.
 
    ```bash
    umask 077
@@ -105,7 +234,7 @@ loses them.
    head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > gateway-token
    podman exec imp-host impz tokens remove atc-home || true
    podman exec imp-host impz tokens create atc-home --scope manage --imps 'harness-*' \
-     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt \
+     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build,op-connect,pepys-telemetry,stickybeak \
      --human > imp-token
    ```
 
@@ -124,6 +253,28 @@ loses them.
 
 4. On the server, run `systemctl restart atc-daemon && systemctl start atc-github-token`. Expect
    `systemctl is-active atc-daemon` to print `active`.
+5. Give the atc gateway the new bearer token and the daemon's ID, which changes when a reinstall
+   empties the daemon's database. Until you do, boxxy and nixie can't start a session here. On your
+   machine, put the token in the `credential` field of the `atc-daemon-token-geoffcloud-home` item
+   in `cloud-deploy`. When the item is missing, create it:
+
+   ```bash
+   ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home cat /var/lib/atc-daemon-secrets/gateway-token |
+     jq -Rs '{title: "atc-daemon-token-geoffcloud-home", category: "API_CREDENTIAL",
+       fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}' |
+     op item create --vault cloud-deploy -
+   ```
+
+   On the server, print the ID:
+
+   ```bash
+   systemd-run --wait --pipe --quiet --uid=atc --gid=atc \
+     -p "Environment=$(systemctl show -P Environment atc-daemon)" "$(command -v atc)" daemon id
+   ```
+
+   Compare it with `daemonID` of `geoffcloud-home` in
+   [`Pulumi.prod.yaml`](../../infra/Pulumi.prod.yaml). When it differs, change it there through a
+   PR. When only the token changed, [apply by hand](./prod-apply.md#apply-by-hand).
 
 ## Sign Codex in
 
@@ -153,8 +304,8 @@ refresh token at each renewal, and the other copy stops working.
 
 ## Give a machine access to its agent sessions
 
-The machine must be on the tailnet as one of the owner's own devices. The tailnet policy gives a
-tagged device, such as another server, no route to the daemon.
+The machine must be on the tailnet as one of the owner's own devices. Of the tagged devices, only
+`geoffcloud-ovh` can reach the daemon under the tailnet policy, for the atc gateway.
 
 1. On the machine, copy the bearer token.
 
@@ -183,77 +334,3 @@ tagged device, such as another server, no route to the daemon.
    ```
 
    Expect `atc --daemon geoffcloud-home` to open an empty session list.
-
-## Reinstall the system
-
-A reinstall formats `rpool` and keeps `fast` and `bulk`.
-
-1. Start the server from a NixOS installer that has ZFS and your SSH key. Check the drives' serial
-   numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
-2. In the shell of [Update the server](#update-the-server), build the `toplevel`, `formatScript` and
-   `mountScript` attributes of `config.system.build`, and copy all three to the installer.
-3. Check that both NVMe drives still show a partition table, with partition 3 on each. **Stop if
-   either shows none**: the format script then treats that drive as empty and wipes the table, with
-   `fast` on it. Skip this step on new drives.
-
-   ```bash
-   for id in Samsung_SSD_980_PRO_1TB_S5GXNF0R407326D KINGSTON_SNV3S1000G_50026B7384732D6D; do
-     blkid -p "/dev/disk/by-id/nvme-$id"
-     sgdisk --info=3 "/dev/disk/by-id/nvme-$id"
-   done
-   ```
-
-   Expect `PTTYPE="gpt"` and a partition name, `fast-a` or `fast-b`, for each drive.
-
-4. Destroy `rpool` alone. **Never run disko's `destroy` mode**, because it wipes both drives, `fast`
-   included.
-
-   ```bash
-   zpool import -N -f rpool && zpool destroy rpool
-   ```
-
-5. Run the format script, then the mount script. The format script keeps each partition that exists.
-6. Install the system, and make a host key.
-
-   ```bash
-   nixos-install --system <system_path> --root /mnt --no-root-passwd --no-channel-copy
-   ssh-keygen -A -f /mnt
-   ```
-
-7. Remove the old `geoffcloud-home` and `imp-geoffcloud-home` devices in the Tailscale admin
-   console. Make two single-use, pre-approved, non-ephemeral auth keys for `tag:imp` there. Put one
-   in `/mnt/var/lib/tailscale/authkey` and the other in
-   `/mnt/var/lib/imp-host/secrets/tailscale-authkey`, each with mode `0600`.
-8. Run `umount -R /mnt && zpool export rpool`, then restart the server. On Tailscale's Machines
-   page, set the `geoffcloud-home` device's IPv4 address to the one in
-   `packages/topology/constants.json`, because the atc daemon binds to it. On each machine that
-   saved the old SSH host key, check the new key's fingerprint against the server's own, then run
-   `ssh-keygen -R geoffcloud-home`.
-9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
-   without `fast`. Check first that the hard drive is the one you mean, because `create-pools`
-   erases it. The command refuses a drive with a partition table, a filesystem or data in its first
-   1 MiB, but can't see data further in.
-
-   ```bash
-   create-pools
-   systemctl start imp-zfs-dataset imp-host
-   ```
-
-10. Make the token that builds the agent image, then start the build. A token of that name outlives
-    the reinstall in impd's database on `fast`, so remove it first.
-
-    ```bash
-    umask 077
-    mkdir -p /var/lib/agent-image-build-secrets
-    podman exec imp-host impz tokens remove agent-image-build || true
-    podman exec imp-host impz tokens create agent-image-build --scope manage --human \
-      > /var/lib/agent-image-build-secrets/imp-token
-    systemctl start agent-image-build
-    ```
-
-    Expect the `agent` alias in `podman exec imp-host impz images list` after the build passes.
-
-11. [Set up its atc daemon](#set-up-its-atc-daemon) again, and copy the new bearer token to each
-    machine that uses it.
-12. [Hand the mirrors on `bulk` to the GitHub mirror's user and stage its key](./github-mirror.md#stage-the-apps-key).
-13. [Hand the PC's backups on `bulk` to their user](./pc-backup.md#after-a-reinstall).

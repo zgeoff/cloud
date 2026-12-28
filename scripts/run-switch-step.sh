@@ -9,8 +9,13 @@
 #
 #   bash scripts/run-switch-step.sh <command> [<argument>…]
 #
-# A missing command is a usage error (exit 2), and so is a missing variable.
+# A missing command is a usage error (exit 2), and so is a missing variable. With
+# SWITCH_TARGET=geoffcloud-home the line names the home server and its runbook, and no apply, which
+# doesn't wait for that server's switch.
 set -uo pipefail
+
+# shellcheck source-path=SCRIPTDIR
+source "$(dirname "${BASH_SOURCE[0]}")/switch-target.sh"
 
 if [ "$#" -lt 1 ]; then
   echo "usage: run-switch-step.sh <command> [<argument>…]" >&2
@@ -26,10 +31,16 @@ fi
 
 if [ "$status" = 3 ]; then
   outcome=held
-  line="The host switch is held, so the host stays on its last commit and the Pulumi apply is skipped. Switch it by hand: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch."
+  line="The host switch is held, so the host stays on its last commit and the Pulumi apply is skipped. Switch it by hand: $switch_held_runbook."
+  if [ "$switch_target" = geoffcloud-home ]; then
+    line="The home server's switch is held, so the server stays on its last commit. Switch it by hand: $switch_held_runbook."
+  fi
 else
   outcome=failed
-  line="The host switch failed (exit $status), and the Pulumi apply is skipped. Read the step's log: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch."
+  line="The host switch failed (exit $status), and the Pulumi apply is skipped. Read the step's log: $switch_held_runbook."
+  if [ "$switch_target" = geoffcloud-home ]; then
+    line="The home server's switch failed (exit $status). Read the step's log: $switch_held_runbook."
+  fi
 fi
 echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
 echo "::error::$line"

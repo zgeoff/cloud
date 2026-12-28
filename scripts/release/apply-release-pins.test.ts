@@ -6,7 +6,6 @@ import { buildRealProgramHandler } from '../src/test-utils/build-real-program-ha
 import { buildStubBunInstall } from '../src/test-utils/build-stub-bun-install.ts';
 import { buildStubReleaseDocker } from '../src/test-utils/build-stub-release-docker.ts';
 import { buildStubRunner } from '../src/test-utils/build-stub-runner.ts';
-import { createRestoreJobFiles } from '../src/test-utils/create-restore-job-files.ts';
 import { getReleaseRecord } from '../src/test-utils/get-release-record.ts';
 import { applyReleasePins } from './apply-release-pins.ts';
 
@@ -49,7 +48,6 @@ async function setupTest() {
 
     // the imp release's plugin asset, which the checkout already pins at 1.0.1
     pluginAssetSums: { 'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': '5'.repeat(64) },
-    restoreJobsWriter: join(import.meta.dir, '../../infra/cluster/write-restore-jobs.ts'),
     nixImage: /^NIX_IMAGE='(?<image>[^']+)'$/mu.exec(nixImageFile)?.groups?.['image'] ?? '',
     checkout: join(import.meta.dir, '../..'),
     owner: `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
@@ -65,7 +63,7 @@ test('it pins the input, the lock and both images', async () => {
     'nixos/flake.nix':
       '    imp = {\n      url = "github:zgeoff/impz/4211437b";\n      inputs.nixpkgs.follows = "nixpkgs";\n    };\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `  services.imp = {\n    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n  };\n  services.preview = {\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}";\n  };\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `  services.imp = {\n    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n  };\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.2.0\n`,
   };
 
@@ -104,7 +102,7 @@ test('it pins the input, the lock and both images', async () => {
   expect(tree).toStrictEqual([
     '    imp = {\n      url = "github:zgeoff/impz/c5bea940";\n      inputs.nixpkgs.follows = "nixpkgs";\n    };\n',
     lock,
-    `  services.imp = {\n    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n  };\n  services.preview = {\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}";\n  };\n`,
+    `  services.imp = {\n    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n  };\n`,
     `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}\nARG ATC_VERSION=4.2.0\n`,
   ]);
 
@@ -119,7 +117,7 @@ test('it locks the flake in the pinned Nix image and hands the lock back to the 
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -172,7 +170,7 @@ test('it hands the github token to the lock by its environment, never in an argv
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -220,7 +218,7 @@ test('it adds the github token after the caller nix config', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -264,7 +262,7 @@ test('it hands the lock no nix config without a github token', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -306,7 +304,7 @@ test('it keeps a newer imp-base and pins the host', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.2@sha256:${'5'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.2@sha256:${'5'.repeat(64)}\n`,
   };
 
@@ -343,7 +341,7 @@ test('it keeps a newer imp-base and pins the host', async () => {
   expect(tree).toStrictEqual([
     '      url = "github:zgeoff/impz/c5bea940";\n',
     lock,
-    `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.2@sha256:${'5'.repeat(64)}";\n`,
+    `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n`,
     `FROM ghcr.io/zgeoff/imp-base:1.0.2@sha256:${'5'.repeat(64)}\n`,
   ]);
 
@@ -358,7 +356,7 @@ test('it runs no lock when imp-host already holds the release', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/c5bea940";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"c5bea940${'c'.repeat(32)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -394,7 +392,7 @@ test('it runs no lock when imp-host already holds the release', async () => {
   expect(tree).toStrictEqual([
     '      url = "github:zgeoff/impz/c5bea940";\n',
     `{"nodes":{"imp":{"locked":{"rev":"c5bea940${'c'.repeat(32)}"}}}}\n`,
-    `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}";\n`,
+    `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n`,
     `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}\n`,
   ]);
 
@@ -411,7 +409,7 @@ test('it refuses a lock that names another commit', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -454,7 +452,7 @@ test('it fails with the lock error when the lock fails', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -499,7 +497,7 @@ test("it writes the record's pin table entries with its pins", async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -545,7 +543,7 @@ test('it puts the pin table back when the lock fails', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
     'scripts/release/release-pins.json': `{\n  "imp-base": {\n    "version": "1.0.0",\n    "digest": "sha256:${'2'.repeat(64)}"\n  }\n}\n`,
   };
@@ -590,7 +588,7 @@ test('it refuses the release pinned with another digest without writing', async 
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/c5bea940";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"c5bea940${'c'.repeat(32)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -633,14 +631,11 @@ test('it refuses the release pinned with another digest without writing', async 
   expect(stub.calls).toStrictEqual([]);
 });
 
-test('it refuses imp-base pins that disagree without writing', async () => {
+test('it refuses stickybeak pin lines that disagree without writing', async () => {
   const ctx = await setupTest();
 
   const files = {
-    'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
-    'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}";\n`,
-    'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
+    'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'1'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.0.9@sha256:${'2'.repeat(64)}\n`,
   };
 
   await Promise.all(
@@ -654,12 +649,13 @@ test('it refuses imp-base pins that disagree without writing', async () => {
   const stub = buildStubRunner(buildStubReleaseDocker({}).answer);
 
   const applied = await applyReleasePins({
-    record: getReleaseRecord('imp'),
-    version: '1.0.1',
+    record: getReleaseRecord('stickybeak'),
+    version: '0.2.0',
     values: {
-      commit: `c5bea940${'c'.repeat(32)}`,
-      digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
-      assetSums: ctx.pluginAssetSums,
+      digests: {
+        stickybeak: `sha256:${'3'.repeat(64)}`,
+        'stickybeak-machine': `sha256:${'4'.repeat(64)}`,
+      },
     },
     root: ctx.root,
     run: stub.run,
@@ -673,7 +669,7 @@ test('it refuses imp-base pins that disagree without writing', async () => {
   );
 
   expect(applied).toStrictEqual(
-    new Error('imp-base pins 1.0.0 in one line and 0.33.0 in another: pin both at one release'),
+    new Error('stickybeak pins 0.1.0 in one line and 0.0.9 in another: pin both at one release'),
   );
 
   expect(tree).toStrictEqual(Object.values(files));
@@ -735,7 +731,7 @@ test('it pins an atc release in the real pin files and keeps every other line', 
   );
 });
 
-test('it pins every nixie image and the contract and kit packages at the release, then writes the restore Job and locks the package', async () => {
+test('it pins every nixie image and the Pulumi kit at the release and locks the package', async () => {
   const ctx = await setupTest();
 
   const stack = `config:
@@ -750,13 +746,17 @@ test('it pins every nixie image and the contract and kit packages at the release
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const pinned = stack
     .replace(`nixie:0.7.0@sha256:${'a'.repeat(64)}`, `nixie:0.7.2@sha256:${'d'.repeat(64)}`)
-    .replace(`nixie-web:0.7.0@sha256:${'b'.repeat(64)}`, `nixie-web:0.7.2@sha256:${'e'.repeat(64)}`)
+    .replaceAll(`:0.7.0@sha256:${'b'.repeat(64)}`, `:0.7.2@sha256:${'e'.repeat(64)}`)
+    .replace(`1-slim@sha256:${'b'.repeat(64)}`, `2-slim@sha256:${'e'.repeat(64)}`)
     .replace(
       `nixie-backup:0.7.0@sha256:${'c'.repeat(64)}`,
       `nixie-backup:0.7.2@sha256:${'f'.repeat(64)}`,
@@ -764,13 +764,10 @@ test('it pins every nixie image and the contract and kit packages at the release
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
-    'package.json':
-      '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0",\n    "zod": "4.6.7"\n  }\n}\n',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "zod": "4.6.7"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -780,11 +777,9 @@ test('it pins every nixie image and the contract and kit packages at the release
     ),
   );
 
-  const expected = await createRestoreJobFiles(pinned);
-
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
     }),
     buildRealProgramHandler(['bun']),
   );
@@ -793,9 +788,15 @@ test('it pins every nixie image and the contract and kit packages at the release
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
@@ -807,31 +808,20 @@ test('it pins every nixie image and the contract and kit packages at the release
   });
 
   const tree = await Promise.all(
-    [
-      'infra/Pulumi.prod.yaml',
-      'deploy/nixie/restore-job.yaml',
-      'package.json',
-      'infra/package.json',
-      'bun.lock',
-    ].map((path) => readFile(join(ctx.root, path), 'utf8')),
+    ['infra/Pulumi.prod.yaml', 'infra/package.json', 'bun.lock'].map((path) =>
+      readFile(join(ctx.root, path), 'utf8'),
+    ),
   );
 
   expect(applied).toBeUndefined();
 
   expect(tree).toStrictEqual([
     pinned,
-    expected['deploy/nixie/restore-job.yaml'],
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.2",\n    "zod": "4.6.7"\n  }\n}\n',
     '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.2",\n    "zod": "4.6.7"\n  }\n}\n',
-    '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+    '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
   ]);
 
   expect(stub.calls).toStrictEqual([
-    {
-      argv: ['bun', ctx.restoreJobsWriter, ctx.root],
-      stdin: '',
-      options: {},
-    },
     {
       argv: ['bun', 'install', '--lockfile-only'],
       stdin: '',
@@ -839,9 +829,7 @@ test('it pins every nixie image and the contract and kit packages at the release
     },
   ]);
 
-  expect(ctx.printOut).toHaveBeenCalledExactlyOnceWith(
-    'pinned nixie 0.7.2\npinned nixie-web 0.7.2\npinned nixie-backup 0.7.2\npinned nixie-contract 0.7.2\n',
-  );
+  expect(ctx.printOut).toHaveBeenCalledExactlyOnceWith('pinned nixie 0.7.2\n');
 });
 
 test('it checks the bun lock through the given reader', async () => {
@@ -859,17 +847,18 @@ test('it checks the bun lock through the given reader', async () => {
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -881,7 +870,7 @@ test('it checks the bun lock through the given reader', async () => {
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
     }),
     buildRealProgramHandler(['bun']),
   );
@@ -890,9 +879,15 @@ test('it checks the bun lock through the given reader', async () => {
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
@@ -922,17 +917,18 @@ test('it puts the pins, the lock and the pin table back when the package fails t
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -943,7 +939,7 @@ test('it puts the pins, the lock and the pin table back when the package fails t
   );
 
   const stub = buildStubRunner(
-    buildStubBunInstall({ error: 'error: @heynixie/contract@0.7.2 failed to resolve' }),
+    buildStubBunInstall({ error: 'error: @heynixie/pulumi-k8s@0.7.2 failed to resolve' }),
     buildRealProgramHandler(['bun']),
   );
 
@@ -951,9 +947,15 @@ test('it puts the pins, the lock and the pin table back when the package fails t
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
@@ -968,12 +970,12 @@ test('it puts the pins, the lock and the pin table back when the package fails t
     Object.keys(files).map((path) => readFile(join(ctx.root, path), 'utf8')),
   );
 
-  expect(applied).toStrictEqual(new Error('error: @heynixie/contract@0.7.2 failed to resolve'));
+  expect(applied).toStrictEqual(new Error('error: @heynixie/pulumi-k8s@0.7.2 failed to resolve'));
   expect(tree).toStrictEqual(Object.values(files));
   expect(ctx.printOut).not.toHaveBeenCalled();
 });
 
-test('it puts the pins, the restore Job and the pin table back when the restore Job fails to write', async () => {
+test('it refuses a lock that resolves the Pulumi kit at another version', async () => {
   const ctx = await setupTest();
 
   const stack = `config:
@@ -988,86 +990,18 @@ test('it puts the pins, the restore Job and the pin table back when the restore 
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
-`;
-
-  // the writer refuses a stack config with no atcGateway block, as one a person broke by hand
-  const files = {
-    'infra/Pulumi.prod.yaml': stack.replace(/ {2}geoff-cloud:atcGateway:\n(?: {4}.*\n)+/u, ''),
-    ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
-    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
-    'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
-    'scripts/release/release-pins.json': '{}\n',
-  };
-
-  await Promise.all(
-    Object.entries(files).map((entry: readonly [string, string]) =>
-      writeFile(join(ctx.root, entry[0]), entry[1]),
-    ),
-  );
-
-  const stub = buildStubRunner(buildRealProgramHandler(['bun']));
-
-  const applied = await applyReleasePins({
-    record: getReleaseRecord('nixie'),
-    version: '0.7.2',
-    values: {
-      digests: {
-        nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
-        'nixie-backup': `sha256:${'f'.repeat(64)}`,
-      },
-    },
-    root: ctx.root,
-    run: stub.run,
-    readText: ctx.readText,
-    env: {},
-    printOut: ctx.printOut,
-  });
-
-  const tree = await Promise.all(
-    Object.keys(files).map((path) => readFile(join(ctx.root, path), 'utf8')),
-  );
-
-  expect(applied).toStrictEqual(
-    new Error(
-      'write-restore-jobs: infra/Pulumi.prod.yaml sets no geoff-cloud:atcGateway or no geoff-cloud:nixie',
-    ),
-  );
-
-  expect(tree).toStrictEqual(Object.values(files));
-  expect(ctx.printOut).not.toHaveBeenCalled();
-});
-
-test('it refuses a lock that resolves the contract package at another version', async () => {
-  const ctx = await setupTest();
-
-  const stack = `config:
-  geoff-cloud:atcGateway:
-    image: ghcr.io/zgeoff/atc-gateway:5.0.0@sha256:${'1'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/atc-gateway-backup:5.0.0-r1@sha256:${'2'.repeat(64)}
-    publicURL: https://gateway.example.org
-    daemons:
-      harbour:
-        address: 100.64.0.9:8415
-        daemonID: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
-    defaultDaemon: harbour
-  geoff-cloud:nixie:
-    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -1079,7 +1013,7 @@ test('it refuses a lock that resolves the contract package at another version', 
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.1", "", {}, "sha512-other"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.1", "", {}, "sha512-new-kit"],\n  },\n}\n',
     }),
     buildRealProgramHandler(['bun']),
   );
@@ -1088,9 +1022,15 @@ test('it refuses a lock that resolves the contract package at another version', 
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
@@ -1106,7 +1046,7 @@ test('it refuses a lock that resolves the contract package at another version', 
   );
 
   expect(applied).toStrictEqual(
-    new Error('bun.lock locks @heynixie/contract at 0.7.1, want 0.7.2'),
+    new Error('bun.lock locks @heynixie/pulumi-k8s at 0.7.1, want 0.7.2'),
   );
 
   expect(tree).toStrictEqual(Object.values(files));
@@ -1127,17 +1067,18 @@ test('it refuses a lock that holds no entry for the kit package at the release',
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -1149,7 +1090,7 @@ test('it refuses a lock that holds no entry for the kit package at the release',
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n  },\n}\n',
     }),
     buildRealProgramHandler(['bun']),
   );
@@ -1158,9 +1099,15 @@ test('it refuses a lock that holds no entry for the kit package at the release',
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
@@ -1429,7 +1376,7 @@ test('it moves the imp plugin pin with the Pulumi package and locks the package'
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/c5bea940";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"c5bea940${'c'.repeat(32)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}\n`,
     'infra/package.json':
       '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.0",\n    "zod": "4.6.7"\n  }\n}\n',

@@ -338,7 +338,7 @@ let
           status = "ahead";
           files = [
             { filename = "docs/runbooks/host-switches.md"; }
-            { filename = "nixos/checks/preview.nix"; }
+            { filename = "nixos/checks/drift-check.nix"; }
             { filename = "infra/index.ts"; }
             { filename = "infra/Pulumi.prod.yaml"; }
             { filename = "scripts/alert-prod-apply.sh"; }

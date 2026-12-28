@@ -20,9 +20,10 @@ export function loadImpdInputs(
       token: secret(requireVariable(env, 'IMPD_TOKEN', need).trim()),
       secretValues: {
         'boxxy-imp-door': requireSecretValue(env, 'boxxy-imp-door'),
+        stickybeak: requireSecretValue(env, 'stickybeak'),
         'pepys-telemetry': requireSecretValue(env, 'pepys-telemetry'),
         'op-connect': requireSecretValue(env, 'op-connect'),
-        'preview-model-counted': requireSecretValue(env, 'preview-model-counted'),
+        'nixie-preview-model': requireSecretValue(env, 'nixie-preview-model'),
         'github-imp-agents': requireSecretValue(env, 'github-imp-agents'),
         'linear-imp-agents': requireSecretValue(env, 'linear-imp-agents'),
         'gh-read': requireSecretValue(env, 'gh-read'),
@@ -37,9 +38,10 @@ export function loadImpdInputs(
 
 const secretVariables = {
   'boxxy-imp-door': 'BOXXY_IMP_DOOR_TOKEN',
+  stickybeak: 'STICKYBEAK_AGENT_TOKEN',
   'pepys-telemetry': 'PEPYS_TELEMETRY_TOKEN',
   'op-connect': 'ONEPASSWORD_CONNECT_TOKEN',
-  'preview-model-counted': 'NIXIE_MODEL_CREDENTIAL',
+  'nixie-preview-model': 'NIXIE_MODEL_CREDENTIAL',
   'github-imp-agents': 'GITHUB_IMP_AGENTS_TOKEN',
   'linear-imp-agents': 'LINEAR_IMP_AGENTS_TOKEN',
   'gh-read': 'ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY',

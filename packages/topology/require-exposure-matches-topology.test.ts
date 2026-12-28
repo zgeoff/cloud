@@ -81,6 +81,7 @@ test('it accepts registry ports that equal their constants', () => {
             cloud: 'tag:cloud',
             boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
+            cloudHome: 'tag:cloud-home',
             cloudHostSwitch: 'tag:cloud-host-switch',
             imp: 'tag:imp',
           },
@@ -111,6 +112,12 @@ test('it accepts registry ports that equal their constants', () => {
           brokerHost: 'boxxy.imp.internal',
           skillsRoot: '/var/lib/boxxy-skills',
         },
+        stickybeak: {
+          clusterIP: '10.43.0.81',
+          apiPort: 8417,
+          brokerHost: 'stickybeak.imp.internal',
+        },
+        grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
@@ -204,6 +211,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
             cloud: 'tag:cloud',
             boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
+            cloudHome: 'tag:cloud-home',
             cloudHostSwitch: 'tag:cloud-host-switch',
             imp: 'tag:imp',
           },
@@ -234,6 +242,12 @@ test('it names a git-mirror entry whose address differs from its constant', () =
           brokerHost: 'boxxy.imp.internal',
           skillsRoot: '/var/lib/boxxy-skills',
         },
+        stickybeak: {
+          clusterIP: '10.43.0.81',
+          apiPort: 8417,
+          brokerHost: 'stickybeak.imp.internal',
+        },
+        grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
@@ -306,6 +320,7 @@ test('it names every registry port that differs from its constant, and a missing
             cloud: 'tag:cloud',
             boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
+            cloudHome: 'tag:cloud-home',
             cloudHostSwitch: 'tag:cloud-host-switch',
             imp: 'tag:imp',
           },
@@ -336,6 +351,12 @@ test('it names every registry port that differs from its constant, and a missing
           brokerHost: 'boxxy.imp.internal',
           skillsRoot: '/var/lib/boxxy-skills',
         },
+        stickybeak: {
+          clusterIP: '10.43.0.81',
+          apiPort: 8417,
+          brokerHost: 'stickybeak.imp.internal',
+        },
+        grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',

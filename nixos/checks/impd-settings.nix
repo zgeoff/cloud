@@ -67,10 +67,9 @@ let
         }
         harness_max=${toString geoffcloud.config.services.atc-daemon.targets.geoffcloud.maxMemoryMib}
         builder_max=${toString geoffcloud.config.services.imp.settings.IMP_BUILD_MAX_MEMORY_MIB}
-        preview_max=${toString geoffcloud.config.services.preview.impMaxMemoryMib}
 
         assert_equal "$past_pool" 3072
-        assert_equal "$harness_max $builder_max $preview_max" "3072 2048 2048"
+        assert_equal "$harness_max $builder_max" "3072 2048"
       '';
     }
     {

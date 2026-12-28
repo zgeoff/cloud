@@ -1,0 +1,5 @@
+#!/bin/sh
+# The agent image's stickybeak: run its CLI on the Bun that the Dockerfile links beside it, which
+# meets the CLI's engines. The CLI has a `bun` shebang, which the image's bun shim maps to the Bun
+# that the nearest .bun-version pins, and a session runs inside a checkout, whose pin can be older.
+exec /opt/stickybeak/bun /opt/stickybeak/node_modules/@stickybeak/cli/dist/stickybeak.js "$@"

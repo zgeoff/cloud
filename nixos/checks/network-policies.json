@@ -291,6 +291,30 @@
     "apiVersion": "networking.k8s.io/v1",
     "kind": "NetworkPolicy",
     "metadata": {
+      "name": "egress-deny",
+      "namespace": "stickybeak"
+    },
+    "spec": {
+      "podSelector": {},
+      "policyTypes": ["Egress"],
+      "egress": [
+        {
+          "to": [
+            {
+              "ipBlock": {
+                "cidr": "0.0.0.0/0",
+                "except": ["100.64.0.0/10", "10.88.0.0/16"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
       "name": "atc-gateway-egress",
       "namespace": "atc"
     },
@@ -322,6 +346,21 @@
             {
               "ipBlock": {
                 "cidr": "100.67.122.120/32"
+              }
+            }
+          ],
+          "ports": [
+            {
+              "protocol": "TCP",
+              "port": 8415
+            }
+          ]
+        },
+        {
+          "to": [
+            {
+              "ipBlock": {
+                "cidr": "100.77.108.100/32"
               }
             }
           ],
@@ -370,6 +409,21 @@
             {
               "ipBlock": {
                 "cidr": "100.67.122.120/32"
+              }
+            }
+          ],
+          "ports": [
+            {
+              "protocol": "TCP",
+              "port": 8415
+            }
+          ]
+        },
+        {
+          "to": [
+            {
+              "ipBlock": {
+                "cidr": "100.77.108.100/32"
               }
             }
           ],
@@ -501,13 +555,13 @@
     "apiVersion": "networking.k8s.io/v1",
     "kind": "NetworkPolicy",
     "metadata": {
-      "name": "cloudflared-egress",
-      "namespace": "ingress"
+      "name": "boxxy-egress",
+      "namespace": "boxxy"
     },
     "spec": {
       "podSelector": {
         "matchLabels": {
-          "app": "cloudflared"
+          "app": "boxxy-server"
         }
       },
       "policyTypes": ["Egress"],
@@ -516,14 +570,47 @@
           "to": [
             {
               "ipBlock": {
-                "cidr": "100.69.47.33/32"
+                "cidr": "100.75.9.119/32"
               }
             }
           ],
           "ports": [
             {
               "protocol": "TCP",
-              "port": 8418
+              "port": 443
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
+      "name": "stickybeak-egress",
+      "namespace": "stickybeak"
+    },
+    "spec": {
+      "podSelector": {
+        "matchLabels": {
+          "app": "stickybeak"
+        }
+      },
+      "policyTypes": ["Egress"],
+      "egress": [
+        {
+          "to": [
+            {
+              "ipBlock": {
+                "cidr": "100.75.9.119/32"
+              }
+            }
+          ],
+          "ports": [
+            {
+              "protocol": "TCP",
+              "port": 443
             }
           ]
         }

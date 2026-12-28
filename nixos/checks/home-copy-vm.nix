@@ -6,6 +6,7 @@
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = pkgs.lib;
+  topology = import ../topology.nix;
   sshKeys = import "${nixpkgs}/nixos/tests/ssh-keys.nix" pkgs;
   # 64 hex characters, as keyformat=hex needs; a fixed value, never the host's key
   throwawayKey = lib.strings.replicate 8 "0f1e2d3c";
@@ -72,6 +73,11 @@ pkgs.testers.runNixOSTest {
     ];
     services.openssh = {
       enable = true;
+      # as the home server's: the copy has a port of its own, because Tailscale SSH takes 22 there
+      ports = [
+        22
+        topology.tailnet.nodes.geoffcloudHome.sshPort
+      ];
       hostKeys = [
         {
           path = "/etc/ssh/snakeoil_ed25519";
@@ -581,7 +587,7 @@ pkgs.testers.runNixOSTest {
         status, output = source.execute(f"{backup_ssh} -W 127.0.0.1:22 root@home 2>&1 < /dev/null")
         assert status != 0 and "administratively prohibited" in output, f"{status}: {output}"
         status, output = source.execute(
-            f"{backup_ssh} -o ExitOnForwardFailure=yes -R 2222:127.0.0.1:22 root@home pools 2>&1 < /dev/null"
+            f"{backup_ssh} -o ExitOnForwardFailure=yes -R 2022:127.0.0.1:22 root@home pools 2>&1 < /dev/null"
         )
         assert status != 0 and "remote port forwarding failed" in output, f"{status}: {output}"
         # the server forwards for a key without the restriction, so the refusals are the key's own

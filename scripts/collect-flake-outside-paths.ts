@@ -7,7 +7,7 @@ export interface NixFile {
 
 const relativePathPattern = /(?:\.\.\/)+[\w.\-/]*[\w-]/gu;
 
-// the repo-relative paths that the flake's files name beyond nixos/, such as `../../packages/preview`,
+// the repo-relative paths that the flake's files name beyond nixos/, such as `../../packages/git-mirror`,
 // with each comment cut, because a comment can name a path that only the checks read
 export function collectFlakeOutsidePaths(files: readonly NixFile[]): readonly string[] {
   const paths = files.flatMap((file) =>

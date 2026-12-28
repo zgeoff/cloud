@@ -3,6 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { Output, isSecret } from '@pulumi/pulumi';
 import invariant from 'tiny-invariant';
 import { buildMockATCGatewayConfig } from '../src/test-utils/build-mock-atc-gateway-config.ts';
+import { buildMockNixieInputs } from '../src/test-utils/build-mock-nixie-inputs.ts';
 import { buildStubConfig } from '../src/test-utils/build-stub-config.ts';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { loadClusterInputs } from './load-cluster-inputs.ts';
@@ -12,6 +13,7 @@ test('it returns nothing when the stack config leaves the cluster out', () => {
     loadClusterInputs(buildStubConfig({ cluster: 'none' }), {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
     }),
   ).toBeUndefined();
 });
@@ -21,19 +23,22 @@ test("it throws when the stack config's cluster is unset", () => {
     loadClusterInputs(buildStubConfig({}), {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
     }),
   ).toThrowWithMessage(Error, 'stack config "cluster" is unset; set it to managed or none');
 });
 
-test('it returns the kubeconfig and the Connect credentials, and no gateway while atcGateway is unset, for a managed cluster', () => {
+test("it returns the kubeconfig, the Connect credentials and the token of Grafana's MCP server, and no gateway while atcGateway is unset, for a managed cluster", () => {
   expect(
     loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
     }),
   ).toStrictEqual({
     kubeconfig: 'apiVersion: v1',
     onePasswordConnectCredentials: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+    grafanaMCPToken: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
   });
 });
 
@@ -41,6 +46,7 @@ test('it marks the Connect credentials secret', async () => {
   const inputs = loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+    GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
   });
 
   invariant(inputs !== undefined, 'expected the cluster inputs');
@@ -52,12 +58,42 @@ test('it carries the Connect credentials file as given', async () => {
   const inputs = loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+    GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
   });
 
   invariant(inputs !== undefined, 'expected the cluster inputs');
 
   await expect(resolveOutput(inputs.onePasswordConnectCredentials)).resolves.toBe(
     '{"verifier":{}}',
+  );
+});
+
+test("it carries the token of Grafana's MCP server as given, as a secret", async () => {
+  const inputs = loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
+    K3S_KUBECONFIG: 'apiVersion: v1',
+    ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+    GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+  });
+
+  invariant(inputs !== undefined, 'expected the cluster inputs');
+
+  await expect(isSecret(inputs.grafanaMCPToken)).resolves.toBeTrue();
+  await expect(resolveOutput(inputs.grafanaMCPToken)).resolves.toBe('glsa_viewer-token-for-tests');
+});
+
+test.each([
+  ['unset', {}],
+  ['blank', { GRAFANA_MCP_TOKEN: ' ' }],
+])("it throws when the token of Grafana's MCP server is %s", (state, env) => {
+  expect(() =>
+    loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
+      K3S_KUBECONFIG: 'apiVersion: v1',
+      ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      ...env,
+    }),
+  ).toThrowWithMessage(
+    Error,
+    `GRAFANA_MCP_TOKEN is ${state}; Grafana's MCP server reads Grafana with it; run through \`op run --env-file=../.env\``,
   );
 });
 
@@ -83,6 +119,7 @@ test('it loads the gateway from the same stack config and environment when atcGa
     loadClusterInputs(stackConfig, {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
@@ -90,6 +127,7 @@ test('it loads the gateway from the same stack config and environment when atcGa
   ).toStrictEqual({
     kubeconfig: 'apiVersion: v1',
     onePasswordConnectCredentials: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+    grafanaMCPToken: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
     atcGateway: {
       config,
       secrets: {
@@ -123,16 +161,15 @@ test("it runs nixie's backup in nixie's own backup image, pulled with the gatewa
     defaultDaemon: 'geoffcloud',
   });
 
+  const nixie = buildMockNixieInputs();
+
   const inputs = loadClusterInputs(
     buildStubConfig({
       cluster: 'managed',
       atcGateway: JSON.stringify(config),
       atcGatewayOwnerEmail: 'owner@example.test',
       nixie: JSON.stringify({
-        image:
-          'ghcr.io/zgeoff/nixie:0.1.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-        webImage:
-          'ghcr.io/zgeoff/nixie-web:0.1.0@sha256:318c0b6c6ff89e0b0bbd252df2d04b0120ef28c7266d698ffa9757ff4d2f5754',
+        ...nixie.config,
         backupImage:
           'ghcr.io/zgeoff/nixie-backup:0.1.0@sha256:5e0c1d5f3c7e2a9b8d4f6a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b',
         hostname: 'nixie.geoff.cloud',
@@ -141,14 +178,18 @@ test("it runs nixie's backup in nixie's own backup image, pulled with the gatewa
     {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
-      NIXIE_AGE_HOST_KEY: 'AGE-SECRET-KEY-1QQQ',
-      NIXIE_DEFINITIONS_DEPLOY_KEY: 'deploy-key',
+      NIXIE_IMPORTED_CLAIM_UID: nixie.importedClaimUID,
+      NIXIE_V2_ROOT_KEY: Buffer.alloc(32).toString('base64'),
+      NIXIE_V2_OWNER_NAME: 'Fixture',
+      NIXIE_V2_CAPSOLVER_KEY: 'fixture',
+      NIXIE_IMPD_TOKEN: 'fixture',
       CLOUDFLARE_API_TOKEN: 'cf-token',
-      NIXIE_RESTIC_PASSWORD: 'p'.repeat(32),
-      NIXIE_KEY_RESTIC_PASSWORD: 'k'.repeat(32),
+      NIXIE_V2_RESTIC_PASSWORD: 'p'.repeat(32),
+      NIXIE_V2_KEY_RESTIC_PASSWORD: 'k'.repeat(32),
       NIXIE_R2_ACCESS_KEY_ID: 'a'.repeat(32),
       NIXIE_R2_SECRET_ACCESS_KEY: 's'.repeat(64),
       NIXIE_R2_ENDPOINT: 'https://0123456789abcdef.r2.cloudflarestorage.com',
@@ -193,6 +234,7 @@ test("it runs the files service's backup in the gateway's backup image", () => {
     {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
@@ -233,6 +275,7 @@ test("it runs the boxxy server's backup in the gateway's backup image", () => {
     {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',

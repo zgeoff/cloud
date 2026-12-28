@@ -22,8 +22,9 @@ export interface StubNixDockerOptions {
   readonly editDuringBuild?: string;
 }
 
-// Stands in for the docker CLI that switch-geoffcloud.sh runs the pinned Nix image with. nix 2.35.2
-// in that image exits 1 on a failed build or copy, checked 2026-10-08. Every other call exits 97.
+// Stands in for the docker CLI that switch-geoffcloud.sh runs the pinned Nix image with, holding
+// that image. nix 2.35.2 in it exits 1 on a failed build or copy, checked 2026-10-08. Every other
+// call exits 97.
 export function createStubNixDocker(directory: string, options: StubNixDockerOptions): StubBin {
   const edit =
     options.editDuringBuild === undefined
@@ -42,6 +43,9 @@ export function createStubNixDocker(directory: string, options: StubNixDockerOpt
     '"run "*" copy --to ssh://"*)',
     ...toAnswerLines(options.copy),
     ';;',
+
+    // a held image's ID, in the form docker 29.8.2 printed it on 2026-12-26
+    `"image inspect --format {{.Id}} "*) echo sha256:${'0'.repeat(64)} ;;`,
     '*) echo "unexpected: docker $*" >&2; exit 97 ;;',
     'esac',
     '',

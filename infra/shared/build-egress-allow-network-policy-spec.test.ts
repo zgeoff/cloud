@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildEgressAllowNetworkPolicySpec } from './build-egress-allow-network-policy-spec.ts';
 import { egressAllows } from './egress-allows.ts';
 
-test("it lets the atc gateway's pod reach the host's daemon and home-pc's daemon on the daemon port only", () => {
+test("it lets the atc gateway's pod reach the three atc daemons on the daemon port only", () => {
   expect(buildEgressAllowNetworkPolicySpec(egressAllows.atcGateway)).toStrictEqual({
     podSelector: { matchLabels: { app: 'atc-gateway' } },
     policyTypes: ['Egress'],
@@ -12,11 +12,15 @@ test("it lets the atc gateway's pod reach the host's daemon and home-pc's daemon
         to: [{ ipBlock: { cidr: '100.67.122.120/32' } }],
         ports: [{ protocol: 'TCP', port: 8415 }],
       },
+      {
+        to: [{ ipBlock: { cidr: '100.77.108.100/32' } }],
+        ports: [{ protocol: 'TCP', port: 8415 }],
+      },
     ],
   });
 });
 
-test("it lets the atc daemon probe's pod reach the host's daemon and home-pc's daemon on the daemon port only", () => {
+test("it lets the atc daemon probe's pod reach the three atc daemons on the daemon port only", () => {
   expect(buildEgressAllowNetworkPolicySpec(egressAllows.atcDaemonProbe)).toStrictEqual({
     podSelector: { matchLabels: { app: 'atc-daemon-probe' } },
     policyTypes: ['Egress'],
@@ -24,6 +28,10 @@ test("it lets the atc daemon probe's pod reach the host's daemon and home-pc's d
       { to: [{ ipBlock: { cidr: '100.69.47.33/32' } }], ports: [{ protocol: 'TCP', port: 8415 }] },
       {
         to: [{ ipBlock: { cidr: '100.67.122.120/32' } }],
+        ports: [{ protocol: 'TCP', port: 8415 }],
+      },
+      {
+        to: [{ ipBlock: { cidr: '100.77.108.100/32' } }],
         ports: [{ protocol: 'TCP', port: 8415 }],
       },
     ],
@@ -50,12 +58,22 @@ test("it lets the nixie sandbox image Job's pod reach impd's tailnet address on 
   });
 });
 
-test("it lets cloudflared's pod reach the preview webhook on the host's tailnet address only", () => {
-  expect(buildEgressAllowNetworkPolicySpec(egressAllows.cloudflared)).toStrictEqual({
-    podSelector: { matchLabels: { app: 'cloudflared' } },
+test("it lets stickybeak's pod reach impd's tailnet address on 443 only", () => {
+  expect(buildEgressAllowNetworkPolicySpec(egressAllows.stickybeak)).toStrictEqual({
+    podSelector: { matchLabels: { app: 'stickybeak' } },
     policyTypes: ['Egress'],
     egress: [
-      { to: [{ ipBlock: { cidr: '100.69.47.33/32' } }], ports: [{ protocol: 'TCP', port: 8418 }] },
+      { to: [{ ipBlock: { cidr: '100.75.9.119/32' } }], ports: [{ protocol: 'TCP', port: 443 }] },
+    ],
+  });
+});
+
+test("it lets the boxxy server's pod reach impd's tailnet address on 443 only", () => {
+  expect(buildEgressAllowNetworkPolicySpec(egressAllows.boxxy)).toStrictEqual({
+    podSelector: { matchLabels: { app: 'boxxy-server' } },
+    policyTypes: ['Egress'],
+    egress: [
+      { to: [{ ipBlock: { cidr: '100.75.9.119/32' } }], ports: [{ protocol: 'TCP', port: 443 }] },
     ],
   });
 });

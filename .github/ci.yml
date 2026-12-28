@@ -26,10 +26,6 @@ scripts:
   - ci:install-pulumi-cli
   - test:pulumi
   - test:health-check
-  # the Docker CLI's first run reads the Compose plugin's binary from the runner's cold disk, which
-  # has outlasted the preview suite's bound on its compose call; this run reads it first
-  - ci:load-docker-compose
-  - test:preview
   - test:files
   - test:git-mirror
   # the boxxy server install, which installs on its own from its own lockfile
@@ -43,21 +39,20 @@ timeout-minutes: 15
 # path gates that this file replaces.
 slow-tests:
   # The flake's checks, several of which boot a VM. The inputs are the flake, which holds the impd
-  # database tools the restore rehearsals run; the shared constants it reads; the preview and git
-  # mirror services' sources, which the host's packages copy, and bun.lock, from which that package
+  # database tools the restore rehearsals run; the shared constants it reads; the git mirror
+  # service's sources, which the host's package copies, and bun.lock, from which that package
   # fetches the service's dependencies; the drift check's Onidel provider, project and stack files
   # and scripts, which the host's drift check copies; infra's package.json, whose @impz/pulumi pin
   # the drift check's plugin must match; the shell test helpers that
   # nixos/checks/test-utils/build-shell-lib-source.nix selects, and no other file beside them, with
   # the Discord webhook and kubectl stand-ins that the drift-check-vm check runs; the scripts that
-  # run the checks, pin their image and open KVM to them; the scripts that tank-cloud-host-secrets
+  # run the checks, pin and pull their image and open KVM to them; the scripts that tank-cloud-host-secrets
   # runs in its VM; the scripts that keep the store cache; and the root package.json, whose
   # test:nixos script runs the checks.
   nixos-checks:
     run-when-changed:
       - nixos/**
       - packages/topology/**
-      - packages/preview/**
       - packages/git-mirror/**
       - bun.lock
       - package.json
@@ -89,6 +84,8 @@ slow-tests:
       - scripts/with-held-signals.ts
       - scripts/held-signal-error.ts
       - scripts/nix-image.sh
+      - scripts/pull-image.sh
+      - scripts/build-pull-image-argv.ts
       - scripts/open-kvm.ts
       - scripts/run-attached-process.ts
       - scripts/run-process.ts
@@ -112,6 +109,8 @@ slow-tests:
       - images/atc-gateway/**
       - packages/topology/**
       - scripts/run-atc-gateway-fixture-tests.ts
+      - scripts/pull-image.sh
+      - scripts/to-shell-arg.ts
       - scripts/build-missing-program-result.ts
       - scripts/download-atc-release.ts
       - scripts/download-release.ts
@@ -140,11 +139,12 @@ slow-tests:
   test-backup-fixtures:
     run-when-changed:
       - deploy/files/backup/**
-      - deploy/nixie/backup/**
       - deploy/pepys/backup/**
       - deploy/pepys/garage.toml
       - infra/shared/pepys-images.ts
       - scripts/run-pepys-backup-fixture-tests.ts
+      - scripts/build-pull-image-argv.ts
+      - scripts/pull-image.sh
       - scripts/login-ghcr.ts
       - infra/Pulumi.prod.yaml
       - scripts/src/test-utils/**
@@ -155,18 +155,27 @@ slow-tests:
       - .bun-version
       - package.json
 
-  # The nixie config check: deploy/nixie/config.yaml as infra renders it, through the validation of
-  # the nixie image the stack config pins.
+  # Load the kit's rendered ConfigMap in the pinned service image.
   test-nixie-config:
     run-when-changed:
-      - deploy/nixie/config.yaml
       - deploy/nixie/config.fixtures.test.ts
       - infra/shared/**
-      - infra/cluster/create-nixie.ts
+      - infra/cluster/build-ghcr-pull-secret-args.ts
+      - infra/cluster/build-nixie-v2-args.ts
+      - infra/cluster/build-nixie-backup-env.ts
+      - infra/cluster/create-cluster-provider.ts
+      - infra/cluster/register-port-forward-guard.ts
+      - infra/cluster/require-no-port-forward-grant.ts
+      - infra/src/test-utils/render-nixie-fixture.ts
+      - infra/src/test-utils/build-mock-nixie-inputs.ts
+      - infra/src/test-utils/build-stub-resource-mocks.ts
       - infra/package.json
       - packages/topology/**
       - infra/Pulumi.prod.yaml
       - scripts/parse-nixie-sandbox-manifest.ts
+      - scripts/model-guest-image.ts
+      - scripts/pull-image.sh
+      - scripts/build-pull-image-argv.ts
       - scripts/src/test-utils/**
       - infra/src/test-utils/pin-faker-seed.ts
       - rig.config.ts
@@ -217,3 +226,7 @@ slow-tests:
   # Switches the host before the release on a push. It runs in its own environment, host-switch, so
   # the lint counts it as a slow test; its own step decides whether the commits touch a host input.
   switch-host: always
+
+  # Switches the home server after geoffcloud, in the same environment. Its own step decides whether
+  # the commits touch one of that server's inputs.
+  switch-home: always

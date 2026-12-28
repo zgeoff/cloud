@@ -1,5 +1,7 @@
-import { access } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { maskDeploySecrets } from './mask-deploy-secrets.ts';
+import { probeDirectory } from './probe-directory.ts';
 import { retryTransientPulumi } from './retry-transient-pulumi.ts';
 import type { StreamedRunner } from './run-streamed-process.ts';
 import { runStreamedProcess } from './run-streamed-process.ts';
@@ -9,9 +11,14 @@ import { systemClock } from './system-clock.ts';
 export interface RefreshProdOptions {
   readonly run: StreamedRunner;
   readonly clock: Pick<ScriptClock, 'sleep'>;
+  readonly readText: (path: string) => Promise<string>;
+  readonly probeDirectory: (path: string) => Promise<boolean>;
 
   // the checkout of the revision to apply
   readonly program: string;
+
+  // GITHUB_ACTIONS, which the runner sets to true
+  readonly githubActions: string;
 
   // RETRY_ATTEMPTS and RETRY_DELAY, each empty for its default
   readonly retryAttempts: string;
@@ -30,8 +37,14 @@ export async function refreshProd(options: Readonly<RefreshProdOptions>): Promis
     return 2;
   }
 
-  // a missing directory fails here: a spawn in it would report the program as not installed
-  await access(options.program);
+  const infra = join(options.program, 'infra');
+
+  // a spawn in a missing directory would report the program as not installed
+  if (!(await options.probeDirectory(infra))) {
+    options.printErr(`refresh-prod: no directory at ${infra}\n`);
+
+    return 2;
+  }
 
   const built = await options.run(['bun', 'run', 'provider:build'], {
     cwd: options.program,
@@ -43,15 +56,18 @@ export async function refreshProd(options: Readonly<RefreshProdOptions>): Promis
     return built.exitCode;
   }
 
+  const env = await maskDeploySecrets({ ...options, envFile: join(options.program, '.env') });
+
+  if (typeof env === 'number') {
+    return env;
+  }
+
   return retryTransientPulumi({
     ...options,
+    env,
     args: [
       '-C',
-      join(options.program, 'infra'),
-      'op',
-      'run',
-      '--env-file=../.env',
-      '--',
+      infra,
       'pulumi',
       'refresh',
       '--stack',
@@ -70,7 +86,10 @@ if (import.meta.main) {
   process.exitCode = await refreshProd({
     run: runStreamedProcess,
     clock: systemClock,
+    readText: (path) => readFile(path, 'utf8'),
+    probeDirectory,
     program: process.env['PROGRAM'] ?? '',
+    githubActions: process.env['GITHUB_ACTIONS'] ?? '',
     retryAttempts: process.env['RETRY_ATTEMPTS'] ?? '',
     retryDelay: process.env['RETRY_DELAY'] ?? '',
     printOut: (text) => {

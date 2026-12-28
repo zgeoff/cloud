@@ -7,4 +7,5 @@ export const podLabels = {
   cloudflared: { app: 'cloudflared' },
   nixie: { app: 'nixie' },
   nixieSandboxImages: { app: 'nixie-sandbox-images' },
+  stickybeak: { app: 'stickybeak' },
 } as const;

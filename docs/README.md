@@ -13,8 +13,6 @@
 - See how the host [shares and reserves memory for guests](./architecture/compute/guest-memory.md).
 - Trace [model requests and spending limits](./architecture/compute/model-spend.md) in production
   and previews.
-- Follow a [pull request preview](./architecture/compute/preview-lifecycle.md) from the webhook
-  through boot and sleep to the close of the pull request.
 
 ### Data
 
@@ -70,8 +68,8 @@
 - [Map an imp to a boxxy caller](./runbooks/boxxy-imp-door.md), so the agent in it calls boxxy.
 - [Enable the files service route](./runbooks/files.md), rotate tokens, or restore files.
 - [Check and switch the host or upgrade imp](./runbooks/host-switches.md).
-- [Update or reinstall the home server](./runbooks/home-server.md), or give a machine access to its
-  imps.
+- [Update the home server](./runbooks/home-server.md), or give a machine access to its imps.
+- [Reinstall the home server](./runbooks/home-server-reinstall.md) and keep its data pools.
 - [Get a repo back from the GitHub mirror](./runbooks/github-mirror.md), or check that the mirror is
   current.
 - [Check, restore or prune the PC's backups](./runbooks/pc-backup.md) on the home server.
@@ -88,13 +86,13 @@
   credentials.
 - [Deploy Pepys](./runbooks/pepys.md), manage API access, trace session telemetry, or check and
   restore backups.
-- [Set up pull request previews](./runbooks/preview.md), enable them for a repo or check a failed
-  preview.
 - [Preview and apply changes to production](./runbooks/prod-apply.md), resolve drift, or rotate
   stack credentials and the GHCR pull token.
 - [Replace a drive](./runbooks/replace-a-drive.md) of the host, or change the system while one is
   missing.
 - [Go back to the Onidel VM](./runbooks/onidel-vm.md) after a loss that nothing else covers.
 - [Restore imps, recover a lost pool or rebuild the cluster](./runbooks/restore-geoff-cloud.md).
+- [Deploy stickybeak](./runbooks/stickybeak.md), give a repo previews, or let an agent in an imp
+  call its API.
 - [Create the encrypted cloud datasets](./runbooks/tank-cloud.md) or grow the cluster volume. If the
   key fails to load, restore it.

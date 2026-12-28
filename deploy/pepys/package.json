@@ -13,7 +13,7 @@
     "@pepys/kit": "0.6.4",
     "@pepys/source-github": "0.6.4",
     "@pepys/source-telemetry": "0.6.4",
-    "@zgeoff/boxxy-pepys": "1.1.0",
+    "@zgeoff/boxxy-pepys": "2.0.0",
     "@zgeoff/std": "0.8.5"
   },
   "devDependencies": {

@@ -13,14 +13,14 @@ async function setupTest() {
   await mkdir(join(temp.path, 'packages', 'topology'), { recursive: true });
 
   await Promise.all(
-    ['copy-impd-db.sh', 'print-geoffcloud-address.sh'].map((name) =>
+    ['copy-impd-db.sh', 'print-geoffcloud-address.sh', 'switch-target.sh'].map((name) =>
       copyFile(join(import.meta.dir, name), join(scripts, name)),
     ),
   );
 
   await writeFile(
     join(temp.path, 'packages', 'topology', 'constants.json'),
-    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"}}}}\n',
+    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}}}\n',
   );
 
   return {
@@ -236,7 +236,7 @@ test('it stops with exit 1 and its usage before any call when no label is given'
     exitCode: 1,
     stdout: '',
     stderr:
-      'copy-impd-db.sh: line 17: 1: usage: copy-impd-db.sh <label>, such as imp-0.29.0-pre-0.30.0\n',
+      'copy-impd-db.sh: line 22: 1: usage: copy-impd-db.sh <label>, such as imp-0.29.0-pre-0.30.0\n',
   });
 
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
@@ -256,4 +256,27 @@ test('it stops with exit 1 before any call when the label holds another characte
   });
 
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+});
+
+test("it copies the home server's database, whose backups folder is no mount point", async () => {
+  const ctx = await setupTest();
+
+  createStubBin(ctx.stubDirectory, 'ssh', { answers: [{ args: [], stdout: 'copied\n' }] });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: ['pre-1234abc'],
+    env: { SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'copied\n', stderr: '' });
+
+  expect(readStubCalls(ctx.stubDirectory).map((call) => call.argv)).toStrictEqual([
+    [
+      '-o',
+      'BatchMode=yes',
+      'root@100.64.0.8',
+      'COPY_IMPD_DB_ALLOW_UNMOUNTED=1 copy-impd-db-host pre-1234abc',
+    ],
+  ]);
 });

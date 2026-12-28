@@ -25,8 +25,16 @@ export const tailnetPolicyID = tailnet.tailnetPolicyID;
 export const hostAuthKey = tailnet.hostAuthKey;
 export const impHostAuthKey = tailnet.impHostAuthKey;
 
-// impd's secrets and tokens, through impd's API with the apply's own manage token
-const impd = inputs.impd === undefined ? undefined : createImpd(inputs.impd);
+// impd's secrets, tokens and images, through impd's API with the apply's own manage token
+const impd =
+  inputs.impd === undefined
+    ? undefined
+    : createImpd(
+        inputs.impd,
+        inputs.cluster?.stickybeak?.config.machineImage,
+        inputs.cluster?.nixie?.config.modelGuestImage,
+        inputs.cluster?.boxxy !== undefined,
+      );
 
 // Pulumi reaches the k3s API over the tailnet with the kubeconfig from op://cloud-deploy/k3s-kubeconfig
 const k3s =
@@ -66,7 +74,11 @@ const workloads =
         ...(k3s.inputs.files === undefined ? {} : { files: k3s.inputs.files }),
         ...(k3s.inputs.pepys === undefined ? {} : { pepys: k3s.inputs.pepys }),
         ...(k3s.inputs.boxxy === undefined ? {} : { boxxy: k3s.inputs.boxxy }),
+        ...(k3s.inputs.stickybeak === undefined ? {} : { stickybeak: k3s.inputs.stickybeak }),
         ...(impd === undefined ? {} : { impdTrustDocument: impd.identityTrustDocument }),
+        ...(impd?.nixieModelGuest === undefined ? {} : { nixieModelGuest: impd.nixieModelGuest }),
+        ...(impd?.stickybeakImpd === undefined ? {} : { stickybeakImpd: impd.stickybeakImpd }),
+        ...(impd?.boxxyImpd === undefined ? {} : { boxxyImpd: impd.boxxyImpd }),
         zoneID: edge.zoneID,
         kubeconfig: secret(k3s.inputs.kubeconfig),
       });
@@ -84,6 +96,7 @@ const ingress = createIngress({
   pepysRoute: workloads?.pepysRoute,
   pepysAPIRoute: workloads?.pepysAPIRoute,
   boxxyDoorRoute: workloads?.boxxyDoorRoute,
+  stickybeakWebhookServiceURL: workloads?.stickybeakWebhookServiceURL,
 });
 
 export const tunnelToken = ingress.tunnelToken;
@@ -93,16 +106,17 @@ export const atcURL = ingress.atcURL;
 export const impdMCPTunnelToken = impdMCPTunnel.tunnelToken;
 export const impdMCPConfigVersion = ingress.impdMCPConfigVersion;
 export const impdMCPURL = ingress.impdMCPURL;
-export const previewWebhookURL = ingress.previewWebhookURL;
 export const filesURL = ingress.filesURL;
 export const pepysWebhookURL = ingress.pepysWebhookURL;
 export const pepysAPIURL = ingress.pepysAPIURL;
 export const boxxyDoorURL = ingress.boxxyDoorURL;
+export const stickybeakWebhookURL = ingress.stickybeakWebhookURL;
 export const onePasswordConnectServiceURL = workloads?.onePasswordConnectServiceURL;
 export const atcGatewayServiceURL = workloads?.atcGatewayServiceURL;
 export const nixieURL = workloads?.nixieURL;
 export const pepysTailnetURL = workloads?.pepysTailnetURL;
 export const boxxyTailnetURL = workloads?.boxxyTailnetURL;
+export const stickybeakURL = workloads?.stickybeakTailnetURL;
 
 const observability = await createObservability({
   accountID,
@@ -114,6 +128,7 @@ const observability = await createObservability({
       : {
           provider: k3s.provider,
           alertWebhook: k3s.inputs.alertWebhook,
+          grafanaMCPToken: k3s.inputs.grafanaMCPToken,
           atcDaemons: buildATCDaemonEndpoints(k3s.inputs.atcGateway?.config),
           nixieReadinessURL: workloads?.nixieReadinessURL,
         },

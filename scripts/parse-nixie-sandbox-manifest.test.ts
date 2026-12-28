@@ -32,6 +32,29 @@ test('it reads each image of the manifest with the digest its ref pins', () => {
   });
 });
 
+test.each([
+  { model: 'oven/bun:latest' },
+  { code: undefined },
+  { fetch: 'old' },
+  { computer: `ghcr.io/other/nixie-computer@sha256:${'3'.repeat(64)}` },
+  { draw: `ghcr.io/zgeoff/nixie-draw@sha256:${'4'.repeat(64)}` },
+  { draw: `ghcr.io/zgeoff/nixie-render@sha256:${'5'.repeat(64)}` },
+])('it rejects unexpected v2 sandbox references %j', (change) => {
+  const pins = {
+    model: `oven/bun:1.5.0-slim@sha256:${'1'.repeat(64)}`,
+    code: `ghcr.io/zgeoff/nixie-code@sha256:${'2'.repeat(64)}`,
+    computer: `ghcr.io/zgeoff/nixie-computer@sha256:${'3'.repeat(64)}`,
+    draw: `ghcr.io/zgeoff/nixie-render@sha256:${'4'.repeat(64)}`,
+  };
+
+  const result = parseNixieSandboxManifest(
+    JSON.stringify({ ...pins, ...change }),
+    JSON.stringify(pins),
+  );
+
+  expect(result.ok).toBe(false);
+});
+
 test("it refuses a ref outside nixie's registry path", () => {
   expect(
     parseNixieSandboxManifest(

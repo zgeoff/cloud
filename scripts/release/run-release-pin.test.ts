@@ -110,9 +110,27 @@ test('it prints its usage for a dependency the registry lacks', async () => {
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     [
-      'usage: run-release-pin.ts <atc|imp|nixie|pepys|boxxy-cli|auto-mode|noslop|codex> <version>\n',
+      'usage: run-release-pin.ts <atc|imp|nixie|pepys|stickybeak|boxxy-cli|auto-mode|noslop|codex> <version>\n',
     ],
   ]);
+
+  expect(stub.calls).toStrictEqual([]);
+});
+
+test('it refuses a manual nixie pin in a missing checkout', async () => {
+  const ctx = setupTest();
+  const stub = buildStubRunner();
+
+  const status = await runReleasePin(
+    { cwd: '/nonexistent/checkout', env: {}, run: stub.run, ...ctx },
+    ['nixie', '0.7.2'],
+  );
+
+  expect(status).toBe(1);
+
+  expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining('infra/Pulumi.prod.yaml'),
+  );
 
   expect(stub.calls).toStrictEqual([]);
 });

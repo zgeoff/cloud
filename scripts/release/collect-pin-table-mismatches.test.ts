@@ -58,14 +58,14 @@ test('it reports a pin that the table lacks', async () => {
     throw table;
   }
 
-  const { 'nixie-web': _, ...rest } = table;
+  const { 'auto-mode': _, ...rest } = table;
 
   expect(
     collectPinTableMismatches({
       ...ctx.files,
       'scripts/release/release-pins.json': JSON.stringify(rest),
     }),
-  ).toStrictEqual(['scripts/release/release-pins.json lacks nixie-web']);
+  ).toStrictEqual(['scripts/release/release-pins.json lacks auto-mode']);
 });
 
 test('it reports an entry that no registry record pins', async () => {

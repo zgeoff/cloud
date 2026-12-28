@@ -12,7 +12,6 @@ flowchart LR
     Edge --> Sidecar["Workload cloudflared"]
     Edge --> HostConnector["Host cloudflared"]
     Shared --> Services["Cluster Services"]
-    Shared --> Webhook["Host firewall → preview webhook"]
     Sidecar --> Workload["Workload loopback"]
     HostConnector --> MCP["impd public listener on host loopback"]
     Tailnet["Tailnet client"] --> Traefik["Traefik tailnet host port"]
@@ -40,16 +39,19 @@ connectors' outbound connections. Update the exposure registry when you change l
 firewall rules. The tunnel builder refuses hostnames without a public tunnel entry, and the host
 checks compare declared exposures with firewall rules and selected listener settings.
 
-The shared connector runs in k3s. It reaches files and Pepys through cluster Services, and connects
-to the preview webhook on the host's tailnet address through a firewall rule that admits only pods.
-The files service receives requests for its whole hostname and checks which requests to serve. The
-preview tunnel routes only `/webhook`, and the listener requires a signed POST. Pepys exposes only
-the ingest paths marked public and the API's MCP and OAuth endpoints. Keep the API's `/rpc` off that
-tunnel because the API does not check a credential there. The boxxy server's public door, which
-stack config `boxxy.publicDoor` turns on, takes the same route: the connector reaches the door's
-ClusterIP Service on its own port, and the tunnel carries only `/mcp`, the OAuth paths and the
-`.well-known` metadata at `boxxy.geoff.cloud`. Keep the server's `/rpc` off that tunnel: the door
-answers only its own routes.
+The shared connector runs in k3s. It reaches files and Pepys through cluster Services. The files
+service receives requests for its whole hostname and checks which requests to serve. stickybeak
+takes GitHub's deliveries at `stickybeak-webhook.geoff.cloud`, through a cluster Service of their
+own, and the tunnel routes only `/webhook` there. Its webhook listener has a port apart from the
+API's, so the public route can't reach the API or a preview link. To set up or check that webhook,
+see [Operate stickybeak](../../runbooks/stickybeak.md). Pepys exposes only the ingest paths marked
+public and the API's MCP and OAuth endpoints. Keep the API's `/rpc` off that tunnel because the API
+does not check a credential there.
+
+The boxxy server's public door, which stack config `boxxy.publicDoor` turns on, takes the same
+route: the connector reaches the door's ClusterIP Service on its own port, and the tunnel carries
+only `/mcp`, the OAuth paths and the `.well-known` metadata at `boxxy.geoff.cloud`. Keep the
+server's `/rpc` off that tunnel: the door answers only its own routes.
 
 The atc gateway has a separate connector beside it and receives tunnel requests over pod loopback.
 The gateway also serves in-cluster callers, so keep its trust of forwarded client addresses
@@ -66,10 +68,10 @@ tunnel for a dedicated route.
 
 ## Tailnet ingress and host ports
 
-DNS-only A records for configured nixie and Pepys routes point at the host's tailnet address.
-Traefik serves them through an HTTPS host port on that address. The listener can stay private
-because Pulumi gets its certificates through DNS validation. Traefik sends nixie's `/rpc` prefix to
-its API and the rest to its web client.
+DNS-only A records for the configured nixie, Pepys, boxxy and stickybeak routes point at the host's
+tailnet address. Traefik serves them through an HTTPS host port on that address. The listener can
+stay private because Pulumi gets its certificates through DNS validation. Traefik sends nixie's
+`/rpc` prefix to its API and the rest to its web client.
 
 The private Pepys API serves its whole hostname, including `/rpc` and the workflow status feed under
 `/rpc/feeds/`, whose live read stays open for minutes. `/rpc` checks no credential, so the public
@@ -89,12 +91,24 @@ range to its port, because kube-router filters a NodePort's traffic before kube-
 it. The public door has a ClusterIP Service of its own, because a NodePort Service opens a node port
 for each of its ports. The policy admits only the shared tunnel's cloudflared to the door's port.
 
+The owner's agents on home-pc reach Grafana's MCP server at `http://geoffcloud-ovh:18089/mcp`,
+through a relay on the host's tailnet address that dials the server's fixed ClusterIP. The server
+asks for no token, so `inet cloud_host` admits home-pc's tailnet address alone to the relay's port,
+and the server's ingress policy refuses every pod on the pod network. Keep the server's Service off
+NodePorts, because kube-proxy forwards a NodePort's traffic outside the host's input rules, so any
+tailnet member could use it. The server refuses a request whose Host header doesn't name the host
+and the relay's port, so a web page open on home-pc can't reach it by pointing a DNS name of its own
+at the host.
+
+stickybeak serves its API and its preview links at `stickybeak.geoff.cloud`. The API checks a bearer
+token, and a preview link checks no credential, so keep the hostname off the tunnels. Its ingress
+policy admits Traefik's pods to the API's port, and the shared tunnel's cloudflared to the webhook's
+port alone.
+
 impd publishes DNS-only A records for `dash.impz.geoff.cloud` and `*.impz.geoff.cloud` at imp-host's
 separate tailnet address. impd also owns `_acme-challenge.impz.geoff.cloud`, which it writes to get
 its certificate. imp-host serves the dashboard and routes each guest hostname to that guest's web
-service. Keep the bare `impz.geoff.cloud` on Pulumi's public tunnel. When a preview can serve
-requests, the tailnet listener redirects to the preview guest's hostname. See the
-[preview lifecycle](../compute/preview-lifecycle.md) for when the service can redirect.
+service. Keep the bare `impz.geoff.cloud` on Pulumi's public tunnel.
 
 Tailscale grants add access. The production apply runner and `home-pc` can reach the host's
 Kubernetes API port over TCP through explicit grants. The broad member grant excludes TCP on that
@@ -119,11 +133,13 @@ off so a host firewall update preserves the tables that imp, k3s and Podman inst
 The standard namespace egress policy excludes the tailnet and Podman ranges while leaving pod
 traffic, CoreDNS and the Kubernetes API available. k3s uses separate upstream DNS resolvers because
 pods cannot use the host's MagicDNS resolver. When you add an exception, match the workload label,
-destination address and port together. The shared connector can reach the preview webhook, and the
-gateway can reach the host and home-pc daemons. nixie can reach impd's HTTPS listener and the model
-gateway's control relay. The relay receives pod traffic on the host's tailnet address and dials the
-control listener on host loopback. The host independently drops pod forwarding to the Podman subnet,
-even if a Kubernetes rule would allow the flow.
+destination address and port together. The gateway can reach the daemons on the host, home-pc and
+the home server. nixie can reach impd's HTTPS listener and the model gateway's control relay.
+stickybeak can reach impd's HTTPS listener, which also serves each of its previews. The boxxy server
+can reach impd's HTTPS listener, where it creates and drives its review imps. A policy matches an
+address and a port, so that rule admits the previews too. The control relay receives pod traffic on
+the host's tailnet address and dials the control listener on host loopback. The host independently
+drops pod forwarding to the Podman subnet, even if a Kubernetes rule would allow the flow.
 
 Deny egress by default in Pepys and allow each workload to reach only the peers and ports it needs.
 Select CoreDNS pods in DNS rules because the policy matches the destination after Service address
@@ -134,17 +150,18 @@ namespace and pod selectors in the same peer when both must match.
 ## Guest traffic and bridge relays
 
 The imp forwarding rules block connections initiated from the Podman bridge to the k3s pod and
-Service ranges. For a granted request to 1Password Connect, Pepys ingest or the boxxy server's
-`/rpc`, the broker connects to a relay on the host's Podman bridge address. The relay opens a new
-TCP connection from the host to a fixed ClusterIP. Keep those Service addresses stable. k3s admits
-traffic from its own node ahead of pod ingress policies, so the relay still works where a direct pod
-connection would be refused. The Git mirror serves guests inside imp-host's network, through a port
-that impd admits with `IMP_HOST_TCP_PORTS`. See [Git clone sources](../compute/git-clone-sources.md)
-for when a session uses that path.
+Service ranges. For a granted request to 1Password Connect, Pepys ingest, the boxxy server's `/rpc`
+or the stickybeak API, the broker connects to a relay on the host's Podman bridge address. The relay
+opens a new TCP connection from the host to a fixed ClusterIP. Keep those Service addresses stable.
+On the home server, the relays for 1Password Connect, Pepys ingest and the stickybeak API dial a
+relay on geoffcloud-ovh's tailnet address, which connects to the ClusterIP. k3s admits traffic from
+its own node ahead of pod ingress policies, so the relay still works where a direct pod connection
+would be refused. The Git mirror serves guests inside imp-host's network, through a port that impd
+admits with `IMP_HOST_TCP_PORTS`. See [Git clone sources](../compute/git-clone-sources.md) for when
+a session uses that path.
 
 The bridge firewall rules can match imp-host's source subnet. Guest traffic that imp-host
-masquerades can appear to come from the broker. For preview guests, impd's `public` egress policy
-blocks forwarding to the host's bridge address. The preview service reapplies the policy before it
-wakes or redirects to an existing guest, and keeps its bridge model listener closed at startup until
-it updates every guest it lists. Preserve the guest policy when changing that listener. The broker
-runs outside the guest's egress boundary and can still reach the bridge model listener.
+masquerades can appear to come from the broker. impd's `public` egress policy blocks a guest's
+forwarding to the host's bridge address, so preserve that policy when you change a listener there.
+The broker runs outside the guest's egress boundary and can still reach the model gateway's
+listener.

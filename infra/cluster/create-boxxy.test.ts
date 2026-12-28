@@ -2,12 +2,19 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { output, runtime } from '@pulumi/pulumi';
 import { z } from 'zod';
 import type { BoxxyInputs } from '../inputs/index.ts';
+import {
+  buildMockNixieInputs,
+  importedClaimUID,
+} from '../src/test-utils/build-mock-nixie-inputs.ts';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createCluster, createClusterProvider } from './index.ts';
 
 async function setupTest() {
   const stub = buildStubResourceMocks([], {
+    'kubernetes:core/v1:PersistentVolumeClaim::nixie-imported-data': {
+      metadata: { namespace: 'nixie', name: 'nixie-data', uid: importedClaimUID },
+    },
     'acme:index/certificate:Certificate::nixie': {
       certificatePem: 'leaf-pem',
       issuerPem: 'issuer-pem',
@@ -37,20 +44,8 @@ async function setupTest() {
   const deploy = (publicDoor: BoxxyInputs['config']['publicDoor']) =>
     createCluster(cluster, {
       onePasswordConnect: { credentials: output('{}') },
-      nixie: {
-        config: {
-          image:
-            'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-          webImage:
-            'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
-          hostname: 'chat.example.test',
-        },
-        secrets: {
-          ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
-          definitionsDeployKey: output('fake-deploy-key'),
-          dnsToken: output('fake-dns-token'),
-        },
-      },
+      nixie: buildMockNixieInputs(),
+      nixieModelGuest: cluster,
       boxxy: {
         config: {
           image:
@@ -87,6 +82,7 @@ async function setupTest() {
         },
       },
       impdTrustDocument: output('{"issuer":"geoffcloud","keys":[],"retire":[]}'),
+      boxxyImpd: { token: output('imp_quarry-test-value') },
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     });
@@ -132,7 +128,22 @@ async function setupTest() {
   const readPolicy = () =>
     stub.inputs.get('kubernetes:networking.k8s.io/v1:NetworkPolicy::boxxy-server')?.['spec'];
 
-  return { stub, deploy, readDoorVariables, readContainerPorts, readImpDoorVariables, readPolicy };
+  const readImpdVariables = () => {
+    const secret = envSecretSchema.parse(stub.inputs.get('kubernetes:core/v1:Secret::boxxy-env'));
+    const entries = Object.entries(secret.stringData.value);
+
+    return Object.fromEntries(entries.filter(([name]) => name.startsWith('BOXXY_IMPD_')));
+  };
+
+  return {
+    stub,
+    deploy,
+    readImpdVariables,
+    readDoorVariables,
+    readContainerPorts,
+    readImpDoorVariables,
+    readPolicy,
+  };
 }
 
 test("it serves the server to the imp relay on its pinned ClusterIP, and hands the pod impd's trust document and the imp list", async () => {
@@ -273,5 +284,32 @@ test('it creates no door Service, route or variable when publicDoor is unset', a
     },
     variables: {},
     containers: [{ name: 'boxxy', ports: [{ containerPort: 8090, name: 'rpc' }] }],
+  });
+});
+
+test("it gives the pod impd's address and boxxy's token, and opens its egress to impd's API alone", async () => {
+  const ctx = await setupTest();
+
+  ctx.deploy(undefined);
+
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::boxxy');
+
+  expect({
+    variables: ctx.readImpdVariables(),
+    egress: ctx.stub.inputs.get('kubernetes:networking.k8s.io/v1:NetworkPolicy::boxxy-egress')?.[
+      'spec'
+    ],
+  }).toStrictEqual({
+    variables: {
+      BOXXY_IMPD_URL: 'https://dash.impz.geoff.cloud',
+      BOXXY_IMPD_TOKEN: 'imp_quarry-test-value',
+    },
+    egress: {
+      podSelector: { matchLabels: { app: 'boxxy-server' } },
+      policyTypes: ['Egress'],
+      egress: [
+        { to: [{ ipBlock: { cidr: '100.75.9.119/32' } }], ports: [{ protocol: 'TCP', port: 443 }] },
+      ],
+    },
   });
 });

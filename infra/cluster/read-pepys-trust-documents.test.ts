@@ -9,6 +9,12 @@ test('it gives the ConfigMap each trust document in deploy/pepys/forwarder-issue
   expect(readPepysTrustDocuments('forwarder-issuers')).toStrictEqual({ 'home-wsl.json': document });
 });
 
-test('it gives no document for a folder that holds none', () => {
-  expect(readPepysTrustDocuments('imp-issuers')).toStrictEqual({});
+test("it gives the ConfigMap the home server's trust document in deploy/pepys/imp-issuers, byte for byte", async () => {
+  const document = await Bun.file(
+    new URL('../../deploy/pepys/imp-issuers/geoffcloud-home.json', import.meta.url),
+  ).text();
+
+  expect(readPepysTrustDocuments('imp-issuers')).toStrictEqual({
+    'geoffcloud-home.json': document,
+  });
 });

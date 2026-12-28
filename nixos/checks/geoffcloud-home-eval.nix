@@ -57,9 +57,27 @@ let
         flushRuleset = false;
       };
     };
-    testTakesNoRootLoginFromTheHostSwitchJob = {
-      expr = config.services.tailscale.extraUpFlags;
-      expected = [ "--advertise-tags=tag:imp" ];
+    testAdvertisesATagOfItsOwnAndTurnsTailscaleSSHOn = {
+      expr = {
+        inherit (config.services.tailscale) extraUpFlags extraSetFlags;
+      };
+      expected = {
+        extraUpFlags = [ "--advertise-tags=tag:cloud-home" ];
+        extraSetFlags = [ "--ssh" ];
+      };
+    };
+    testListensForTheKeysThatRunOneCommandBesideTailscaleSSH = {
+      expr = config.services.openssh.ports;
+      expected = [
+        22
+        2222
+      ];
+    };
+    testHoldsImpdsDatabaseTools = {
+      expr = builtins.filter (lib.hasPrefix "impd-db-tools") (
+        map lib.getName config.environment.systemPackages
+      );
+      expected = [ "impd-db-tools" ];
     };
     testAllowsSSHByKeyOnly = {
       expr = {
@@ -79,6 +97,10 @@ let
           "owner.pub"
         ];
       };
+    };
+    testIgnoresATapOnThePowerButton = {
+      expr = config.services.logind.settings.Login.HandlePowerKey;
+      expected = "ignore";
     };
     testKeepsImpsOffTheHomeNetwork = {
       expr = config.networking.nftables.tables.home-network.content;
@@ -143,7 +165,132 @@ let
         defaultTarget = "geoffcloud-home";
         targets.geoffcloud-home = "http://127.0.0.1:7070";
         sharesTheRelease = true;
-        principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY" = [ "geoffcloud-home" ];
+        principals = {
+          "0hpE6styFKfCcbWrvigzCp9HbZU5nVgY" = [ "geoffcloud-home" ];
+          "service:boxxy" = [ "geoffcloud-home" ];
+          "service:nixie" = [ "geoffcloud-home" ];
+          "service:wringer-ro" = [ "geoffcloud-home" ];
+        };
+      };
+    };
+    testSignsBoxxysAgentsInWithTheirGithubRoles = {
+      expr = {
+        profiles = lib.mapAttrs (_: agent: agent.auth.profiles) (
+          lib.filterAttrs (name: _: lib.hasPrefix "boxxy-" name) config.services.atc-daemon.agents
+        );
+        secrets = lib.mapAttrs (_: profile: profile.secret) config.services.atc-daemon.authProfiles;
+      };
+      expected = {
+        profiles = {
+          boxxy-build = [
+            "claude"
+            "github-build"
+            "linear"
+            "op-connect"
+            "pepys-telemetry"
+            "stickybeak"
+            "codex"
+            "files-upload"
+          ];
+          boxxy-read = [
+            "claude"
+            "github-read"
+            "linear"
+            "op-connect"
+            "pepys-telemetry"
+            "stickybeak"
+            "files-upload"
+          ];
+        };
+        # each secret that the daemon's impd token must be able to grant (docs/runbooks/home-server.md)
+        secrets = {
+          claude = "claude-setup-token";
+          codex = "codex-chatgpt";
+          files-upload = "files-upload";
+          github = "github-imp-agents";
+          github-build = "gh-build";
+          github-read = "gh-read";
+          linear = "linear-imp-agents";
+          op-connect = "op-connect";
+          pepys-telemetry = "pepys-telemetry";
+          stickybeak = "stickybeak";
+        };
+      };
+    };
+    testRelaysConnectTelemetryAndStickybeakToGeoffcloudsRelays = {
+      expr = {
+        inherit (config.services.bridge-relays)
+          onepassword-connect-relay
+          pepys-ingest-relay
+          stickybeak-relay
+          ;
+        inherit (geoffcloud.config.services.bridge-relays)
+          onepassword-connect-home-relay
+          pepys-ingest-home-relay
+          stickybeak-home-relay
+          ;
+      };
+      expected = {
+        onepassword-connect-relay = {
+          label = "the relay onepassword-connect-relay";
+          interface = "podman0";
+          address = "10.88.0.1";
+          port = 18081;
+          allowedSubnet = "10.88.0.0/16";
+          target = "100.69.47.33:18086";
+        };
+        onepassword-connect-home-relay = {
+          label = "the relay onepassword-connect-home-relay";
+          interface = "tailscale0";
+          address = "100.69.47.33";
+          port = 18086;
+          allowedSubnet = "100.77.108.100/32";
+          target = "10.43.82.198:8000";
+        };
+        pepys-ingest-relay = {
+          label = "the relay pepys-ingest-relay";
+          interface = "podman0";
+          address = "10.88.0.1";
+          port = 18083;
+          allowedSubnet = "10.88.0.0/16";
+          target = "100.69.47.33:18085";
+        };
+        pepys-ingest-home-relay = {
+          label = "the relay pepys-ingest-home-relay";
+          interface = "tailscale0";
+          address = "100.69.47.33";
+          port = 18085;
+          allowedSubnet = "100.77.108.100/32";
+          target = "10.43.82.200:8080";
+        };
+        stickybeak-relay = {
+          label = "the relay stickybeak-relay";
+          interface = "podman0";
+          address = "10.88.0.1";
+          port = 18087;
+          allowedSubnet = "10.88.0.0/16";
+          target = "100.69.47.33:18088";
+        };
+        stickybeak-home-relay = {
+          label = "the relay stickybeak-home-relay";
+          interface = "tailscale0";
+          address = "100.69.47.33";
+          port = 18088;
+          allowedSubnet = "100.77.108.100/32";
+          target = "10.43.0.81:8417";
+        };
+      };
+    };
+    testStartsCodexWithTheSubscriptionAndSharedSkills = {
+      expr = config.services.atc-daemon.agents.codex;
+      expected = {
+        auth.profiles = [
+          "codex"
+          "github"
+          "pepys-telemetry"
+          "stickybeak"
+        ];
+        skills = [ "/var/lib/boxxy-skills/current/skills/*" ];
       };
     };
     testSignsClaudeSessionsAndTheirCodexIn = {
@@ -156,7 +303,11 @@ let
           "claude"
           "github"
           "linear"
+          "op-connect"
+          "pepys-telemetry"
+          "stickybeak"
           "codex"
+          "files-upload"
         ];
         codex = {
           secret = "codex-chatgpt";
@@ -164,6 +315,25 @@ let
           host = "chatgpt.com";
           header = "authorization";
           scheme = "bearer";
+        };
+      };
+    };
+    testLetsClaudeSessionsUploadWithoutTheToken = {
+      expr = {
+        inherit (config.services.atc-daemon.agents.claude) env;
+        inherit (config.services.atc-daemon.authProfiles) files-upload;
+      };
+      expected = {
+        env = {
+          CLAUDE_CODE_DISABLE_ARTIFACT = "1";
+          CLOUD_FILES_URL = "https://files.geoff.cloud/api/files";
+        };
+        files-upload = {
+          secret = "files-upload";
+          host = "files.geoff.cloud";
+          header = "authorization";
+          scheme = "bearer";
+          env.CLOUD_FILES_TOKEN = "broker-placeholder";
         };
       };
     };

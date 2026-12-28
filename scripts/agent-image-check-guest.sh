@@ -98,8 +98,13 @@ echo "== versions"
 check_tool claude "$CLAUDE_CODE_VERSION" claude --version
 check_tool atc "$ATC_VERSION" /usr/local/bin/atc --version
 check_tool boxxy "$BOXXY_CLI_VERSION" /usr/local/bin/boxxy --version
-# noslop prints its bare version, so the check compares the whole line: check_tool's substring match
-# would pass 0.4.290 for a pin of 0.4.29
+# stickybeak and noslop print a bare version, so their checks compare the whole line: check_tool's
+# substring match would pass 0.4.290 for a pin of 0.4.29
+if out=$(/usr/local/bin/stickybeak --version 2>&1) && [[ "$out" == "$STICKYBEAK_CLI_VERSION" ]]; then
+  pass stickybeak "$out"
+else
+  fail stickybeak "\`/usr/local/bin/stickybeak --version\` gave '${out%%$'\n'*}', want $STICKYBEAK_CLI_VERSION"
+fi
 if out=$(/usr/local/bin/noslop --version 2>&1) && [[ "$out" == "$NOSLOP_VERSION" ]]; then
   pass noslop "$out"
 else

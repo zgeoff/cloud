@@ -1,6 +1,11 @@
 import { z } from 'zod';
+import { modelGuestImage } from '../model-guest-image.ts';
+import { nixieReleaseImages } from '../release/nixie-release-images.ts';
 
-const nixieConfigSchema = z.object({ image: z.string() });
+const nixieConfigSchema = z.looseObject({
+  phase: z.enum(['offline', 'stopped', 'v2']).optional(),
+  image: z.string(),
+});
 
 const stackConfigSchema = z.object({
   config: z.object({ 'geoff-cloud:nixie': nixieConfigSchema }),
@@ -16,7 +21,29 @@ export function findNixieVersion(stackConfigText: string): string | null {
     return null;
   }
 
-  return (
-    imagePattern.exec(parsed.data.config['geoff-cloud:nixie'].image)?.groups?.['version'] ?? null
-  );
+  const config = parsed.data.config['geoff-cloud:nixie'];
+  const version = imagePattern.exec(config.image)?.groups?.['version'] ?? null;
+
+  if (version === null || config.phase !== 'v2') {
+    return version;
+  }
+
+  // Only run the release's doctor when all service and sandbox pins describe one rollout.
+  const images = nixieReleaseImages.safeParse({
+    nixie: config.image,
+    backup: config['backupImage'],
+    code: config['codeImage'],
+    computer: config['computerImage'],
+    draw: config['drawImage'],
+  });
+
+  if (
+    !images.success ||
+    'webImage' in config ||
+    !modelGuestImage.safeParse(config['modelGuestImage']).success
+  ) {
+    return null;
+  }
+
+  return Object.values(images.data).every((ref) => ref.includes(`:${version}@`)) ? version : null;
 }

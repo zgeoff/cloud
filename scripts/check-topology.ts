@@ -59,8 +59,8 @@ const sources: readonly Source[] = [
     file: 'infra/Pulumi.prod.yaml',
     collectCopies: (stack) => [
       {
-        field: 'geoff-cloud:atcGateway.daemons.geoffcloud.address',
-        actual: findPath(stack, [...gatewayDaemons, 'geoffcloud', 'address']),
+        field: 'geoff-cloud:atcGateway.daemons.geoffcloud-ovh.address',
+        actual: findPath(stack, [...gatewayDaemons, 'geoffcloud-ovh', 'address']),
         expected: `${topology.tailnet.nodes.geoffcloud.address}:${daemonPort}`,
       },
       {
@@ -68,12 +68,17 @@ const sources: readonly Source[] = [
         actual: findPath(stack, [...gatewayDaemons, 'home-pc', 'address']),
         expected: `${topology.tailnet.nodes.homePC.address}:${daemonPort}`,
       },
+      {
+        field: 'geoff-cloud:atcGateway.daemons.geoffcloud-home.address',
+        actual: findPath(stack, [...gatewayDaemons, 'geoffcloud-home', 'address']),
+        expected: `${topology.tailnet.nodes.geoffcloudHome.address}:${daemonPort}`,
+      },
     ],
   },
 
   // the Main workflow, whose tailnet tag an action input takes as a literal: the release job joins
-  // as the deploy identity, and the switch-host job as the switch identity, the only tag that may
-  // ssh to the host
+  // as the deploy identity, and the switch-host and switch-home jobs as the switch identity, the
+  // only tag that may ssh to a host
   {
     file: '.github/workflows/main.yml',
     collectCopies: (workflow) =>
@@ -81,7 +86,7 @@ const sources: readonly Source[] = [
         field: `jobs.${step.job}: tailscale/github-action's tags`,
         actual: step.tags,
         expected:
-          step.job === 'switch-host'
+          step.job === 'switch-host' || step.job === 'switch-home'
             ? topology.tailnet.tags.cloudHostSwitch
             : topology.tailnet.tags.cloudDeploy,
       })),

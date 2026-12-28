@@ -80,3 +80,16 @@ test('it fails, printing no address, when the constants file is missing', async 
     stderr: expect.toInclude('constants.json'),
   });
 });
+
+test('it prints the address of the node it is named', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.constantsPath,
+    '{"tailnet":{"nodes":{"geoffcloudHome":{"address":"100.64.0.8"}}}}\n',
+  );
+
+  const result = await runBashScript({ ...ctx, args: ['geoffcloudHome'] });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '100.64.0.8\n', stderr: '' });
+});

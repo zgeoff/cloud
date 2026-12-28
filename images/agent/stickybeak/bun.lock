@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "agent-image-stickybeak",
+      "dependencies": {
+        "@stickybeak/cli": "0.1.1",
+      },
+    },
+  },
+  "packages": {
+    "@stickybeak/cli": ["@stickybeak/cli@0.1.1", "", { "bin": { "stickybeak": "dist/stickybeak.js" } }, "sha512-G+CFDWFI0v2bn3PUQtziFiz969q5WQvPF44+6PICBlN0o2ioyiz7lzuoZq+Cn8FECxAxby+Rpgg0g/kGiEBeMw=="],
+  }
+}

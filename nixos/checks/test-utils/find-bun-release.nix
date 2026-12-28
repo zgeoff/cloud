@@ -7,12 +7,12 @@
 releases: dockerfile:
 let
   stages = lib.filter (stage: stage != null) (
-    map (builtins.match "FROM oven/bun:([^@ ]+)@(sha256:[0-9a-f]+)( .*)?") (
+    map (builtins.match "FROM (mirror[.]gcr[.]io/)?oven/bun:([^@ ]+)@(sha256:[0-9a-f]+)( .*)?") (
       lib.splitString "\n" dockerfile
     )
   );
-  version = builtins.elemAt (builtins.head stages) 0;
-  digest = builtins.elemAt (builtins.head stages) 1;
+  version = builtins.elemAt (builtins.head stages) 1;
+  digest = builtins.elemAt (builtins.head stages) 2;
   release = releases.${version} or null;
 in
 if lib.length stages != 1 then

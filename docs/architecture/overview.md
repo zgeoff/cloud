@@ -8,15 +8,19 @@ to their origins. A host network change can cut the cluster off from the daemon 
 A second machine, `geoffcloud-home`, runs imps and agent sessions at the owner's home, with an impd
 and an atc daemon of its own. It also keeps a
 [mirror of the owner's GitHub repos](../runbooks/github-mirror.md). It runs no cluster and takes no
-public request. Neither machine depends on the other, so each keeps working when the other is down.
+public request. Each machine keeps running when the other is down. While `geoffcloud-ovh` is down, a
+session on `geoffcloud-home` can't use 1Password Connect, Pepys ingest or the stickybeak API, which
+run on `geoffcloud-ovh`. The `Main` run
+[switches both](./deployment/host-switches.md#the-home-server).
 
 The tailnet is the private Tailscale network. An imp is a Firecracker guest, and impd is the daemon
 that manages its lifecycle. The broker adds credentials to outbound guest requests when a grant
 covers the request.
 
 The atc gateway accepts calls that manage coding sessions. Nixie runs conversations and tasks, Boxxy
-runs hq's work items through the flows that hq's deployment declares, and Pepys turns events into
-records the owner can query.
+runs hq's work items through the flows that hq's deployment declares, Pepys turns events into
+records the owner can query, and [stickybeak](../runbooks/stickybeak.md) deploys previews of commits
+and pull requests.
 
 ## Request paths
 
@@ -27,7 +31,7 @@ flowchart LR
     Tunnel --> Ingest[Pepys ingest]
     Tunnel --> Files[File service]
     Tunnel --> API[Pepys API]
-    Tunnel --> Preview[Preview webhook]
+    Tunnel --> Stickybeak[stickybeak]
     Client --> Sidecars[Workload tunnels]
     Sidecars --> Gateway[atc gateway]
     Client --> HostTunnel[Host tunnel]
@@ -36,18 +40,16 @@ flowchart LR
     Traefik --> Nixie
     Traefik --> API
     Traefik --> Boxxy
+    Traefik --> Stickybeak
     DeployJob[hq's deploy job on the tailnet] -->|NodePort| Boxxy
     Traefik -->|Forwarder logs| Ingest
-    Owner --> Link[Preview link]
-    Link -->|Redirect to running guest| GuestProxy[impd guest proxy]
-    GuestProxy --> App[Preview app]
 ```
 
 Register each tunnel hostname as public in the exposure registry for Pulumi. Check callers
 separately. Cloudflare Access gates public browser sign-in for atc and Pepys. Those services
 authorize public MCP calls at their origins, and impd handles its own OAuth. Keep Pepys `/rpc`
-private because it has no credential check. Both webhook origins verify GitHub's signature. The file
-API checks role tokens. GitHub can show uploads using public file URLs. See
+private because it has no credential check. Every webhook origin verifies GitHub's signature. The
+file API checks role tokens. GitHub can show uploads using public file URLs. See
 [traffic](network/traffic.md) for the routes and
 [identity and credentials](network/identity-and-credentials.md) for the caller checks.
 
@@ -60,12 +62,12 @@ flowchart TB
             Gateway[atc gateway]
             Nixie
             Boxxy
+            Stickybeak[stickybeak]
             Services[Cluster services]
         end
         subgraph Host[NixOS host services]
             ATC[atc daemon]
-            Preview[Preview service]
-            Models[Model gateway and preview counting proxies]
+            Models[Model gateway]
         end
         subgraph Podman[imp-host container]
             Impd[impd]
@@ -75,7 +77,7 @@ flowchart TB
         Gateway --> ATC
         ATC --> Impd
         Nixie -->|impd tailnet address| Impd
-        Preview --> Impd
+        Stickybeak -->|impd tailnet address| Impd
         Impd --> Guests
         Guests --> Broker
         Broker --> Models
@@ -84,20 +86,18 @@ flowchart TB
 ```
 
 Keep the cluster and guest networks apart. The host drops forwarded traffic from pod interfaces to
-the Podman subnet and from the imp bridge to cluster ranges. The broker reaches 1Password Connect
-and Pepys ingest through host relays. When you change a listener or relay, update the shared
-topology and exposure registry so the firewall permits the caller's route to the origin. See
-[traffic](network/traffic.md) for the network boundaries and relay paths.
+the Podman subnet and from the imp bridge to cluster ranges. The broker reaches 1Password Connect,
+Pepys ingest, Boxxy and stickybeak through host relays. When you change a listener or relay, update
+the shared topology and exposure registry so the firewall permits the caller's route to the origin.
+See [traffic](network/traffic.md) for the network boundaries and relay paths.
 
 Pepys verifies guest identity on its ingest route. Pulumi refuses to deploy it without the trust
 document that carries impd's verification keys.
 
 The atc daemon prepares the workspace for a [coding session](compute/coding-sessions.md). The
 [Git mirror service](compute/git-clone-sources.md) returns a clone source for a public repository
-only after it finds the requested commit. The [preview service](compute/preview-lifecycle.md)
-follows webhook updates to the head of each pull request with a preview stack. You can boot or wake
-a preview guest through its tailnet link. impd reserves [memory](compute/guest-memory.md) for Nixie
-sandboxes. The [model proxies](compute/model-spend.md) refuse new calls on routes where recorded
+only after it finds the requested commit. impd reserves [memory](compute/guest-memory.md) for Nixie
+sandboxes. The [model gateway](compute/model-spend.md) refuses new calls on routes where recorded
 spend has reached the limit.
 
 ## Live state and recovery
@@ -108,25 +108,21 @@ you can boot the host for repair. Services that need the mounts stay down. syste
 startup if its server CA certificate or SQLite datastore is missing. See
 [host storage](data/host-storage.md).
 
-The preview service keeps pull request heads and build status on the host, while the built apps live
-on guest disks. You can stop an idle proxy without losing its count because the spend records stay
-on the host.
-
 Pepys writes [events](data/event-ingest-and-queries.md) to an S2 log backed by Garage object
 storage. The Pepys processor and query API share a pod so the API can read the store that the
-processor builds from the log. Boxxy stores work state in SQLite. The file service backs up
-[upload bytes and SQLite records](data/uploaded-files.md) together because it needs both to serve an
-upload.
+processor builds from the log. Boxxy stores work state in SQLite, and stickybeak its preview
+records. The file service backs up [upload bytes and SQLite records](data/uploaded-files.md)
+together because it needs both to serve an upload.
 
-Keep one writer per store when changing how the atc gateway, Boxxy, Pepys or the file service rolls
-out. When serving MCP, the gateway and Pepys API keep OAuth state on persistent volumes so pod
-replacement preserves client registrations. Nixie keeps conversation data and its encryption keys in
-separate databases.
+Keep one writer per store when changing how the atc gateway, Boxxy, Pepys, stickybeak or the file
+service rolls out. When serving MCP, the gateway and Pepys API keep OAuth state on persistent
+volumes so pod replacement preserves client registrations. Nixie keeps conversation data and its
+encryption keys in separate databases.
 
 Find workload backups in Cloudflare R2 object storage and the pre-switch copy of impd's database on
 the host. Nixie restores data with the latest published key snapshot so that restoring older data
-preserves key deletions captured in that snapshot. See
-[backup and recovery](data/backup-and-recovery.md).
+preserves key deletions captured in that snapshot. stickybeak has no backup, because it can deploy
+its previews again. See [backup and recovery](data/backup-and-recovery.md).
 
 ## Deployments and health
 

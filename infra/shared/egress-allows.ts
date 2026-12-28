@@ -34,19 +34,24 @@ const homePCDaemon = {
   port: topology.atc.daemonPort,
 };
 
+const homeServerDaemon = {
+  address: topology.tailnet.nodes.geoffcloudHome.address,
+  port: topology.atc.daemonPort,
+};
+
 // every other pod in a namespace with egress deny is refused the tailnet range and Podman's subnet
 export const egressAllows = {
   atcGateway: {
     name: 'atc-gateway-egress',
     namespace: 'atc',
     podLabels: podLabels.atcGateway,
-    destinations: [hostDaemon, homePCDaemon],
+    destinations: [hostDaemon, homePCDaemon, homeServerDaemon],
   },
   atcDaemonProbe: {
     name: 'atc-daemon-probe-egress',
     namespace: 'observability',
     podLabels: podLabels.atcDaemonProbe,
-    destinations: [hostDaemon, homePCDaemon],
+    destinations: [hostDaemon, homePCDaemon, homeServerDaemon],
   },
   impHealthProbe: {
     name: 'imp-health-probe-egress',
@@ -66,15 +71,22 @@ export const egressAllows = {
     podLabels: podLabels.nixieSandboxImages,
     destinations: [impd],
   },
-  cloudflared: {
-    name: 'cloudflared-egress',
-    namespace: 'ingress',
-    podLabels: podLabels.cloudflared,
-    destinations: [
-      {
-        address: topology.tailnet.nodes.geoffcloud.address,
-        port: getExposurePort(exposure, 'preview-webhook'),
-      },
-    ],
+
+  // the server's review imps, which it creates and drives through impd's API. impd serves every
+  // preview's own name on the same address and port, so this admits the previews too.
+  boxxy: {
+    name: 'boxxy-egress',
+    namespace: 'boxxy',
+    podLabels: podLabels.boxxyServer,
+    destinations: [impd],
+  },
+
+  // impd serves its API and every preview's own name on the one address and port, so this covers
+  // stickybeak's health checks of a preview too
+  stickybeak: {
+    name: 'stickybeak-egress',
+    namespace: 'stickybeak',
+    podLabels: podLabels.stickybeak,
+    destinations: [impd],
   },
 } as const satisfies Record<string, EgressAllow>;
