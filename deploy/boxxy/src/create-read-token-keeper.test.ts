@@ -19,22 +19,12 @@ function setupTest() {
   network.use(...github.handlers);
 
   const logs: Readonly<Record<string, string>>[] = [];
-  const savedTokens: string[] = [];
-
-  const keepToken = (token: string) => {
-    savedTokens.push(token);
-  };
-
-  let save = keepToken;
 
   const dependencies = {
     fetch,
     clock,
     writeLog: (entry: Readonly<Record<string, string>>) => {
       logs.push(entry);
-    },
-    writeToken: async (token: string) => {
-      save(token);
     },
   };
 
@@ -48,14 +38,6 @@ function setupTest() {
     clock,
     github,
     logs,
-    savedTokens,
-    // the next save throws, and each save after it keeps its token
-    failNextSave: () => {
-      save = () => {
-        save = keepToken;
-        throw new Error('disk full');
-      };
-    },
     app,
     createKeeper: (readApp: typeof app) => createReadTokenKeeper(readApp, dependencies),
 
@@ -81,12 +63,6 @@ function setupTest() {
         (sent) => sent.path === `/app/installations/${app.installationID}/access_tokens`,
       ).length;
     },
-
-    // resolves once the stand-in has minted this many tokens
-    waitForMints: (count: number) =>
-      waitFor(() => {
-        invariant(github.tokens.list().length === count, `waiting for mint ${count}`);
-      }),
   };
 }
 
@@ -195,60 +171,6 @@ test('it holds a fresh token once 15 minutes of the first remain', async () => {
   });
 });
 
-test('it saves its first token and each refreshed token for git', async () => {
-  const ctx = setupTest();
-
-  seedReadApp(ctx.github, { tokens: ['ghs_first', 'ghs_second'] });
-
-  await ctx.startKeeper();
-
-  ctx.clock.advance(45 * 60_000);
-
-  await ctx.waitForMints(2);
-
-  await waitFor(() => {
-    invariant(ctx.savedTokens.length === 2, 'waiting for the second save');
-  });
-
-  expect(ctx.savedTokens).toStrictEqual(['ghs_first', 'ghs_second']);
-});
-
-test('it mints and saves again a minute after a refreshed token fails to save', async () => {
-  const ctx = setupTest();
-
-  seedReadApp(ctx.github, { tokens: ['ghs_first', 'ghs_second', 'ghs_third'] });
-
-  await ctx.startKeeper();
-
-  ctx.failNextSave();
-  ctx.clock.advance(45 * 60_000);
-
-  await ctx.waitForMints(2);
-
-  await waitFor(() => {
-    invariant(ctx.logs.length === 1, 'waiting for the failed save to log');
-  });
-
-  ctx.clock.advance(60_000);
-
-  await ctx.waitForMints(3);
-
-  await waitFor(() => {
-    invariant(ctx.savedTokens.length === 2, 'waiting for the second save');
-  });
-
-  expect({ saved: ctx.savedTokens, logs: ctx.logs }).toStrictEqual({
-    saved: ['ghs_first', 'ghs_third'],
-    logs: [
-      {
-        level: 'error',
-        message: "boxxy server couldn't save its refreshed read token for git",
-        reason: 'Error: disk full',
-      },
-    ],
-  });
-});
-
 test('it keeps its token and logs the failure when a refresh fails', async () => {
   const ctx = setupTest();
 
@@ -326,7 +248,7 @@ test('it mints no token once stopped', async () => {
   });
 });
 
-test('it waits for a refresh in flight when it stops, and saves no token from it', async () => {
+test('it waits for a refresh in flight when it stops, and keeps no token from it', async () => {
   const ctx = setupTest();
   const asked = Promise.withResolvers<undefined>();
   const answered = Promise.withResolvers<undefined>();
@@ -368,5 +290,5 @@ test('it waits for a refresh in flight when it stops, and saves no token from it
   await stopping;
 
   expect(whileRefreshing).toBe('pending');
-  expect(ctx.savedTokens).toStrictEqual(['ghs_first']);
+  expect(keeper.token).toBe('ghs_first');
 });

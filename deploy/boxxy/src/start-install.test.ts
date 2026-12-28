@@ -308,13 +308,13 @@ test('it refuses to start without a secret, and leaves the data folder empty', a
   const ctx = await setupTest();
 
   const started = await ctx.startInstall(
-    buildMockInstallEnv(ctx.dataFolder, { CLAUDE_CODE_OAUTH_TOKEN: undefined }),
+    buildMockInstallEnv(ctx.dataFolder, { NOSLOP_GITHUB_APP_PRIVATE_KEY: undefined }),
   );
 
   expect(started).toStrictEqual({
     kind: 'refused',
     message:
-      "the boxxy server can't start without these variables, which are missing or empty: CLAUDE_CODE_OAUTH_TOKEN",
+      "the boxxy server can't start without these variables, which are missing or empty: NOSLOP_GITHUB_APP_PRIVATE_KEY",
   });
 
   const written = await ctx.readDataFolder();
@@ -341,22 +341,6 @@ test('it refuses to start when the read App has no such installation, and leaves
   const written = await ctx.readDataFolder();
 
   expect(written).toStrictEqual([]);
-});
-
-test('it rejects, and schedules no refresh, when it cannot save its first read token', async () => {
-  const ctx = await setupTest();
-
-  seedReadApp(ctx.github);
-
-  await expect(ctx.startInstall(buildMockInstallEnv('/dev/null'))).rejects.toMatchObject({
-    code: 'ENOTDIR',
-    path: '/dev/null/git',
-  });
-
-  expect({
-    mints: ctx.github.tokens.list().length,
-    pending: ctx.countPendingRefreshes(),
-  }).toStrictEqual({ mints: 1, pending: 0 });
 });
 
 test('it cancels the refresh of the read token when the start fails after the mint', async () => {
@@ -506,19 +490,16 @@ test('it files an item after a restart on the saved version, and puts no kept in
   });
 });
 
-test("it saves the read App's token where git's credential helper reads it, for the server alone", async () => {
+test('it starts with a Claude token set, which it does not read', async () => {
   const ctx = await setupTest();
 
-  seedReadApp(ctx.github, { tokens: ['ghs_first'] });
+  seedReadApp(ctx.github);
 
-  await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, { CLAUDE_CODE_OAUTH_TOKEN: 'claude-token-6666' }),
+  );
 
-  const file = Bun.file(buildInstallPaths(ctx.dataFolder).gitToken);
-
-  expect({ token: await file.text(), mode: (await file.stat()).mode & 0o777 }).toStrictEqual({
-    token: 'ghs_first',
-    mode: 0o600,
-  });
+  expect(started.replay).toStrictEqual({ kind: 'none' });
 });
 
 test('it starts with no live version when it has never kept a put', async () => {

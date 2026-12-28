@@ -36,8 +36,6 @@ minimumReleaseAgeExcludes = [
   "@boxxy/spawn-subprocess",
   "@boxxy/store-sqlite",
   "@boxxy/versions",
-  "@boxxy/worker-agent-sdk",
-  "@boxxy/worker-process",
   "@zgeoff/boxxy-atc",
   "@zgeoff/boxxy-imp-auth",
   "@zgeoff/boxxy-pepys",

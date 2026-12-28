@@ -8,10 +8,10 @@ export function buildMockDeploymentFiles(
 ): Record<string, string> {
   const deployment = `
 import { githubPlugin, merge, mergeJob } from '@boxxy/github';
-import { defineDeployment, defineFlow, defineItemType, definePool, defineRecipe, defineStep, end, fn, proc } from '@boxxy/kit';
+import { defineDeployment, defineFlow, defineItemType, definePool, defineRecipe, defineStep, end, fn } from '@boxxy/kit';
 import { jsonlFile, reporterJsonlPlugin } from '@boxxy/reporter-jsonl';
 import { atcPlugin, atcSession } from '@zgeoff/boxxy-atc';
-import { noslopPlugin, noslopReview, review } from '@zgeoff/boxxy-noslop';
+import { noslopImp, noslopPlugin, review } from '@zgeoff/boxxy-noslop';
 import { changedPaths, changedPathsStep, pathsPlugin } from '@zgeoff/boxxy-paths';
 import { z } from 'zod';
 
@@ -39,7 +39,7 @@ const flow = defineFlow({
       attempts: 1,
       timeoutMinutes: 60,
     }),
-    review: defineRecipe(review, { name: 'review-v1', worker: proc(noslopReview), settings: {}, attempts: 1, timeoutMinutes: 45 }),
+    review: defineRecipe(review, { name: 'review-v1', worker: noslopImp, settings: {}, attempts: 1, timeoutMinutes: 45 }),
     changedPaths: defineRecipe(changedPathsStep, { name: 'paths-v1', worker: fn(changedPaths), settings: {}, attempts: 1, timeoutMinutes: 5 }),
     merge: defineRecipe(merge, { name: 'merge-v1', worker: fn(mergeJob), settings: { method: 'squash' }, attempts: 1, timeoutMinutes: 30 }),
   },

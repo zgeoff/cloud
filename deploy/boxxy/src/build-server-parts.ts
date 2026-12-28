@@ -4,18 +4,16 @@ import { reporterJsonl } from '@boxxy/reporter-jsonl/server';
 import type { ServerParts } from '@boxxy/server';
 import { createBunBundler, tokenAuth } from '@boxxy/server/adapters';
 import { sinkJsonl } from '@boxxy/sink-jsonl/server';
-import type { WorkerProcessDependencies } from '@boxxy/worker-process/server';
-import { workerProcess } from '@boxxy/worker-process/server';
+import type { startSpawn } from '@boxxy/spawn-subprocess';
 import { atc } from '@zgeoff/boxxy-atc/server';
 import { makeImpAuthMiddleware } from '@zgeoff/boxxy-imp-auth/server';
-import { buildNoslopReviewBody, noslop } from '@zgeoff/boxxy-noslop/server';
+import { noslop } from '@zgeoff/boxxy-noslop/server';
 import { makePasskeyMiddleware } from '@zgeoff/boxxy-passkey/server';
 import { paths } from '@zgeoff/boxxy-paths/server';
 import { pepysFeed } from '@zgeoff/boxxy-pepys-feed/server';
 import { pepysSink } from '@zgeoff/boxxy-pepys/server';
 import type { Clock } from '@zgeoff/std';
 import type { InstallPaths } from './build-install-paths.ts';
-import { buildNoslopEnv } from './build-noslop-env.ts';
 import { buildNoslopImpConfig } from './build-noslop-imp-config.ts';
 import { makeLivePutKeeper } from './make-live-put-keeper.ts';
 import { refuseDeployBeyondPut } from './refuse-deploy-beyond-put.ts';
@@ -37,14 +35,11 @@ export interface ServerPartsInputs {
   // the time the imp door checks each identity token's expiry against, and the plug-ins' clock
   readonly clock: Clock;
 
-  // starts the processes the worker plug-ins run, such as git and noslop
-  readonly spawn: WorkerProcessDependencies['spawn'];
+  // starts the noslop commands that the `noslop-imp` worker runs in the pod
+  readonly spawn: typeof startSpawn;
 
   // the read App's current installation token
   readonly readToken: () => string;
-
-  // the environment the worker plug-ins run git in, with the read token's credential helper
-  readonly gitEnv: Readonly<Record<string, string | undefined>>;
 
   // writes one log line, as the pepys feed reports a lost or regained connection, and the
   // `noslop-imp` worker an imp it could not list or remove
@@ -52,14 +47,9 @@ export interface ServerPartsInputs {
 }
 
 // Every part the server starts with. It accepts drafts only with a sandbox to run each evaluator
-// under, which the image's entry passes. Each noslop process gets only the environment named for it.
+// under, which the image's entry passes.
 export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   const config = inputs.config;
-
-  const noslopReviewBody = buildNoslopReviewBody(
-    { env: buildNoslopEnv(config, inputs.paths) },
-    { spawn: inputs.spawn },
-  );
 
   return {
     config: inputs.evaluatorCommandPrefix
@@ -83,11 +73,6 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       makeLivePutKeeper(inputs.paths.livePut),
     ],
     plugins: [
-      workerProcess(
-        { root: inputs.paths.processRoot, processes: [noslopReviewBody] },
-        { clock: inputs.clock, spawn: inputs.spawn, gitEnv: inputs.gitEnv },
-      ),
-      // hosts `noslop-imp` beside the review process above, and the deployment's flow picks one
       noslop(buildNoslopImpConfig(config, inputs.paths), {
         clock: inputs.clock,
         fetch: inputs.fetch,

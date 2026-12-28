@@ -57,7 +57,6 @@ test('it reads each caller token, the Apps, the read App and the repos', () => {
         imps: [],
       },
       impd: { url: 'https://impd.example.test', token: 'impd-token-8888' },
-      claudeToken: 'claude-token-6666',
       noslopApp: {
         id: '737373',
         privateKey: 'noslop-key',
@@ -81,7 +80,6 @@ test.each([
   'BOXXY_PEPYS_API_URL',
   'PEPYS_BOXXY_TOKEN',
   'BOXXY_ATC_SKILLS_ROOT',
-  'CLAUDE_CODE_OAUTH_TOKEN',
   'NOSLOP_GITHUB_APP_PRIVATE_KEY',
   'BOXXY_IMPD_URL',
   'BOXXY_IMPD_TOKEN',
@@ -165,7 +163,6 @@ test('it reads the public door when both door variables are set', () => {
         imps: [],
       },
       impd: { url: 'https://impd.example.test', token: 'impd-token-8888' },
-      claudeToken: 'claude-token-6666',
       noslopApp: { id: '737373', privateKey: 'noslop-key', installationID: '818181' },
     },
   });

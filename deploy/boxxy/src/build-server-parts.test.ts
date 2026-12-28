@@ -51,7 +51,6 @@ async function setupTest() {
       fetch,
       clock,
       writeLog: () => {},
-      writeToken: async () => {},
     });
 
     invariant(created.kind === 'started', 'the read App mints a token');
@@ -64,7 +63,6 @@ async function setupTest() {
       paths,
       store: await openSQLiteStore(paths.store),
       pluginEntries: new Map(),
-      gitEnv: {},
       fetch,
       evaluatorCommandPrefix: undefined,
       clock,
@@ -310,7 +308,7 @@ test('it keeps the pepys sink while the feed is left out, and the feed while the
   });
 });
 
-test('it hosts the noslop-imp worker beside the noslop-review process', async () => {
+test('it hosts the noslop-imp worker and no process worker', async () => {
   const ctx = await setupTest();
 
   seedReadApp(ctx.github);
@@ -319,12 +317,9 @@ test('it hosts the noslop-imp worker beside the noslop-review process', async ()
 
   const hosts = started.parts.plugins.flatMap((plugin) => Object.keys(plugin.hosts));
 
-  expect({
-    hosts: hosts.filter((name) => name === 'noslop-imp' || name === 'proc'),
-    processes: started.parts.plugins.flatMap((plugin) =>
-      'processes' in plugin ? Object.keys(plugin.processes ?? {}) : [],
-    ),
-  }).toStrictEqual({ hosts: ['proc', 'noslop-imp'], processes: ['noslop-review'] });
+  expect(hosts.filter((name) => name === 'noslop-imp' || name === 'proc')).toStrictEqual([
+    'noslop-imp',
+  ]);
 });
 
 test("it lists impd's imps with the install's impd token as soon as it has the noslop-imp worker", async () => {

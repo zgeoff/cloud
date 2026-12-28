@@ -21,10 +21,6 @@ export interface ReadTokenKeeperDependencies {
   readonly fetch: typeof globalThis.fetch;
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly writeLog: (entry: Readonly<Record<string, string>>) => void;
-
-  // saves each token the keeper mints, the first and each refresh, where git's credential helper
-  // reads it
-  readonly writeToken: (token: string) => Promise<void>;
 }
 
 // GitHub's installation tokens last an hour, so the keeper refreshes with a quarter of it left, and
@@ -32,8 +28,8 @@ export interface ReadTokenKeeperDependencies {
 const refreshMarginMs = 15 * 60_000;
 const retryDelayMs = 60_000;
 
-// Mints the read App's first token, then keeps a current one, and saves each token for git. A
-// failed first mint refuses, so the server never starts without a token. A failed refresh keeps the token it holds, which serves
+// Mints the read App's first token, then keeps a current one. A failed first mint refuses, so the
+// server never starts without a token. A failed refresh keeps the token it holds, which serves
 // until it expires, logs the failure and tries again.
 export async function createReadTokenKeeper(
   app: InstallConfig['readApp'],
@@ -65,8 +61,6 @@ export async function createReadTokenKeeper(
       message: `the boxxy server can't start without its read token: ${first.message}`,
     };
   }
-
-  await dependencies.writeToken(first.token);
 
   let current = first;
   let stopped = false;
@@ -109,21 +103,6 @@ export async function createReadTokenKeeper(
     }
 
     current = minted;
-
-    try {
-      await dependencies.writeToken(minted.token);
-    } catch (error) {
-      dependencies.writeLog({
-        level: 'error',
-        message: "boxxy server couldn't save its refreshed read token for git",
-        reason: String(error),
-      });
-
-      // git still reads the old token, which expires in 15 minutes, so save again soon
-      scheduleRefresh(retryDelayMs);
-
-      return;
-    }
 
     scheduleRefresh(pickRefreshDelayMs(current.expiresAtMs, dependencies.clock.now()));
   };
