@@ -4,17 +4,17 @@ import { join } from 'node:path';
 import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 
-const gitEnv = {
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-  GIT_AUTHOR_NAME: 'Fixture Author',
-  GIT_AUTHOR_EMAIL: 'author@example.com',
-  GIT_COMMITTER_NAME: 'Fixture Author',
-  GIT_COMMITTER_EMAIL: 'author@example.com',
-};
-
 // a local origin with a main, the state and textfile folders, and a git that commits at a set time
 async function setupTest() {
+  const gitEnv = {
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Fixture Author',
+    GIT_AUTHOR_EMAIL: 'author@example.com',
+    GIT_COMMITTER_NAME: 'Fixture Author',
+    GIT_COMMITTER_EMAIL: 'author@example.com',
+  };
+
   const temp = createTempDir('prod-behind-main-');
   const origin = join(temp.path, 'origin');
   const state = join(temp.path, 'state');
@@ -35,7 +35,9 @@ async function setupTest() {
 
     await process.exited;
 
-    return (await new Response(process.stdout).text()).trim();
+    const text = await new Response(process.stdout).text();
+
+    return text.trim();
   };
 
   await git(['init', '-q', '-b', 'main']);
@@ -79,7 +81,9 @@ test('it records the commit time of the oldest unapplied commit that changes a P
   const record = await ctx.readRecord();
 
   const lastCheck = Number(
-    /^prod_behind_main_last_check_timestamp_seconds (\d+)$/mu.exec(record)?.[1],
+    /^prod_behind_main_last_check_timestamp_seconds (?<seconds>\d+)$/mu.exec(record)?.groups?.[
+      'seconds'
+    ],
   );
 
   expect({ result, record, lastCheck }).toStrictEqual({
@@ -106,7 +110,9 @@ test('it records no unapplied commit when only other paths changed after the tag
 
   await runBashScript(ctx);
 
-  expect(await ctx.readRecord()).not.toInclude('prod_unapplied_commit_timestamp_seconds');
+  const record = await ctx.readRecord();
+
+  expect(record).not.toInclude('prod_unapplied_commit_timestamp_seconds');
 });
 
 test('it follows a tag that moved since its last run', async () => {
@@ -123,7 +129,9 @@ test('it follows a tag that moved since its last run', async () => {
 
   await runBashScript(ctx);
 
-  expect(await ctx.readRecord()).not.toInclude('prod_unapplied_commit_timestamp_seconds');
+  const record = await ctx.readRecord();
+
+  expect(record).not.toInclude('prod_unapplied_commit_timestamp_seconds');
 });
 
 test('it fails and leaves the record and no temporary file when the origin has no deployed/prod tag', async () => {

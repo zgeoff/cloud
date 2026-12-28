@@ -40,7 +40,9 @@ test.each([
   const result = await runBashScript(ctx);
   const record = await ctx.readRecord();
 
-  const lastRun = Number(/^drift_check_last_run_timestamp_seconds (\d+)$/mu.exec(record)?.[1]);
+  const lastRun = Number(
+    /^drift_check_last_run_timestamp_seconds (?<seconds>\d+)$/mu.exec(record)?.groups?.['seconds'],
+  );
 
   expect({ result, record, lastRun, outcomeLeft: existsSync(ctx.outcome) }).toStrictEqual({
     result: { exitCode: 0, stdout: '', stderr: '' },
@@ -66,5 +68,7 @@ test('it records a run that wrote no outcome as failed', async () => {
 
   await runBashScript(ctx);
 
-  expect(await ctx.readRecord()).toInclude('drift_check_failed 1\n');
+  const record = await ctx.readRecord();
+
+  expect(record).toInclude('drift_check_failed 1\n');
 });

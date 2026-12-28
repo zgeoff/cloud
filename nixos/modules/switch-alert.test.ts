@@ -61,7 +61,9 @@ test('it leaves no temporary file in the textfile folder', async () => {
 
   await runBashScript(ctx);
 
-  expect(await readdir(ctx.textfile)).toStrictEqual(['host_switch_failure.prom']);
+  const files = await readdir(ctx.textfile);
+
+  expect(files).toStrictEqual(['host_switch_failure.prom']);
 });
 
 test('it fails when the textfile folder is missing', async () => {

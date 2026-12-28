@@ -127,7 +127,7 @@ const names = [
   'TAILSCALE_TAILNET',
 ];
 
-const ignoredNames = ['ALERT_WEBHOOK_URL'];
+const ignoredNames = new Set(['ALERT_WEBHOOK_URL']);
 
 async function readCredentials(
   options: Readonly<RunHostDriftCheckOptions>,
@@ -155,7 +155,7 @@ async function readCredentials(
     const separator = line.indexOf('=');
     const name = line.slice(0, Math.max(separator, 0));
 
-    if (ignoredNames.includes(name)) {
+    if (ignoredNames.has(name)) {
       continue;
     }
 
