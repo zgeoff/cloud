@@ -919,6 +919,8 @@ jobs:
     outputs:
       outcome: ${{ steps.outcome.outputs.outcome }}
       nixie-doctor: ${{ steps.nixie_doctor.outcome }}
+      nixie-doctor-ran:
+        ${{ contains(fromJSON('["success","failure"]'), steps.nixie_doctor.outcome) }}
     # id-token: write joins the tailnet through the federated identity. The job's own token only
     # reads: the deployed/prod tag moves with the deploy tag app's token, because GITHUB_TOKEN can
     # never move a tag across a commit that changed .github/workflows/. packages: read reads the
@@ -1163,8 +1165,7 @@ jobs:
     needs: [release]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') && (needs.release.outputs.nixie-doctor == 'success' ||
-      needs.release.outputs.nixie-doctor == 'failure') }}
+      !contains(needs.*.result, 'cancelled') && needs.release.outputs.nixie-doctor-ran == 'true' }}
     runs-on: ubuntu-latest
     environment: release
     timeout-minutes: 5
