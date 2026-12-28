@@ -35,7 +35,7 @@ config:
     modelGuestImage: oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
-    image: ghcr.io/zgeoff/cloud-files:96f469e898f2b83de173f742abb48b7d11304d00@sha256:e5f7a8f64b37b1242c64a438fcb2837b76f0280430f64a69a7298284dfac4c7c
+    image: ghcr.io/zgeoff/cloud-files:09da56f9a37857407bcac9908b4084916d8580b8@sha256:0374de44e439d484880daa764e0d9ca1c346195d72037bea27adc55b8661b31a
     hostname: files.geoff.cloud
     agentTokenDigests:
       atc: e7029a3548b85f37a6f74abc94f0c64d37daa573fc2e85f2b39f447a17489784
@@ -62,7 +62,7 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:96f469e898f2b83de173f742abb48b7d11304d00@sha256:45561f6eee117bbfc368b726784f10d0a6997e3d174056d3104daa79222fe281
+    image: ghcr.io/zgeoff/cloud-boxxy:09da56f9a37857407bcac9908b4084916d8580b8@sha256:534e50826379151ef11b22522f22c378865e2c1afc2fe6ec6569aa010fcf7b5a
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
       - zgeoff/atc
