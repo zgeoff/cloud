@@ -84,6 +84,7 @@ test.each([
   ['    "zod": ["zod@4.6.7", "", {}, "sha512-a"],', true],
   ['    "@orpc/server": ["@orpc/server@1.17.4", "", {}, "sha512-a"],', true],
   ['    "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-a"],', true],
+  ['    "@heynixie/contract": ["@heynixie/contract@0.1.0", "", {}, "sha512-a"],', true],
   ['    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.1.0", "", {}, "sha512-a"],', false],
 ])('it reads the bun.lock line %s as a host input: %p', (line, isInput) => {
   const ctx = setupTest();

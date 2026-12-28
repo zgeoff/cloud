@@ -26,9 +26,10 @@ on:
 permissions:
   contents: read
 
-# one run at a time, so two runs never push the same branch; a queued run waits, never cancels
+# one check at a time, so two runs never push the same branch. A newer run replaces a waiting one, so
+# the bun-pins schedule keeps a group of its own.
 concurrency:
-  group: release-check
+  group: ${{ github.event.schedule == '56 */6 * * *' && 'bun-pins' || 'release-check' }}
   cancel-in-progress: false
 
 jobs:
@@ -54,6 +55,7 @@ jobs:
         run: bun run --silent ci:check-bun-pins
 
   check:
+    if: github.event.schedule != '56 */6 * * *'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:

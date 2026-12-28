@@ -601,6 +601,7 @@ test('it moves no built image back when main pins a newer commit than the run', 
 
 test.each([
   ['@heynixie/pulumi-k8s', 'moves no pin', 'no image of'],
+  ['@heynixie/contract', 'moves the files pin', 'pinned files-image'],
   ['@orpc/server', 'moves the files pin', 'pinned files-image'],
 ])('it reads a bun.lock change to only the %s line, and %s', async (name, _outcome, printed) => {
   const ctx = setupTest();
