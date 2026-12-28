@@ -124,11 +124,9 @@ the system the host already runs, so `deployed/host` and the host's record stay 
    `no rollback, the checks failed before the switch too`, the host runs the new system. After
    `which still fails the checks` or `the rollback to <commit> failed`, the host can run either
    system. Then follow whichever of steps 3 to 5 fits.
-2. When the host has the alert unit and
-   [its credentials file](./prod-apply.md#set-up-the-host-switch-identity), it posts a failed
-   activation to the drift check's Discord webhook, even when the runner that started it is gone.
-   Activation can continue after SSH drops, and the boot profile can change before the running
-   system does. Wait for any activation in progress to finish. Check the journal with
+2. The host records a failed activation for `HostSwitchFailed`, even when the runner that started it
+   is gone. Activation can continue after SSH drops, and the boot profile can change before the
+   running system does. Wait for any activation in progress to finish. Check the journal with
    `bun run ops:host -- 'journalctl -u switch-geoffcloud -b --no-pager'`. Compare
    `/run/current-system` and `/nix/var/nix/profiles/system` with the store path printed by the
    switch. If SSH stays down, use the server's remote console in the OVH control panel. Identify

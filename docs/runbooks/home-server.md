@@ -27,9 +27,7 @@ when `switch-host` is held or fails. See
 
 ## Read a held or failed switch
 
-1. Open the `switch-home` job of the `Main` push run, and read the log of the failed step. In
-   Discord, expect "The home server's switch is held for a manual switch" or "The home server's
-   switch failed".
+1. Open the `switch-home` job of the `Main` push run, and read the log of the failed step.
 2. When the job could not SSH to the server, check that the server is on and in the tailnet. Then
    rerun the job.
 3. When the log shows `held:` and a reason, the server still runs its last commit. When the reason

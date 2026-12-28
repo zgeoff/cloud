@@ -90,18 +90,18 @@ deployed revision before changing production. Check again at the applied revisio
 1. Open the `switch-host` job of the `Main` push run, and read its summary. When the run touched no
    host input, or `deployed/host` already holds its commit, the summary says that nothing switched,
    and `release` goes on.
-2. A held switch fails the job with `held:` and its reason in the log, and posts "The host switch is
-   held for a manual switch" to Discord. The `release` job still applies. Each later push checks
-   every commit since `deployed/host` again. When the reason is about the change, such as a new disk
-   layout or a new kernel, every later push holds until you switch the host by hand. When it is
-   about the host, such as SSH access, the hold clears on the next push after you fix it. Do what
-   the reason names, then [switch the host by hand](./host-switches.md#switch-a-held-change) when
-   the change needs it. After a switch by hand, expect the next push run to switch nothing.
-3. A failed switch fails the job and posts "The host switch failed" to Discord. The `release` job
-   still applies. Read the first error in the job's log. When the activation or the checks after it
-   failed, the job's summary also shows the switch's last line, which ends with the outcome, such as
+2. A held switch fails the job with `held:` and its reason in the log, and red-main files the run as
+   an item. The `release` job still applies. Each later push checks every commit since
+   `deployed/host` again. When the reason is about the change, such as a new disk layout or a new
+   kernel, every later push holds until you switch the host by hand. When it is about the host, such
+   as SSH access, the hold clears on the next push after you fix it. Do what the reason names, then
+   [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
+   After a switch by hand, expect the next push run to switch nothing.
+3. A failed switch fails the job. The `release` job still applies. Read the first error in the
+   job's log. When the activation or the checks after it failed, the job's summary also shows the
+   switch's last line, which ends with the outcome, such as
    `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
-   posted its own alert too. Follow
+   recorded the failure, and `HostSwitchFailed` fires. Follow
    [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job
    with `gh run rerun <run_id> --failed`.
 4. When the job held with "cannot ssh to" the host's address, it has no access to the host yet.
@@ -191,10 +191,9 @@ deployed revision before changing production. Check again at the applied revisio
 
 ## Resolve production drift
 
-1. If the host sent an alert, open the journal from the alert or query Loki with
+1. When `HostDriftFound` or `HostDriftCheckFailed` fires, query Loki with
    `{job="journal", unit="drift-check.service"}`. Expect to find a refresh plan or an error. If the
-   check could not take the lease, [check the holder](#find-the-prod-lease-holder). If Discord
-   delivery failed, read the check result above the delivery error and restore delivery.
+   check could not take the lease, [check the holder](#find-the-prod-lease-holder).
 2. Run `bun run drift` from a clean checkout of remote `deployed/prod` with dependencies installed
    and access to `cloud`. Expect a full comparison with deployed code. Use the host plan to check
    differences against recorded state.
@@ -244,9 +243,7 @@ deployed revision before changing production. Check again at the applied revisio
    the 1Password Connect token and credentials, so the release account can also reach the `imp`
    vault read-only through them.
 2. Restrict the GitHub `release` environment to `main`. Set its `OP_SERVICE_ACCOUNT_TOKEN` secret.
-   Expect the release job to read `cloud-deploy`. Set its `DISCORD_WEBHOOK_URL` secret to the
-   production alert webhook. The Discord alerts read `DISCORD_WEBHOOK_URL` from the `release` and
-   `host-switch` environments, and post nothing until it is set.
+   Expect the release job to read `cloud-deploy`.
 3. If production lacks `tag:cloud-deploy` access, get the owner's policy review and
    [apply by hand](#apply-by-hand). Create the Tailscale GitHub OpenID Connect credential for
    `repo:zgeoff@3013783/cloud@1401220477:environment:release` with Auth Keys write access and only

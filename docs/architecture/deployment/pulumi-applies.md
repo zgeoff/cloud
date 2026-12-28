@@ -73,8 +73,8 @@ or its replacement fails on the taken name.
 The job fails without deciding whether to apply when it cannot read the preview, when the preview
 reports an error, or when the plan has no step list, or has a step without an operation or without a
 URN that names a resource type. If the guard holds a plan, the job reports the held step and the
-candidate revision without exposing resource state. It then tries to clean up and send a Discord
-alert before failing.
+candidate revision without exposing resource state. It then releases the lock and fails at its last
+step, so red-main files the held run as an item.
 
 ## The refresh and the apply
 
