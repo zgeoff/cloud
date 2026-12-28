@@ -32,6 +32,12 @@ that `main.yml` picks.
 - Add a slow test as a job in `main.yml` and as an entry under `slow-tests` in `ci.yml`, with the
   `run-when-changed` globs of every path the test reads. Gate the job on its own key in the
   `pick-tests` output. `ci-config.test.ts` fails when the two lists differ or a glob matches no file.
+- Give a job that builds, stores or pins an image the entry `always-except-image-pins`, not the
+  `always` that ci-design asks for. When a push changes nothing since the last passed run but pins
+  listed under `image-pins` in `ci.yml`, it skips the job, because the earlier run built and tested
+  those images. List a pin there only when this repo's `Main` run builds the image and no slow test
+  pulls it. Such a push skips `nix-lint` too, so keep the `check:image-pins` step of the `release`
+  job, which checks the pins on such a push.
 - Skip no job through a gate file, and add no `decide` job. `pick-tests` decides from `ci.yml`.
 - Run no slow test on a pull request. A change to a NixOS check's input gets its checks after the
   merge, in the push run of `main.yml`.

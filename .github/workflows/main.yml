@@ -32,12 +32,12 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@b76e3808f1d25425b9f39473be424d48d7cd17f2 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@9b7b768809c92210d7d2fba383cab82abba41b84 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@b76e3808f1d25425b9f39473be424d48d7cd17f2 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@9b7b768809c92210d7d2fba383cab82abba41b84 # main
 
   nix-lint:
     needs: [pick-tests, checks]
@@ -921,10 +921,12 @@ jobs:
       nixie-doctor: ${{ steps.nixie_doctor.outcome }}
     # id-token: write joins the tailnet through the federated identity. The job's own token only
     # reads: the deployed/prod tag moves with the deploy tag app's token, because GITHUB_TOKEN can
-    # never move a tag across a commit that changed .github/workflows/
+    # never move a tag across a commit that changed .github/workflows/. packages: read reads the
+    # private packages that the image pin check looks up
     permissions:
       contents: read
       id-token: write
+      packages: read
     env:
       LEFTHOOK: 0
       REVISION: ${{ github.sha }}
@@ -950,6 +952,15 @@ jobs:
       - name: Decide whether the commit needs an apply
         id: decide
         run: bun run --silent ci:decide-prod-apply
+
+      # a push that only pins images skips nix-lint, so its pin check runs here: each pinned digest is
+      # the one that store-images pushed under its tag, after the image's test passed. The pull
+      # request ran the check too, but a commit can reach main without one.
+      - name: Check the image pins
+        if: steps.decide.outputs.apply == 'true' && needs.nix-lint.result == 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run check:image-pins
 
       # the commit to apply, in program/: the Pulumi program, its provider and its SDK come from
       # here, and nothing else does
