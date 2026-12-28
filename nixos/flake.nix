@@ -31,6 +31,7 @@
         ./modules/impd-service-clients.nix
         ./modules/host-build-lag.nix
         ./modules/switch-alert.nix
+        ./modules/prod-behind-main.nix
         ./modules/boxxy-skills.nix
         ./modules/agent-image-build.nix
         ./modules/host-cgroup-cpu.nix
@@ -258,6 +259,9 @@
       };
       checks.x86_64-linux.drift-check = import ./checks/drift-check.nix { inherit nixpkgs imp; };
       checks.x86_64-linux.drift-check-vm = import ./checks/drift-check-vm.nix { inherit nixpkgs; };
+      checks.x86_64-linux.textfile-records-vm = import ./checks/textfile-records-vm.nix {
+        inherit nixpkgs;
+      };
       checks.x86_64-linux.impd-restore = import ./checks/impd-restore.nix { inherit nixpkgs imp; };
       checks.x86_64-linux.impd-restore-boundaries = import ./checks/impd-restore-boundaries.nix {
         inherit nixpkgs imp;

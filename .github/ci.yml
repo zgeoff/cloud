@@ -25,7 +25,6 @@ scripts:
   # the unit tests, with the CLI that the script above installed on PATH, which the later steps of a
   # job see and the scripts of one step do not
   - test:ci
-  - test:health-check
   - test:files
   - test:git-mirror
   # the boxxy server install, which installs on its own from its own lockfile
@@ -98,10 +97,12 @@ slow-tests:
       - infra/Pulumi.yaml
       - infra/Pulumi.prod.yaml
       - infra/package.json
+      - scripts/pulumi-inputs.txt
       - scripts/run-host-drift-check.ts
+      - scripts/drift-check-outcome.ts
+      - scripts/record-drift-check-outcome.ts
       - scripts/check-scheduled-drift.ts
       - scripts/retry-transient-pulumi.ts
-      - scripts/alert-scheduled-drift.ts
       - scripts/hold-prod-lock.ts
       - scripts/hold-host-prod-lock.ts
       - scripts/run-streamed-process.ts
@@ -111,7 +112,6 @@ slow-tests:
       - scripts/format-error.ts
       - scripts/system-clock.ts
       - scripts/src/test-utils/shell/wait-for.sh
-      - scripts/src/test-utils/shell/start-stub-discord-webhook.sh
       - scripts/src/test-utils/shell/create-stub-kubectl.sh
       - scripts/run-nixos-checks.ts
       - scripts/read-nix-image.ts

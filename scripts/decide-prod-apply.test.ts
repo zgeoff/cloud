@@ -27,7 +27,7 @@ async function setupTest() {
     script: join(import.meta.dir, 'decide-prod-apply.sh'),
     args: [],
     cwd: repo,
-    commands: ['git', 'tee'],
+    commands: ['dirname', 'git', 'tee'],
     env: {
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',

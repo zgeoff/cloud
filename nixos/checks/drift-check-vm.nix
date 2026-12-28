@@ -1,27 +1,18 @@
 # services.drift-check on a booted VM: the unit's own sandbox starts a provider plugin from its
 # state directory and the Node.js language host that the Bun runtime's host runs, and a run whose
-# plugin cannot start posts the failed alert. checks/drift-check.nix checks the units and the tree
-# in the build sandbox, which never mounts the state directory as systemd does.
+# plugin cannot start records the failure in the textfile folder. checks/drift-check.nix checks
+# the units and the tree in the build sandbox, which never mounts the state directory as systemd does.
 #
 # No case reaches the internet: the state is a local backend in the store, the random provider's
 # plugin sits in the state directory as a download leaves it, and kubectl is
 # scripts/src/test-utils/shell/create-stub-kubectl.sh, whose store under /run/stub-kube holds the prod lock.
 # The check runs the module's tree with one change: its stack file holds the fixture's salt, which
-# matches the fixture's passphrase. Discord is scripts/src/test-utils/shell/start-stub-discord-webhook.sh on loopback.
+# matches the fixture's passphrase.
 # It needs KVM: run `bun run test:nixos drift-check-vm`.
 { nixpkgs }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
-  # the Discord stand-in and the wait it sources, apart from the shared helpers of
-  # test-utils/build-shell-lib-source.nix, which every other check reads
-  stubDiscord = lib.fileset.toSource {
-    root = ../../scripts/src/test-utils/shell;
-    fileset = lib.fileset.unions [
-      ../../scripts/src/test-utils/shell/start-stub-discord-webhook.sh
-      ../../scripts/src/test-utils/shell/wait-for.sh
-    ];
-  };
   # the kubectl stand-in, with the tools it runs on its PATH, since the unit's PATH has no flock
   stubKubectl =
     let
@@ -46,7 +37,6 @@ let
   lease = "/run/stub-kube/kube-system/cloud-prod-state.json";
   pulumi = pkgs.callPackage ../packages/pulumi.nix { };
   passphrase = "example-fixture-passphrase";
-  invocationRef = "on machine: journalctl -u drift-check.service _SYSTEMD_INVOCATION_ID=";
 
   # the plugin as `pulumi plugin install` unpacks it, under resource-random-v4.21.2
   randomPlugin = pkgs.runCommand "pulumi-resource-random-4.21.2" {
@@ -155,6 +145,13 @@ pkgs.testers.runNixOSTest {
         return [line for line in journal.splitlines() if line.startswith(("run-host-drift-check: ", "hold-prod-lock: "))]
 
 
+    # drift_check_drift_found and drift_check_failed, as root's ExecStopPost recorded them
+    def record_values():
+        record = machine.succeed("cat /var/lib/node-exporter/textfile/drift_check.prom")
+        values = dict(line.split(" ") for line in record.splitlines() if not line.startswith("#"))
+        return (values["drift_check_drift_found"], values["drift_check_failed"])
+
+
     def lease():
         return json.loads(machine.succeed("cat ${lease}"))
 
@@ -182,13 +179,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("it starts the provider plugin and the Node.js language host, and finds no drift"):
         machine.succeed(
-            "systemd-run --unit stub-discord -p Environment=PATH=${pkgs.coreutils}/bin:${pkgs.python3}/bin "
-            "${pkgs.bash}/bin/bash -c "
-            "'source ${stubDiscord}/start-stub-discord-webhook.sh && start_stub_discord_webhook /run/stub-discord && wait'"
-        )
-        machine.wait_until_succeeds("test -s /run/stub-discord/port", timeout=30)
-        port = machine.succeed("cat /run/stub-discord/port").strip()
-        machine.succeed(
+            "install -d -m 0755 /var/lib/node-exporter/textfile",
             "install -d -m 0700 /etc/drift-check",
             "cat > /etc/drift-check/credentials << EOF\n"
             "PULUMI_BACKEND_URL=file://${fixture}/backend\n"
@@ -199,7 +190,6 @@ pkgs.testers.runNixOSTest {
             "TAILSCALE_OAUTH_CLIENT_ID=example-client-id\n"
             "TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret\n"
             "TAILSCALE_TAILNET=example.test\n"
-            f"ALERT_WEBHOOK_URL=http://127.0.0.1:{port}/api/webhooks/1/example-token\n"
             "EOF",
             "chmod 0600 /etc/drift-check/credentials",
             # as a download leaves it, before systemd first makes the directory the dynamic user's
@@ -214,6 +204,7 @@ pkgs.testers.runNixOSTest {
         assert status == 0, f"the check exited {status}"
         assert script_lines(journal) == [
             f"hold-prod-lock: took the prod lock as drift-check {invocation}",
+            "run-host-drift-check: recorded the outcome none",
             "run-host-drift-check: no drift",
             f"hold-prod-lock: released the prod lock as drift-check {invocation}",
         ], script_lines(journal)
@@ -221,10 +212,10 @@ pkgs.testers.runNixOSTest {
         assert "    2 unchanged" in journal.splitlines(), "the refresh did not read both resources"
         errors = [line for line in journal.splitlines() if "error" in line]
         assert errors == [], errors
-        machine.fail("test -e /run/stub-discord/requests")
+        assert record_values() == ("0", "0"), record_values()
 
 
-    with subtest("it posts the failed alert when the provider plugin cannot start"):
+    with subtest("it records the failure when the provider plugin cannot start"):
         machine.succeed(f"chmod 0644 {plugin}")
 
         status, invocation, journal = run_check()
@@ -233,16 +224,13 @@ pkgs.testers.runNixOSTest {
         assert "fork/exec /var/lib/drift-check/pulumi/plugins/resource-random-v4.21.2/pulumi-resource-random: permission denied" in journal, "the plugin started"
         assert script_lines(journal) == [
             f"hold-prod-lock: took the prod lock as drift-check {invocation}",
-            "run-host-drift-check: posted the failed alert",
+            "run-host-drift-check: recorded the outcome failed",
             f"hold-prod-lock: released the prod lock as drift-check {invocation}",
         ], script_lines(journal)
-        assert machine.succeed("cat /run/stub-discord/requests") == "POST /api/webhooks/1/example-token\n"
-        body = json.loads(machine.succeed("cat /run/stub-discord/bodies/1.json"))
-        assert body == {"content": f"The scheduled drift check failed: ${invocationRef}{invocation}"}, body
-        machine.succeed("rm -r /run/stub-discord/requests /run/stub-discord/bodies")
+        assert record_values() == ("0", "1"), record_values()
 
 
-    with subtest("it waits while a `release` job run holds the prod lock, then checks and posts no drift alert"):
+    with subtest("it waits while a `release` job run holds the prod lock, then checks and records no drift"):
         machine.succeed(f"chmod 0755 {plugin}")
         # a `release` job run's hold that runs out 10 s from now, so the check's first ask finds it held
         machine.succeed(
@@ -259,9 +247,10 @@ pkgs.testers.runNixOSTest {
         assert lines[1:] == [
             "hold-prod-lock: deploy-prod 4321 let the prod lock run out at " + lines[0].split(" until ")[1].split(";")[0] + "; taking it over",
             f"hold-prod-lock: took the prod lock as drift-check {invocation}",
+            "run-host-drift-check: recorded the outcome none",
             "run-host-drift-check: no drift",
             f"hold-prod-lock: released the prod lock as drift-check {invocation}",
         ], lines
-        machine.fail("test -e /run/stub-discord/requests")
+        assert record_values() == ("0", "0"), record_values()
   '';
 }

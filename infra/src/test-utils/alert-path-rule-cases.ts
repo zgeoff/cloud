@@ -193,4 +193,146 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     evalTime: '6m',
     alerts: [],
   },
+
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'fires',
+    behaviour: "fires when an alert path condition holds while the PC's atc daemon is unreachable",
+    series: [
+      {
+        series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
+        values: '0+1x60',
+      },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+    ],
+    evalTime: '40m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary:
+            "1 alert path conditions hold while the PC's atc daemon is unreachable, so Stu can't hear of them",
+        },
+      },
+    ],
+  },
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'clears',
+    behaviour: "stays quiet while the PC's atc daemon answers its probe",
+    series: [
+      {
+        series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
+        values: '0+1x60',
+      },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+      { series: 'probe_success{target="atc-daemon-home-pc"}', values: '1x60' },
+    ],
+    evalTime: '40m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'clears',
+    behaviour: "stays quiet until 30 minutes pass since the PC's atc daemon last answered",
+    series: [
+      {
+        series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
+        values: '0+1x60',
+      },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+      { series: 'probe_success{target="atc-daemon-home-pc"}', values: '1x10 0x50' },
+    ],
+    evalTime: '35m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'fires',
+    behaviour: "fires once 30 minutes pass since the PC's atc daemon last answered",
+    series: [
+      {
+        series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
+        values: '0+1x60',
+      },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+      { series: 'probe_success{target="atc-daemon-home-pc"}', values: '1x10 0x50' },
+    ],
+    evalTime: '45m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary:
+            "1 alert path conditions hold while the PC's atc daemon is unreachable, so Stu can't hear of them",
+        },
+      },
+    ],
+  },
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'clears',
+    behaviour: 'stays quiet while an alert path condition holds for less than its rule waits',
+    series: [
+      {
+        series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
+        values: '0x30 1x30',
+      },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+    ],
+    evalTime: '40m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'clears',
+    behaviour:
+      'stays quiet while a series that appeared failing has failed for less than its rule waits',
+    series: [
+      { series: boxxyReady, values: '_x37 0x22' },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+    ],
+    evalTime: '40m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'fires',
+    behaviour: 'fires once a series that appeared failing has failed for as long as its rule waits',
+    series: [
+      { series: boxxyReady, values: '_x37 0x22' },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+    ],
+    evalTime: '46m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary:
+            "1 alert path conditions hold while the PC's atc daemon is unreachable, so Stu can't hear of them",
+        },
+      },
+    ],
+  },
 ];

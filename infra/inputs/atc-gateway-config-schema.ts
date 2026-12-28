@@ -36,12 +36,13 @@ const daemonSchema = z.object(
       .min(1, daemonIDUnsetMessage)
       .regex(daemonIDPattern, 'must be a lowercase UUID, as `atc daemon id` prints it'),
 
-    // A host that sleeps, such as a PC, takes warning.
-    alertSeverity: z
-      .enum(['critical', 'warning'], {
-        error: (issue) => `must be critical or warning, got ${String(issue.input)}`,
+    // who acts when the cluster can't reach the daemon: an agent, or nobody for a host that sleeps,
+    // such as a PC
+    acts: z
+      .enum(['agent', 'none'], {
+        error: (issue) => `must be agent or none, got ${String(issue.input)}`,
       })
-      .default('critical'),
+      .default('agent'),
   },
   { error: "must be an object with the daemon's address and daemonID" },
 );

@@ -7,18 +7,29 @@ test('it refuses two daemons whose names make the same rule name', () => {
   expect(() =>
     buildGrafanaRules({
       atcDaemons: [
-        { name: 'home-pc', address: '100.67.122.120:8415', alertSeverity: 'warning' },
-        { name: 'home_pc', address: '100.67.122.121:8415', alertSeverity: 'warning' },
+        { name: 'home-pc', address: '100.67.122.120:8415', acts: 'none' },
+        { name: 'home_pc', address: '100.67.122.121:8415', acts: 'none' },
       ],
     }),
   ).toThrowWithMessage(Error, /alert rule names repeat: ATCDaemonUnreachableHomePc/u);
 });
 
+test('it refuses a daemon list without the PC, whose probe AlertUnclaimed reads', () => {
+  expect(() =>
+    buildGrafanaRules({
+      atcDaemons: [{ name: 'geoffcloud-ovh', address: '100.69.47.33:8415', acts: 'agent' }],
+    }),
+  ).toThrowWithMessage(
+    Error,
+    /^no atc daemon is at the PC's address 100\.67\.122\.120; AlertUnclaimed reads its probe, so list the PC's daemon in atcGateway\.daemons$/u,
+  );
+});
+
 test('it gives each daemon a rule, which reaches an agent only for a critical daemon', () => {
   const rules = buildGrafanaRules({
     atcDaemons: [
-      { name: 'geoffcloud-ovh', address: '100.69.47.33:8415', alertSeverity: 'critical' },
-      { name: 'home-pc', address: '100.67.122.120:8415', alertSeverity: 'warning' },
+      { name: 'geoffcloud-ovh', address: '100.69.47.33:8415', acts: 'agent' },
+      { name: 'home-pc', address: '100.67.122.120:8415', acts: 'none' },
     ],
   });
 

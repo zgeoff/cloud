@@ -1,18 +1,34 @@
 import { expect, test } from 'bun:test';
+import { join } from 'node:path';
 import { output } from '@pulumi/pulumi';
 import { buildMetricsValues } from './build-metrics-values.ts';
 
-test("it disables the chart's TargetDown, NodeMemoryMajorPagesFaults and NodeMemoryHighUtilization, drops the kubelet's copy of the control plane's series, picks up every monitor and rule, and serves Grafana on its node port from a database on a retained volume that one pod at a time holds, with a claim that never takes its volume's name", () => {
+test("it switches off the chart's alerting rule groups and Alertmanager, drops the kubelet's copy of the control plane's series, picks up every monitor and rule, reads the host's systemd units, and serves Grafana on its node port from a database on a retained volume that one pod at a time holds, with a claim that never takes its volume's name", () => {
   const password = output('grafana-admin-password');
 
   expect(buildMetricsValues({ password })).toStrictEqual({
     defaultRules: {
-      disabled: {
-        TargetDown: true,
-        NodeMemoryMajorPagesFaults: true,
-        NodeMemoryHighUtilization: true,
+      rules: {
+        alertmanager: false,
+        configReloaders: false,
+        etcd: false,
+        general: false,
+        kubeApiserverSlos: false,
+        kubeControllerManager: false,
+        kubeProxy: false,
+        kubeSchedulerAlerting: false,
+        kubeStateMetrics: false,
+        kubernetesApps: false,
+        kubernetesResources: false,
+        kubernetesStorage: false,
+        kubernetesSystem: false,
+        network: false,
+        nodeExporterAlerting: false,
+        prometheus: false,
+        prometheusOperator: false,
       },
     },
+    alertmanager: { enabled: false },
     kubeEtcd: { enabled: false },
     kubeControllerManager: { enabled: false },
     kubeScheduler: { enabled: false },
@@ -54,7 +70,12 @@ test("it disables the chart's TargetDown, NodeMemoryMajorPagesFaults and NodeMem
         '--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/containers/storage/.+|var/lib/kubelet/.+)($|/)',
         '--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$',
         '--collector.textfile.directory=/host/root/var/lib/node-exporter/textfile',
+        '--collector.systemd',
+        String.raw`--collector.systemd.unit-include=.+\.service`,
       ],
+      env: {
+        DBUS_SYSTEM_BUS_ADDRESS: `unix:path=${join('/host/root', 'run/dbus/system_bus_socket')}`,
+      },
     },
     grafana: {
       adminPassword: password,

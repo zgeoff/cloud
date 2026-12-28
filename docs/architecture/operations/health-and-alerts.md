@@ -1,44 +1,26 @@
 # Health and alerts
 
-To find a failure, look at where the check runs and what it tests. A Cloudflare Worker can report a
-failure on the public path to the atc gateway even when the host is down. While the cluster can
-still report, use the host and k3s checks to find failing listeners, dependencies and background
-jobs. The owner receives alerts in Discord and uses Grafana over the tailnet to match those alerts
-to metrics and logs.
+To find a failure, look at where the check runs and what it tests. Use the host and k3s checks to
+find failing listeners, dependencies and background jobs. Grafana evaluates every alert rule, and
+the stu watcher on the PC reads the firing alerts from it. The owner uses Grafana over the tailnet
+to match those alerts to metrics and logs.
 
 ```mermaid
 flowchart LR
-    Public[Public atc gateway] --> Worker[Cloudflare Worker]
-    Worker -->|With webhook| Discord[Discord]
     Probes[Cluster probes] --> Prometheus[Prometheus]
     Metrics[Host and workload metrics] --> Prometheus
+    Textfile[Host outcomes as textfile metrics] --> Prometheus
     Logs[Pod logs and host journal] --> Alloy[Alloy]
     Alloy --> Loki[Loki]
     Alloy -->|Sign-in counters| Prometheus
-    Prometheus --> Alertmanager[Alertmanager] --> Discord
     Prometheus --> Grafana[Grafana]
     Loki --> Grafana
-    Deploy[Production release and scheduled drift check] --> Discord
+    Grafana --> Watcher[stu watcher]
+    Grafana -->|owner alerts and AlertUnclaimed| Backup[Owner's backup Discord channel]
 ```
 
 A probe checks connection or request results from a fixed point. See
 [Network traffic](../network/traffic.md) for the paths and access rules those requests exercise.
-
-## Public gateway reachability
-
-The Cloudflare Worker probes `/.well-known/oauth-protected-resource/mcp` because the public metadata
-route reaches the gateway without a token. The Worker probes the gateway only in deployments that
-include it. The Worker treats a redirect as the response and reads its HTTP status. HTTP `530`
-counts as `tunnel-down`, `502` and `504` as `origin-down`, and fetch errors as `unreachable`. Other
-responses, including `401` and `404`, count as `up`. Use the probe for public reachability. Check
-sign-in, daemon connections and coding sessions separately.
-
-The Worker keeps the last classification by target name in R2, Cloudflare's object store. Keep the
-target name stable so the Worker can compare observations across runs. The Worker logs each change
-in classification and posts it directly to Discord when Pulumi supplies `ALERT_WEBHOOK_URL` as the
-Worker's `ALERT_URL` secret. The Worker saves the change before posting and ignores the webhook
-response status. The saved classification prevents a repeat post for the same result even if Discord
-never received the first one.
 
 ## Host and cluster checks
 
@@ -99,22 +81,42 @@ Preserve the first event of a new series and the first event after an Alloy rest
 the rules. Keep missing series from triggering alerts on their own because a series can be missing
 when nobody signed in.
 
-## Discord delivery
+## Host outcomes
 
-Production runs with `discordAlerts` enabled. To enable the flag for a cluster, supply Pulumi with
-the webhook and a trimmed `ALERT_MENTION_USER_ID` that contains only digits. With the flag off,
-Alertmanager discards alerts. With the flag on, Alertmanager routes ordinary firing and resolved
-notifications plus a separate owner mention for critical firing alerts. Alertmanager groups sign-in
-alerts by alert name and sends only firing notifications. Alertmanager discards `Watchdog` and
-`InfoInhibitor`, so the owner gets no heartbeat for the cluster alert path. You lose silences and
-notification state whenever the pod is replaced because Alertmanager keeps them in temporary pod
-storage.
+The host writes each outcome below as a node-exporter textfile metric, and a Grafana rule fires on
+it:
 
-The production release workflow and the host's scheduled drift check post straight to Discord. The
-release workflow links to the run and reports whether it held the apply, the release failed, or a
-check job failed after a successful apply. The scheduled drift check distinguishes detected drift
-from a failed check and points to the host journal for the run. Look for failed posts in the
-workflow log or the host journal. If posting fails, the scheduled drift check keeps its own exit
-status. The workflow and the scheduled check post independently of Alertmanager and its routing
-flag. See [Pulumi applies](../deployment/pulumi-applies.md) for the guard and the checks behind
-those outcomes.
+| Outcome                                   | Writer                                                          | Rules                                                           |
+| ----------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| the scheduled drift check's result        | root's `ExecStopPost` of `drift-check.service`                  | `HostDriftCheckStale`, `HostDriftFound`, `HostDriftCheckFailed` |
+| a failed or passed host switch            | `switch-geoffcloud-alert.service` and `host/activate-system.sh` | `HostSwitchFailed`                                              |
+| the oldest commit that waits for an apply | `prod-behind-main.service`                                      | `ProdBehindMain`, `ProdBehindMainStale`                         |
+| the agent image's newest and good commit  | `agent-image-build.service`                                     | `AgentImageStale`                                               |
+
+The `Main` run posts nothing. A held apply or switch fails its job, and the failed run joins the
+red-main break of its repo: red-main files one item when main starts failing and none while that
+item is open. See [Pulumi applies](../deployment/pulumi-applies.md) for the guard behind a held
+apply.
+
+## Where alerts go
+
+Grafana's notification policy sends only these alerts to the owner's backup Discord channel:
+
+- an alert that an `owner` rule fires, once it has fired for the owner route's group wait. Grafana
+  checks no claim by the stu watcher: an owner alert that still fires after the wait posts, even
+  when the watcher already passed it on. Each owner rule counts events in one event window and keeps
+  firing for the group wait plus that window, so one event still reaches the channel;
+- `AlertUnclaimed`, at once.
+
+Every other alert stops at the muted last policy, which delivers nothing. The stu watcher reads only
+the alerts its [checks](../../design/observability-rework/alerting.md#the-stu-watcher) name, so an
+alert with `acts="none"` shows only in Grafana.
+
+`AlertUnclaimed` fires when an alert-path condition holds while the PC's atc daemon, where the
+watcher runs, has failed every probe across the rule's window. Grafana keeps no alert state in
+Prometheus, so the rule reads each alert-path condition itself, and counts a condition only once it
+has held at every minute of its own rule's `for`. A series that first appears already failing waits
+out that `for` too. The rule leaves out `Heartbeat`, which always fires, and the rules that fire on
+a failed query, such as `PrometheusUnreachable`, so a Prometheus outage never reaches the backup
+channel through it. Once a condition counts and the probe window has passed, the rule still waits
+out its own `for` before it fires.

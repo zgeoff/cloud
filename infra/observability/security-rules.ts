@@ -1,4 +1,5 @@
 import { atcSecurityEvents } from './atc-security-events.ts';
+import { ownerBackupWaitMinutes } from './build-notification-args.ts';
 import { defineRule } from './define-rule.ts';
 import { securityEventWindow } from './security-event-window.ts';
 import { toEventCount } from './to-event-count.ts';
@@ -6,6 +7,10 @@ import type { WatchedRule } from './types.ts';
 
 const count = '{{ $value | printf "%.0f" }}';
 const logQuery = '{namespace="atc"} |= "atc security"';
+
+// An owner event keeps firing past the backup route's wait, so Grafana posts it to the backup
+// channel even when the burst ends at once. Its value stays the largest count in one event window.
+const ownerEventHold = `${ownerBackupWaitMinutes + 5}m`;
 
 // The atc gateway's sign-in events, which Alloy counts from its logs. No rule watches for missing
 // data, because no event is the normal state.
@@ -44,13 +49,13 @@ export const securityRules: readonly WatchedRule[] = [
   defineRule({
     name: 'ATCGatewayOwnerAuthFailed',
     ...buildOwnerEvent('kind="owner_auth", outcome="failed"', ['method', 'reason', 'route']),
-    summary: `${count} owner sign-in(s) to the atc gateway by {{ $labels.method }} failed with {{ $labels.reason }} in the last ${securityEventWindow}`,
+    summary: `${count} owner sign-in(s) to the atc gateway by {{ $labels.method }} failed with {{ $labels.reason }} in one ${securityEventWindow} window of the last ${ownerEventHold}`,
     dashboard: 'security / security / Owner sign-ins',
   }),
   defineRule({
     name: 'ATCGatewaySignInRateLimited',
     ...buildOwnerEvent('kind="authorize_started", outcome="rejected"', ['reason']),
-    summary: `The atc gateway refused ${count} sign-in start(s) at its rate limit in the last ${securityEventWindow}; the limit counts every client together, so no source is named`,
+    summary: `The atc gateway refused ${count} sign-in start(s) at its rate limit in one ${securityEventWindow} window of the last ${ownerEventHold}; the limit counts every client together, so no source is named`,
     dashboard: 'security / security / Sign-in starts',
   }),
   defineRule({
@@ -97,8 +102,12 @@ function buildEventRule(selector: string, groupingLabels: readonly string[], met
 
 // only the owner knows whether the attempt was theirs
 function buildOwnerEvent(selector: string, groupingLabels: readonly string[]) {
+  const event = buildEventRule(selector, groupingLabels, atcSecurityEvents.eventsMetric);
+
   return {
-    ...buildEventRule(selector, groupingLabels, atcSecurityEvents.eventsMetric),
+    ...event,
+    query: `max_over_time((${event.query})[${ownerEventHold}:1m])`,
+    clears: `${ownerEventHold} pass with no such event.`,
     acts: 'owner',
     impact: 'Someone may be trying to sign in to the atc gateway as the owner.',
     firstStep: 'Ask the owner whether the attempts were theirs.',

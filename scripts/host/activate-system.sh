@@ -34,13 +34,14 @@
 # partway, such as in the boot loader's install.
 #
 # It exits 75 without waiting when another switch holds the lock, and with the failure's status
-# when a step fails. A failed run alerts from the host (nixos/modules/switch-alert.nix). With no
+# when a step fails. A failed run is recorded on the host (nixos/modules/switch-alert.nix). With no
 # expected commit, as when origin has no deployed/host tag, step 1 is skipped. A wrong argument
 # count is a usage error (exit 2).
 #
 # Inputs, set by the unit's environment or the defaults: STATE_DIR (/var/lib/host-build-lag),
-# LOCK_FILE (/run/lock/switch-geoffcloud.lock), PROFILE (/nix/var/nix/profiles/system) and
-# CURRENT_SYSTEM (/run/current-system).
+# LOCK_FILE (/run/lock/switch-geoffcloud.lock), PROFILE (/nix/var/nix/profiles/system),
+# CURRENT_SYSTEM (/run/current-system), and TEXTFILE_DIR, node-exporter's textfile folder, which the
+# switch reads from packages/topology; with none, or none on the host, no success is recorded.
 set -euo pipefail
 
 usage="usage: activate-system.sh <system> <commit> [<expected commit> [<copy of impd's database>]] | --roll-back <failed system> <failed commit>"
@@ -63,12 +64,38 @@ state_dir="${STATE_DIR:-/var/lib/host-build-lag}"
 lock_file="${LOCK_FILE:-/run/lock/switch-geoffcloud.lock}"
 profile="${PROFILE:-/nix/var/nix/profiles/system}"
 current_system="${CURRENT_SYSTEM:-/run/current-system}"
+textfile_dir="${TEXTFILE_DIR:-}"
 
 mkdir -p "$(dirname "$lock_file")" "$state_dir"
 exec 9> "$lock_file"
 if ! flock -n 9; then
   echo "refused: another switch holds $lock_file" >&2
   exit 75
+fi
+
+# An activation appends "<unit invocation> <start> <commit>" to $state_dir/attempts under the lock,
+# so both outcomes of one attempt carry its start, and a later attempt always records a later time:
+# the success below, and the failure that nixos/modules/switch-alert.sh records when the unit fails.
+# The failure finds its attempt by the invocation that systemd gives the failed unit, so a retry that
+# starts before the failure is recorded never lends it its own start. The file keeps the last 20
+# attempts. A rollback keeps the failed attempt's record.
+#
+# The start is in seconds to the microsecond, and always after the last recorded attempt's, by a
+# microsecond when the clock reads no later: HostSwitchFailed orders a failure and a success by
+# their starts, so two attempts in one second, or across a clock step, never tie.
+now="$(date +%s.%6N)"
+last_started=""
+if [ -f "$state_dir/attempts" ]; then
+  last_started="$(awk 'END { print $2 }' "$state_dir/attempts")"
+fi
+started="$(awk -v now="$now" -v last="${last_started:-0}" \
+  'BEGIN { if (now + 0 > last + 0) printf "%.6f", now; else printf "%.6f", last + 0.000001 }')"
+if [ -z "$roll_back" ] && [ -n "${INVOCATION_ID:-}" ]; then
+  {
+    if [ -f "$state_dir/attempts" ]; then tail -n 19 "$state_dir/attempts"; fi
+    echo "$INVOCATION_ID $started $commit"
+  } > "$state_dir/attempts.new"
+  mv -T "$state_dir/attempts.new" "$state_dir/attempts"
 fi
 
 # switch_to <system> <commit> [<copy of impd's database>]: steps 3 to 5
@@ -128,3 +155,27 @@ fi
 
 echo "${recorded:-unknown} $running" > "$state_dir/previous"
 switch_to "$system" "$commit" "${4:-}"
+
+# the success that the Grafana rule HostSwitchFailed weighs against nixos/modules/switch-alert.sh's
+# record of a failure, on a host whose node-exporter reads a textfile folder. The record is written
+# in $state_dir, which only root can write, and moved into the folder in one rename. A failed write
+# only logs: the system activated, and failing here would roll a healthy switch back.
+record_success() {
+  local tmp
+  tmp=$(mktemp -p "$state_dir" .host_switch_success.XXXXXX) || return 1
+  printf '%s\n' \
+    '# HELP host_switch_last_success_timestamp_seconds When the last host switch activation that passed started.' \
+    '# TYPE host_switch_last_success_timestamp_seconds gauge' \
+    "host_switch_last_success_timestamp_seconds{commit=\"$commit\"} $started" > "$tmp" ||
+    {
+      rm -f "$tmp"
+      return 1
+    }
+  if ! chmod 0644 "$tmp" || ! mv --no-copy -T "$tmp" "$textfile_dir/host_switch_success.prom"; then
+    rm -f "$tmp"
+    return 1
+  fi
+}
+if [ -d "$textfile_dir" ] && ! record_success; then
+  echo "activate-system: recording the switch's success in $textfile_dir failed" >&2
+fi

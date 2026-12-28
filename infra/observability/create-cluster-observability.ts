@@ -6,10 +6,8 @@ import type { Output } from '@pulumi/pulumi';
 import { RandomPassword } from '@pulumi/random';
 import { Provider as GrafanaProvider } from '@pulumiverse/grafana';
 import { topology } from '@zgeoff/cloud-topology';
-import type { AlertWebhook } from '../inputs/index.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
 import { alloyChart } from './alloy-chart.ts';
-import type { AlertRuleInputs } from './build-alert-rules.ts';
 import { buildAlloyConfigMapArgs } from './build-alloy-config-map-args.ts';
 import { buildAlloyValues } from './build-alloy-values.ts';
 import { buildGrafanaProviderArgs } from './build-grafana-provider-args.ts';
@@ -23,11 +21,13 @@ import { createViewerServiceAccounts } from './create-viewer-service-accounts.ts
 import { grafanaTailnetURL } from './grafana-tailnet-url.ts';
 import { lokiValues } from './loki-values.ts';
 import { observabilityNamespace } from './observability-namespace.ts';
+import type { AlertRuleInputs } from './types.ts';
 
 const grafanaNodePort = topology.k3s.grafanaNodePort;
 
 interface ClusterObservabilityInputs {
-  readonly alertWebhook: AlertWebhook | undefined;
+  // the owner's backup Discord channel, which Grafana posts owner alerts and AlertUnclaimed to
+  readonly backupWebhookURL: Output<string>;
 
   // the Viewer token that Grafana's MCP server reads Grafana with
   readonly grafanaMCPToken: Output<string>;
@@ -48,11 +48,7 @@ export function createClusterObservability(
 
   const adminPassword = new RandomPassword('grafana-admin', { length: 32, special: false });
 
-  const metrics = createMetrics(
-    ns,
-    { grafanaPassword: adminPassword.result, alertWebhook: inputs.alertWebhook },
-    cluster,
-  );
+  const metrics = createMetrics(ns, adminPassword.result, cluster);
 
   const logs = new Chart(
     'loki',
@@ -84,6 +80,7 @@ export function createClusterObservability(
   createGrafanaAlerting({
     provider: grafanaProvider,
     rules: buildGrafanaRules(monitors),
+    backupWebhookURL: inputs.backupWebhookURL,
     grafana: metrics,
   });
 

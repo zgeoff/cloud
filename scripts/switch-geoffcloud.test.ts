@@ -37,6 +37,11 @@ async function setupTest() {
     'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
     'nixos/hosts/geoffcloud/configuration.nix':
       'image = "ghcr.io/zgeoff/imp-host:3.4.0";\nhostName = "geoffcloud";\n',
+
+    // the topology that print-geoffcloud-address.sh reads, and the textfile folder the activation
+    // records a success in, which the switch reads from the commit it builds
+    'packages/topology/constants.json':
+      '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}},"atc":{"daemonPort":8415},"nodeExporter":{"textfileDir":"/var/lib/node-exporter/textfile"}}\n',
   });
 
   await runGit(clone, gitEnv, ['push', '-q', 'origin', 'main']);
@@ -64,13 +69,6 @@ async function setupTest() {
       'top-up-hugetlb-pool.sh',
       'wait-for-impd.sh',
     ].map((name) => copyFile(join(import.meta.dir, name), join(clone, 'scripts', name))),
-  );
-
-  await mkdir(join(clone, 'packages', 'topology'), { recursive: true });
-
-  await writeFile(
-    join(clone, 'packages', 'topology', 'constants.json'),
-    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}},"atc":{"daemonPort":8415}}\n',
   );
 
   // a docker and an ssh that answer nothing, until a test names its answers
@@ -306,6 +304,7 @@ test('it activates the store path its build printed', async () => {
     'nixos/flake.nix',
     'nixos/hosts/geoffcloud/configuration.nix',
     'nixos/marker',
+    'packages/topology/constants.json',
   ]);
 
   const sawMarker = await Bun.file(join(ctx.buildSaw, 'nixos', 'marker')).text();
@@ -783,6 +782,8 @@ test("it sends a remote activation that prints the unit's journal and exits with
       'NIXOS_INSTALL_BOOTLOADER',
       '-E',
       'NIXOS_NO_CHECK',
+      '-E',
+      'TEXTFILE_DIR',
       '--collect',
       '--no-ask-password',
       '--wait',
@@ -1275,6 +1276,7 @@ test('it never builds an untracked file', async () => {
     'nixos/flake.nix',
     'nixos/hosts/geoffcloud/configuration.nix',
     'nixos/marker',
+    'packages/topology/constants.json',
   ]);
 });
 
@@ -3467,6 +3469,66 @@ test('it activates the revision under the lock with the held commit and leaves t
   expect(deployedHost).toBe(recorded);
 });
 
+test('it hands the activation the textfile folder of the revision it builds, not of the checkout', async () => {
+  const ctx = await setupTest();
+
+  const recorded = await ctx.commit({
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:3.4.0";\n',
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
+    'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main', `${recorded}:refs/tags/deployed/host`]);
+
+  const commit = await ctx.commit({
+    'packages/topology/constants.json':
+      '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}},"atc":{"daemonPort":8415},"nodeExporter":{"textfileDir":"/var/lib/moved-textfile"}}\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  // the job's checkout stays at the host's commit while it switches to the revision
+  await ctx.git(ctx.clone, ['checkout', '-q', recorded]);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    textfileDir: '/var/lib/moved-textfile',
+    answers: {
+      nixie: [{ stdout: '{"status":"ready"}\n' }],
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '0\n' }],
+      activate: { commit, expected: recorded },
+      readCurrent: { stdout: `${ctx.calls.built}\n` },
+      listFailedUnits: {},
+      readRunningManifest: { stdout: buildMockSystemManifest() },
+      readNewManifest: { stdout: buildMockSystemManifest() },
+    },
+  });
+
+  const calls = buildMockSwitchCalls({
+    host: 'root@100.64.0.7',
+    home: ctx.home,
+    nixImage: ctx.nixImage,
+    hostAddress: '100.64.0.7',
+    textfileDir: '/var/lib/moved-textfile',
+  });
+
+  const result = await runBashScript({ ...ctx, args: ['--unattended', commit, recorded] });
+
+  expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+
+  const activations = readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).filter((call) =>
+    call.join(' ').includes(' activate-system '),
+  );
+
+  expect(activations).toStrictEqual([calls.activation(commit, recorded)]);
+});
+
 test('it holds a new system with another kernel, naming the kernel', async () => {
   const ctx = await setupTest();
 
@@ -4574,7 +4636,7 @@ test("it gives the home server's rollback restore impd's dataset on the pool fas
     stubDirectory: ctx.stubDirectory,
     script: command,
     args: [],
-    commands: ['bash', 'cat', 'date', 'dirname', 'flock', 'mkdir', 'rm', 'tail'],
+    commands: ['awk', 'bash', 'cat', 'date', 'dirname', 'flock', 'mkdir', 'rm', 'tail'],
     env: {},
     stdin: activate,
   });

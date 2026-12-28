@@ -193,7 +193,9 @@ one, whether the job or the owner started either. Each switch records its commit
 the lock. The activation runs as a transient unit, so it finishes even when the SSH session or the
 runner is lost, and it writes to the host's journal. The session waits for the unit, then prints the
 unit's journal and exits with its status. When the unit fails, systemd starts
-`switch-geoffcloud-alert.service`, which posts to the drift check's Discord webhook from the host.
+`switch-geoffcloud-alert.service`, which records the failure as a textfile metric on the host. A
+switch that activates records its success, and `HostSwitchFailed` fires while the last failure is
+newer than the last success.
 
 ### The tag
 

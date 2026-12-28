@@ -746,20 +746,6 @@ jobs:
           TAG: ${{ steps.decide.outputs.tag }}
         run: bash scripts/run-switch-step.sh bash scripts/move-deployed-host.sh "$REVISION" "$TAG"
 
-      # A held or failed switch posts to Discord. The job holds only the webhook, never the deploy
-      # vault's token, because the alert is all it reads from there.
-      - name: Alert on Discord
-        if: failure()
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          ALERT_KIND: host-switch
-          OUTCOME:
-            ${{ (steps.access.outputs.outcome == 'held' || steps.switch.outputs.outcome == 'held')
-            && 'held' || 'failed' }}
-          RUN_URL:
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash scripts/alert-prod-apply.sh
-
   # Switches the home server to the tested commit, after geoffcloud took it, with the same scripts.
   # The release job doesn't wait for it, so a fault on this server holds no apply. It switches nothing
   # until the deployed/home tag exists, which the owner makes once the server lets the job in
@@ -863,20 +849,6 @@ jobs:
           REVISION: ${{ steps.decide.outputs.revision }}
           TAG: ${{ steps.decide.outputs.tag }}
         run: bash scripts/run-switch-step.sh bash scripts/move-deployed-host.sh "$REVISION" "$TAG"
-
-      # A held or failed switch posts to Discord. The job holds only the webhook, never the deploy
-      # vault's token, because the alert is all it reads from there.
-      - name: Alert on Discord
-        if: failure()
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          ALERT_KIND: host-switch
-          OUTCOME:
-            ${{ (steps.access.outputs.outcome == 'held' || steps.switch.outputs.outcome == 'held')
-            && 'held' || 'failed' }}
-          RUN_URL:
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash scripts/alert-prod-apply.sh
 
   # Applies the tested commit to the prod stack with no person involved, over whatever the live
   # state holds. The guard holds a plan that changes the tailnet policy, or that deletes or replaces
@@ -1052,8 +1024,8 @@ jobs:
           PROGRAM: program
         run: bun run --silent ci:preview-and-guard-prod
 
-      # apply, or held for a person: a held run skips every step up to the lock's release and the
-      # alert, then fails at the job's last step
+      # apply, or held for a person: a held run skips every step up to the lock's release, then
+      # fails at the job's last step
       - name: Decide the outcome
         id: outcome
         if: steps.decide.outputs.apply == 'true'
@@ -1148,18 +1120,8 @@ jobs:
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
         run: bun run ci:hold-deploy-prod-lock release
 
-      # a held, failed or cancelled run posts to Discord; the step runs after the lock's release
-      - name: Alert on Discord
-        if: failure() || cancelled() || steps.outcome.outputs.outcome == 'held'
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          OUTCOME: ${{ steps.outcome.outputs.outcome }}
-          RUN_URL:
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bun run ci:alert-prod-apply
-
-      # the job's last step: a held run fails here, after the lock's release and the alert, so its
-      # commit shows a red X while prod is behind main
+      # the job's last step: a held run fails here, after the lock's release, so its commit shows a
+      # red X while prod is behind main, and red-main files the held run as an item
       - name: Fail the held run
         if: ${{ !cancelled() && steps.outcome.outputs.outcome == 'held' }}
         env:
@@ -1191,13 +1153,3 @@ jobs:
         env:
           NIXIE_DOCTOR_CHECK: ${{ needs.release.outputs.nixie-doctor }}
         run: bun run ci:require-nixie-check
-
-      # the Discord alert for a failed check, with the release environment's webhook
-      - name: Alert on Discord
-        if: failure()
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          CHECK_RESULT: failure
-          RUN_URL:
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bun run ci:alert-prod-apply

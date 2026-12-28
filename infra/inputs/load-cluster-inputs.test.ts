@@ -14,6 +14,7 @@ test('it returns nothing when the stack config leaves the cluster out', () => {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
       GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+      ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
     }),
   ).toBeUndefined();
 });
@@ -24,6 +25,7 @@ test("it throws when the stack config's cluster is unset", () => {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
       GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+      ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
     }),
   ).toThrowWithMessage(Error, 'stack config "cluster" is unset; set it to managed or none');
 });
@@ -34,11 +36,13 @@ test("it returns the kubeconfig, the Connect credentials and the token of Grafan
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
       GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+      ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
     }),
   ).toStrictEqual({
     kubeconfig: 'apiVersion: v1',
     onePasswordConnectCredentials: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
     grafanaMCPToken: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+    backupWebhookURL: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
   });
 });
 
@@ -47,6 +51,7 @@ test('it marks the Connect credentials secret', async () => {
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
     GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+    ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
   });
 
   invariant(inputs !== undefined, 'expected the cluster inputs');
@@ -59,6 +64,7 @@ test('it carries the Connect credentials file as given', async () => {
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
     GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+    ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
   });
 
   invariant(inputs !== undefined, 'expected the cluster inputs');
@@ -73,6 +79,7 @@ test("it carries the token of Grafana's MCP server as given, as a secret", async
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
     GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+    ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
   });
 
   invariant(inputs !== undefined, 'expected the cluster inputs');
@@ -103,7 +110,7 @@ test('it loads the gateway from the same stack config and environment when atcGa
       geoffcloud: {
         address: '100.69.47.33:8415',
         daemonID: '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
-        alertSeverity: 'critical',
+        acts: 'agent',
       },
     },
     defaultDaemon: 'geoffcloud',
@@ -120,6 +127,7 @@ test('it loads the gateway from the same stack config and environment when atcGa
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
       GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+      ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
@@ -128,6 +136,7 @@ test('it loads the gateway from the same stack config and environment when atcGa
     kubeconfig: 'apiVersion: v1',
     onePasswordConnectCredentials: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
     grafanaMCPToken: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+    backupWebhookURL: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
     atcGateway: {
       config,
       secrets: {
@@ -179,6 +188,7 @@ test("it runs nixie's backup in nixie's own backup image, pulled with the gatewa
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
       GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+      ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
@@ -235,6 +245,7 @@ test("it runs the files service's backup in the gateway's backup image", () => {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
       GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+      ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
@@ -276,6 +287,7 @@ test("it runs the boxxy server's backup in the gateway's backup image", () => {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
       GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+      ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',

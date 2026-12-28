@@ -1,8 +1,8 @@
 # Observe geoff.cloud
 
 Start with when the alert fired and the path the check tested. Confirm the failure from another
-location before restarting a service. Get the owner's approval before changing Discord delivery,
-posting a test alert, or revoking a Grafana service account token. See
+location before restarting a service. Get the owner's approval before changing the backup channel's
+webhook or revoking a Grafana service account token. See
 [Health and alerts](../architecture/operations/health-and-alerts.md).
 
 ## Check alerts, metrics and logs in Grafana
@@ -10,10 +10,10 @@ posting a test alert, or revoking a Grafana service account token. See
 1. In Grafana, compare Prometheus metrics with Loki logs over the same time range around the alert.
    Expect to identify the affected target and the first error near the change.
 2. If the probe result is missing, check Prometheus Targets and the probe's logs. If Grafana is
-   down, use the SSH port forward in [Test Alertmanager delivery](#test-alertmanager-delivery) with
-   `9090` and `svc/prometheus-operated` to open Prometheus on loopback. If a host check has stopped
-   reporting, check its timer and journal, then the node-exporter scrape. Wait for a fresh result
-   before using the probe to assess the service.
+   down, open Prometheus on loopback with
+   `ssh -L 127.0.0.1:9090:127.0.0.1:9090 root@geoffcloud-ovh k3s kubectl -n observability port-forward svc/prometheus-operated 9090`.
+   If a host check has stopped reporting, check its timer and journal, then the node-exporter
+   scrape. Wait for a fresh result before using the probe to assess the service.
 3. If a fresh check fails, test the service from its own host or pod. If impd responds on loopback,
    trace the cluster's HTTPS path over the tailnet. If the atc daemon listens at the endpoint in the
    alert, check the host firewall and pod egress. Expect to find where the network path fails or
@@ -43,63 +43,17 @@ posting a test alert, or revoking a Grafana service account token. See
    Prometheus Targets. If the tunnel is down, check the connector in `ingress`. If the tunnel is
    connected and the route fails, check the route and origin. See
    [Cloudflare tunnel troubleshooting](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/troubleshoot-tunnels/common-errors/).
-2. For a public atc gateway alert, look in the `geoff-cloud-health-check` Worker logs for the latest
-   `atc` state change at or before the alert. Widen the time range if needed. For `tunnel-down`,
-   open `geoff-cloud-atc` in **Networking > Tunnels** and check the connector in `atc`. For
-   `origin-down`, check the gateway pod. If the Worker reports `unreachable`, repeat the public
-   request and check whether you get a connection error or an HTTP response.
-3. After a gateway fix, request `https://atc.geoff.cloud/.well-known/oauth-protected-resource/mcp`
-   from outside the cluster. Expect HTTP `200` and a return to `up` in the Worker logs if the Worker
-   recorded a failure. See
-   [Public gateway reachability](../architecture/operations/health-and-alerts.md#public-gateway-reachability).
 
-## Change Discord delivery or credentials
+## Change the backup channel's webhook
 
-1. Disabling Alertmanager delivery stops cluster notifications. Replacing the Alertmanager pod
-   clears its silences. Get the owner's approval for the affected senders and destination before
-   changing delivery or rotating credentials. See
-   [Discord delivery](../architecture/operations/health-and-alerts.md#discord-delivery).
-2. To enable Alertmanager delivery, set `geoff-cloud:discordAlerts` to `'true'` in
-   `infra/Pulumi.prod.yaml`. To disable delivery, remove the key. Run `bun run ops:preview` with
-   access to `cloud-deploy`. Expect changes to the Alertmanager config and webhook Secret. Land the
-   change through a pull request. After the apply, expect Discord receivers if you enabled delivery
-   and only the `null` receiver if you disabled it.
-3. For a webhook or mention ID change, update the `alert-webhook` item in `cloud-deploy`. Follow
-   [Apply by hand](./prod-apply.md#apply-by-hand). Expect a Worker change for a new webhook and an
-   Alertmanager Secret change if Discord delivery is enabled. Keep the old webhook active while you
-   verify the replacement.
-4. For a webhook change,
-   [update the host drift credentials](./prod-apply.md#set-up-host-drift-credentials) after the
-   apply. Expect a clean check. Confirm delivery for each affected sender before revoking the old
-   webhook with the owner's approval. Verify delivery from the Worker, release workflow and drift
-   check with their next real alerts. The Alertmanager test covers only Alertmanager.
+Grafana posts owner alerts that still fire after 30 minutes, and `AlertUnclaimed`, to one Discord
+channel. See [Where alerts go](../architecture/operations/health-and-alerts.md#where-alerts-go).
 
-## Test Alertmanager delivery
-
-1. The test posts a firing notification to Discord and can post a resolved notification. Get the
-   owner's approval for both. Confirm that Alertmanager has Discord delivery enabled before you send
-   the test alert.
-2. With root SSH access over the tailnet, open Alertmanager on loopback. Expect `kubectl` to report
-   that it is forwarding.
-
-   ```sh
-   ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:9093:127.0.0.1:9093 root@geoffcloud-ovh \
-     k3s kubectl -n observability port-forward svc/alertmanager-operated 9093
-   ```
-
-3. Send one warning in a separate notification group. Expect the warning in Alertmanager, then a
-   Discord notification after the group wait.
-
-   ```sh
-   curl -fsS -H 'Content-Type: application/json' \
-     --data '[{"labels":{"alertname":"ManualTestAlert","severity":"warning","namespace":"observe-smoke"},"annotations":{"summary":"Checking Discord delivery."}}]' \
-     http://127.0.0.1:9093/api/v2/alerts
-   ```
-
-4. If you see the warning in Alertmanager and receive no Discord notification, check for a matching
-   silence and read the Alertmanager pod logs for a delivery error. Expect the test alert to expire
-   on its own. Close the SSH session after the test. See the
-   [Alertmanager alerts API](https://prometheus.io/docs/alerting/latest/alerts_api/).
+1. Get the owner's approval for the new webhook. Keep the old webhook active until step 3.
+2. Update the `alert-backup-webhook` item in `cloud-deploy`, then follow
+   [Apply by hand](./prod-apply.md#apply-by-hand). Expect a change to Grafana's backup contact point
+   only.
+3. Revoke the old webhook with the owner's approval after the next backup post arrives.
 
 ## Rotate or recover Grafana's MCP token
 

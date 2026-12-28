@@ -16,7 +16,7 @@ test('it returns the checked config and each daemon token when every input is se
           'home-pc': {
             address: '100.67.122.120:8415',
             daemonID: '1a2b2c1a-4b6d-4e3f-9a7b-1c2d3e4f5a6b',
-            alertSeverity: 'warning',
+            acts: 'none',
           },
         },
         defaultDaemon: 'geoffcloud',
@@ -32,12 +32,12 @@ test('it returns the checked config and each daemon token when every input is se
         geoffcloud: {
           address: '100.69.47.33:8415',
           daemonID: '0f8e2c1a-4b6d-4e3f-9a7b-1c2d3e4f5a6b',
-          alertSeverity: 'critical',
+          acts: 'agent',
         },
         'home-pc': {
           address: '100.67.122.120:8415',
           daemonID: '1a2b2c1a-4b6d-4e3f-9a7b-1c2d3e4f5a6b',
-          alertSeverity: 'warning',
+          acts: 'none',
         },
       },
       defaultDaemon: 'geoffcloud',

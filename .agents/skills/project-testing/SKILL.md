@@ -2,9 +2,9 @@
 name: project-testing
 description:
   'The test facts of the cloud repo, the testing rules it replaces, and its harnesses: the stand-ins
-  that keep tests off the real hosts, the tests of shell scripts and Docker images, the infra and
-  health-check test utils, and the stub runner of the TypeScript operator scripts. Load it beside
-  testing before you write or review a test in cloud.'
+  that keep tests off the real hosts, the tests of shell scripts and Docker images, the infra test
+  utils, and the stub runner of the TypeScript operator scripts. Load it beside testing before you
+  write or review a test in cloud.'
 metadata:
   kind: rule-set
 ---
@@ -92,20 +92,6 @@ only.
 - Run `pulumi preview` in a test only as
   [`create-cluster-provider.test.ts`](../../../infra/cluster/create-cluster-provider.test.ts) does:
   a fixture program, a local state backend and a Kubernetes provider that renders to files.
-
-## The health-check worker
-
-- Test the worker through
-  [`makeScheduledHandler`](../../../workers/health-check/make-scheduled-handler.ts). Pass it an
-  object whose `log` records each message, and never replace the global console.
-- Use [`buildStubR2Bucket`](../../../workers/health-check/src/test-utils/build-stub-r2-bucket.ts) for the
-  bucket.
-- Seed probe targets and read sent alerts through the stores in
-  [`src/test-utils/`](../../../workers/health-check/src/test-utils/). The preload in the worker's
-  [`bunfig.toml`](../../../workers/health-check/bunfig.toml) fails a test on any request that
-  matches no MSW handler. The worker turns a failed probe into a "down" status, so without that preload an
-  unmatched request would pass as a probe result.
-- Make a dead target with a per-test MSW `passthrough()` to `127.0.0.1:1`.
 
 ## Operator scripts
 

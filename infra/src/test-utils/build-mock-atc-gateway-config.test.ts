@@ -18,7 +18,7 @@ test('it builds a default atc gateway config', () => {
         daemonID: expect.toSatisfy((daemonID: string) =>
           /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u.test(daemonID),
         ),
-        alertSeverity: 'critical',
+        acts: 'agent',
       },
     },
     defaultDaemon: 'geoffcloud',
@@ -52,7 +52,7 @@ test('it applies overrides on top of the defaults', () => {
         daemonID: expect.toSatisfy((daemonID: string) =>
           /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u.test(daemonID),
         ),
-        alertSeverity: 'critical',
+        acts: 'agent',
       },
     },
     defaultDaemon: 'home-pc',
@@ -78,7 +78,7 @@ test('it leaves out a stateDir passed as undefined', () => {
         daemonID: expect.toSatisfy((daemonID: string) =>
           /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u.test(daemonID),
         ),
-        alertSeverity: 'critical',
+        acts: 'agent',
       },
     },
     defaultDaemon: 'geoffcloud',
@@ -105,7 +105,7 @@ test('it leaves out a trustForwardedFrom passed as undefined', () => {
         daemonID: expect.toSatisfy((daemonID: string) =>
           /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u.test(daemonID),
         ),
-        alertSeverity: 'critical',
+        acts: 'agent',
       },
     },
     defaultDaemon: 'geoffcloud',

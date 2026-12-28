@@ -78,6 +78,19 @@ test('it quotes an activation with no expected commit as printf %q quotes an emp
   );
 });
 
+test('it hands the activation the textfile folder it is given', () => {
+  const calls = buildMockSwitchCalls({
+    host: 'root@geoffcloud',
+    home: '/h',
+    nixImage: 'nix:1',
+    textfileDir: '/var/lib/other-textfile',
+  });
+
+  expect(calls.activation('abc').at(-1)).toStartWith(
+    'script="$(cat)"; since="$(date +%s)"; TEXTFILE_DIR=/var/lib/other-textfile NIXOS_INSTALL_BOOTLOADER=0 ',
+  );
+});
+
 test('it names the copy of the database for the short commit', () => {
   const calls = buildMockSwitchCalls({ host: 'root@geoffcloud', home: '/h', nixImage: 'nix:1' });
 

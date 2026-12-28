@@ -11,8 +11,7 @@
     "packages": [
       "infra",
       "packages/*",
-      "sdk/*",
-      "workers/*"
+      "sdk/*"
     ],
     "catalog": {
       "@impz/client": "9.0.0-rc.12",
@@ -31,7 +30,6 @@
     "lint:full": "bun run sdk:build && TSRS_FAST=1 oxlint --type-aware --type-check --report-unused-disable-directives-severity error",
     "test": "rig unit",
     "test:ci": "PATH=\"$RUNNER_TEMP/pulumi:$PATH\" rig unit",
-    "test:health-check": "cd workers/health-check && bun test --randomize",
     "test:files": "cd packages/files && bun test --randomize",
     "test:git-mirror": "cd packages/git-mirror && bun test --randomize",
     "test:related": "bun scripts/run-related-tests.ts",
@@ -98,7 +96,6 @@
     "ci:move-deployed-prod": "bun scripts/move-deployed-prod.ts",
     "ci:check-nixie-doctor": "bun scripts/run-nixie-doctor-check.ts",
     "ci:require-nixie-check": "bun scripts/require-nixie-check.ts",
-    "ci:alert-prod-apply": "bash scripts/alert-prod-apply.sh",
     "ci:write-nixos-checks-cache": "bun scripts/write-nixos-checks-cache.ts",
     "ci:remove-stale-nixos-checks-caches": "bun scripts/remove-stale-nixos-checks-caches.ts",
     "ci:open-kvm": "bun scripts/open-kvm.ts",

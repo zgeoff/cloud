@@ -2,41 +2,24 @@ import type { Provider } from '@pulumi/kubernetes';
 import type { Namespace } from '@pulumi/kubernetes/core/v1';
 import { Chart } from '@pulumi/kubernetes/helm/v4';
 import type { Output } from '@pulumi/pulumi';
-import type { AlertWebhook } from '../inputs/index.ts';
-import { buildAlertmanagerValues } from './build-alertmanager-values.ts';
 import { buildMetricsValues } from './build-metrics-values.ts';
-import { createAlertWebhook } from './create-alert-webhook.ts';
 import { makeDeleteBeforeReplaceTransform } from './make-delete-before-replace-transform.ts';
 import { metricsChart } from './metrics-chart.ts';
 
-interface MetricsInputs {
-  readonly grafanaPassword: Output<string>;
-  readonly alertWebhook: AlertWebhook | undefined;
-}
-
-export function createMetrics(ns: Namespace, inputs: MetricsInputs, cluster: Provider): Chart {
-  const webhook =
-    inputs.alertWebhook === undefined
-      ? undefined
-      : createAlertWebhook(ns, inputs.alertWebhook, cluster);
-
+export function createMetrics(
+  ns: Namespace,
+  grafanaPassword: Output<string>,
+  cluster: Provider,
+): Chart {
   return new Chart(
     'kube-prometheus-stack',
     {
       namespace: ns.metadata.name,
       ...metricsChart,
-      values: {
-        ...buildMetricsValues({ password: inputs.grafanaPassword }),
-        alertmanager: buildAlertmanagerValues(webhook),
-      },
+      values: buildMetricsValues({ password: grafanaPassword }),
     },
 
-    // The Alertmanager pod mounts the webhook's Secret, so the Secret comes first. A change to
-    // Alertmanager's config replaces the chart's fixed-name Secret, so the old one goes first.
-    {
-      provider: cluster,
-      dependsOn: webhook === undefined ? [] : [webhook.resource],
-      transforms: [makeDeleteBeforeReplaceTransform(cluster)],
-    },
+    // A change to a fixed-name Secret of the chart replaces it, so the old one goes first.
+    { provider: cluster, transforms: [makeDeleteBeforeReplaceTransform(cluster)] },
   );
 }

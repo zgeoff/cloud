@@ -1,3 +1,12 @@
+import type { ATCDaemonEndpoint } from '../inputs/index.ts';
+
+// the stack's services that the rules and their probes are built from
+export interface AlertRuleInputs {
+  readonly atcDaemons?: readonly ATCDaemonEndpoint[] | undefined;
+
+  readonly nixieReadinessURL?: string | undefined;
+}
+
 // One alert rule that Grafana evaluates. Grafana's rule groups and the Prometheus rule file that
 // promtool tests are both built from it, so a rule has one copy.
 export type GrafanaRule = WatchedRule | AlertPathRule;

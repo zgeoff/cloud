@@ -27,7 +27,10 @@ test.each([['mcp-viewer'], ['stu-watch']])(
 
     createClusterObservability(
       ctx.cluster,
-      { alertWebhook: undefined, grafanaMCPToken: output('glsa_viewer-token-for-tests') },
+      {
+        backupWebhookURL: output('https://discord.example/api/webhooks/1/token'),
+        grafanaMCPToken: output('glsa_viewer-token-for-tests'),
+      },
       grafanaRuleCases.inputs,
     );
 

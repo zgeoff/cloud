@@ -20,7 +20,7 @@ test('it returns no gateway while the stack config leaves atcGateway unset', () 
 
 test('it carries the checked config, the pull credential and a token per daemon, and leaves the backup out when its variables are unset', () => {
   const config = buildMockATCGatewayConfig({
-    daemons: { geoffcloud: {}, 'home-pc': { alertSeverity: 'warning' } },
+    daemons: { geoffcloud: {}, 'home-pc': { acts: 'none' } },
     defaultDaemon: 'geoffcloud',
   });
 
@@ -54,7 +54,7 @@ test('it carries the checked config, the pull credential and a token per daemon,
   });
 });
 
-test('it gives a daemon the stack config leaves without alertSeverity the severity critical', () => {
+test('it gives a daemon the stack config leaves without acts the acts agent', () => {
   const stackConfig = buildStubConfig({
     atcGateway: JSON.stringify({
       image: `ghcr.io/zgeoff/atc-gateway:3.0.0@sha256:${'0'.repeat(64)}`,
@@ -81,7 +81,7 @@ test('it gives a daemon the stack config leaves without alertSeverity the severi
     geoffcloud: {
       address: '100.69.47.33:8415',
       daemonID: '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
-      alertSeverity: 'critical',
+      acts: 'agent',
     },
   });
 });

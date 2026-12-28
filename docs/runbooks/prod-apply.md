@@ -90,18 +90,20 @@ deployed revision before changing production. Check again at the applied revisio
 1. Open the `switch-host` job of the `Main` push run, and read its summary. When the run touched no
    host input, or `deployed/host` already holds its commit, the summary says that nothing switched,
    and `release` goes on.
-2. A held switch fails the job with `held:` and its reason in the log, and posts "The host switch is
-   held for a manual switch" to Discord. The `release` job still applies. Each later push checks
-   every commit since `deployed/host` again. When the reason is about the change, such as a new disk
-   layout or a new kernel, every later push holds until you switch the host by hand. When it is
-   about the host, such as SSH access, the hold clears on the next push after you fix it. Do what
-   the reason names, then [switch the host by hand](./host-switches.md#switch-a-held-change) when
-   the change needs it. After a switch by hand, expect the next push run to switch nothing.
-3. A failed switch fails the job and posts "The host switch failed" to Discord. The `release` job
-   still applies. Read the first error in the job's log. When the activation or the checks after it
-   failed, the job's summary also shows the switch's last line, which ends with the outcome, such as
+2. A held switch fails the job with `held:` and its reason in the log. Expect a red-main item for
+   the break that the run starts, or the open item of a break it joins. The `release` job still
+   applies. Each later push checks every commit since `deployed/host` again. When the reason is
+   about the change, such as a new disk layout or a new kernel, every later push holds until you
+   switch the host by hand. When it is about the host, such as SSH access, the hold clears on the
+   next push after you fix it. Do what the reason names, then
+   [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
+   After a switch by hand, expect the next push run to switch nothing.
+3. A failed switch fails the job. The `release` job still applies. Read the first error in the job's
+   log. When the activation or the checks after it failed, the job's summary also shows the switch's
+   last line, which ends with the outcome, such as
    `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
-   posted its own alert too. Follow
+   recorded the failure, and `HostSwitchFailed` fires once that record stays newer than the last
+   passed switch for a minute, so a retry that passes within the minute leaves it quiet. Follow
    [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job
    with `gh run rerun <run_id> --failed`.
 4. When the job held with "cannot ssh to" the host's address, it has no access to the host yet.
@@ -191,10 +193,9 @@ deployed revision before changing production. Check again at the applied revisio
 
 ## Resolve production drift
 
-1. If the host sent an alert, open the journal from the alert or query Loki with
+1. When `HostDriftFound` or `HostDriftCheckFailed` fires, query Loki with
    `{job="journal", unit="drift-check.service"}`. Expect to find a refresh plan or an error. If the
-   check could not take the lease, [check the holder](#find-the-prod-lease-holder). If Discord
-   delivery failed, read the check result above the delivery error and restore delivery.
+   check could not take the lease, [check the holder](#find-the-prod-lease-holder).
 2. Run `bun run drift` from a clean checkout of remote `deployed/prod` with dependencies installed
    and access to `cloud`. Expect a full comparison with deployed code. Use the host plan to check
    differences against recorded state.
@@ -244,9 +245,7 @@ deployed revision before changing production. Check again at the applied revisio
    the 1Password Connect token and credentials, so the release account can also reach the `imp`
    vault read-only through them.
 2. Restrict the GitHub `release` environment to `main`. Set its `OP_SERVICE_ACCOUNT_TOKEN` secret.
-   Expect the release job to read `cloud-deploy`. Set its `DISCORD_WEBHOOK_URL` secret to the
-   production alert webhook. The Discord alerts read `DISCORD_WEBHOOK_URL` from the `release` and
-   `host-switch` environments, and post nothing until it is set.
+   Expect the release job to read `cloud-deploy`.
 3. If production lacks `tag:cloud-deploy` access, get the owner's policy review and
    [apply by hand](#apply-by-hand). Create the Tailscale GitHub OpenID Connect credential for
    `repo:zgeoff@3013783/cloud@1401220477:environment:release` with Auth Keys write access and only
@@ -300,18 +299,13 @@ after you lose the environment or the Tailscale credential.
    `zgeoff/cloud/.github/workflows/main.yml@refs/heads/main`. Expect a token from any other branch,
    event or workflow to fail the exchange.
 4. [Switch the host by hand](./host-switches.md#prepare-and-switch) once from `main`, so the host
-   runs the unit that alerts on a failed activation. Then run
+   runs the unit that records a failed activation. Then run
    `bun run ops:host -- 'systemctl show -p LoadState switch-geoffcloud-alert.service' < /dev/null`.
-   Expect `LoadState=loaded`. Then check that the alert's credentials file exists, without reading
-   the file. Run
-   `bun run ops:host -- 'test -r /var/lib/tank-cloud/host-secrets/drift-check/credentials && echo present' < /dev/null`,
-   and expect `present`. When the command prints nothing, install the file with
-   `bun scripts/install-drift-check-credentials.ts`. Until both checks pass, a failed activation
-   sends no alert from the host, and the unattended switch still goes ahead.
-5. In `host-switch`, set the `DEPLOY_TAG_APP_CLIENT_ID`, `DEPLOY_TAG_APP_PRIVATE_KEY` and
-   `DISCORD_WEBHOOK_URL` secrets. The first two are those of `release`, which move `deployed/host`.
-   The third is the production alert webhook, which the drift check uses too. Set no
-   `OP_SERVICE_ACCOUNT_TOKEN` in `host-switch`, because the job reads no 1Password vault.
+   Expect `LoadState=loaded`. Until it is loaded, a failed activation leaves no record for
+   `HostSwitchFailed`, and the unattended switch still goes ahead.
+5. In `host-switch`, set the `DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY` secrets,
+   the same as those of `release`, which move `deployed/host`. Set no `OP_SERVICE_ACCOUNT_TOKEN` in
+   `host-switch`, because the job reads no 1Password vault.
 6. In `host-switch`, set the `TS_SWITCH_CLIENT_ID` and `TS_SWITCH_AUDIENCE` variables. Expect the
    next `switch-host` job to join the tailnet.
 7. On the next push that touches a host input, [read the run](#read-a-run). Expect the `switch-host`

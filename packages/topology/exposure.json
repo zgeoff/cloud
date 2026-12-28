@@ -280,13 +280,6 @@
       "hostname": "stickybeak.geoff.cloud",
       "scope": "tailnet",
       "reason": "stickybeak's API and preview links, for the owner's tailnet devices. nixie's Traefik serves it on the host's tailnet address. The API checks each caller's bearer token, and a preview link checks no credential, so the name stays off the tunnels"
-    },
-    {
-      "name": "health-check-workers-dev",
-      "kind": "worker-url",
-      "script": "health-check",
-      "scope": "closed",
-      "reason": "The health-check Worker runs on its cron only, so its workers.dev subdomain is disabled"
     }
   ]
 }

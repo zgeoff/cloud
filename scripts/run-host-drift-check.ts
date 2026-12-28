@@ -5,7 +5,8 @@ import { constants } from 'node:fs';
 import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { alertScheduledDrift } from './alert-scheduled-drift.ts';
+import type { DriftCheckOutcome } from './drift-check-outcome.ts';
+import { writeDriftCheckOutcome } from './drift-check-outcome.ts';
 import { ExitError } from './exit-error.ts';
 import { formatError } from './format-error.ts';
 import type { StreamedRunner } from './run-streamed-process.ts';
@@ -21,6 +22,13 @@ export interface RunHostDriftCheckOptions {
 
   readonly runHost: string;
   readonly lockStatusFile: string;
+
+  // where the run writes its outcome, which root records as textfile metrics
+  // (record-drift-check-outcome.ts)
+  readonly outcomeRecordFile: string;
+
+  // writes the outcome to that file, so root never reads half a file
+  readonly writeOutcome: (outcome: DriftCheckOutcome) => Promise<void>;
 
   // CHECK_TIMEOUT, in seconds, empty for the default
   readonly checkTimeout: string;
@@ -38,9 +46,9 @@ export interface RunHostDriftCheckOptions {
   readonly printErr: (text: string) => void;
 }
 
-// The check gets every credential but the webhook, and the alert gets only the webhook. Every run that
-// fails once its inputs are set posts an alert, and exits with the check's status whatever becomes of
-// the alert.
+// The check gets every credential. Every run whose inputs are set writes its outcome, and exits with the
+// check's status. A credentials file from before the drift check stopped posting to Discord still
+// holds ALERT_WEBHOOK_URL, which the run accepts and never passes on.
 export async function runHostDriftCheck(
   options: Readonly<RunHostDriftCheckOptions>,
 ): Promise<number> {
@@ -55,6 +63,7 @@ export async function runHostDriftCheck(
     INVOCATION_ID: options.invocationID,
     RUN_HOST: options.runHost,
     LOCK_STATUS_FILE: options.lockStatusFile,
+    OUTCOME_RECORD_FILE: options.outcomeRecordFile,
   };
 
   const missing = Object.entries(inputs).find(([, value]) => value === '');
@@ -65,18 +74,17 @@ export async function runHostDriftCheck(
     return 2;
   }
 
-  // filled as the credentials file is read, so a run that fails on a later line has the webhook
   const credentials = new Map<string, string>();
 
   const checked = await runCheckedRun(options, credentials);
 
-  if (checked.exitCode === 0) {
+  const outcome = toRecordedOutcome(checked);
+
+  await writeOutcome(options, outcome);
+
+  if (outcome === 'none') {
     options.printOut('run-host-drift-check: no drift\n');
-
-    return 0;
   }
-
-  await writeAlert(options, credentials.get('ALERT_WEBHOOK_URL') ?? '', checked.outcome);
 
   return checked.exitCode;
 }
@@ -123,8 +131,9 @@ const names = [
   'TAILSCALE_OAUTH_CLIENT_ID',
   'TAILSCALE_OAUTH_CLIENT_SECRET',
   'TAILSCALE_TAILNET',
-  'ALERT_WEBHOOK_URL',
 ];
+
+const ignoredNames = new Set(['ALERT_WEBHOOK_URL']);
 
 async function readCredentials(
   options: Readonly<RunHostDriftCheckOptions>,
@@ -151,6 +160,10 @@ async function readCredentials(
 
     const separator = line.indexOf('=');
     const name = line.slice(0, Math.max(separator, 0));
+
+    if (ignoredNames.has(name)) {
+      continue;
+    }
 
     if (!names.includes(name)) {
       throw new ExitError(1, `line ${index + 1} of the credentials file holds no known name`);
@@ -203,7 +216,7 @@ async function runCheck(
 
   try {
     const outcomeFile = join(work, 'outcome');
-    const { ALERT_WEBHOOK_URL: _, ...given } = Object.fromEntries(credentials);
+    const given = Object.fromEntries(credentials);
 
     // timeout ends a check however it hangs, so the check is a program of its own
     const result = await options.run(
@@ -230,30 +243,28 @@ async function runCheck(
   }
 }
 
-// Posts the alert with the webhook alone, and says which alert it posted.
-async function writeAlert(
-  options: Readonly<RunHostDriftCheckOptions>,
-  webhookURL: string,
-  outcome: string,
-): Promise<void> {
-  const status = await alertScheduledDrift({
-    args: [],
-    run: options.run,
-    outcome,
-    runRef: `on ${options.runHost}: journalctl -u drift-check.service _SYSTEMD_INVOCATION_ID=${options.invocationID}`,
-    webhookURL,
-    printErr: options.printErr,
-  });
+export function toRecordedOutcome(checked: CheckedRun): DriftCheckOutcome {
+  if (checked.exitCode === 0) {
+    return 'none';
+  }
 
-  if (status !== 0) {
-    options.printErr(`run-host-drift-check: the alert failed (exit ${status})\n`);
+  return checked.outcome === 'drift' ? 'drift' : 'failed';
+}
+
+// A write that fails leaves root to record the run as failed.
+async function writeOutcome(
+  options: Readonly<RunHostDriftCheckOptions>,
+  outcome: DriftCheckOutcome,
+): Promise<void> {
+  try {
+    await options.writeOutcome(outcome);
+  } catch (error) {
+    options.printErr(`run-host-drift-check: writing the outcome failed: ${formatError(error)}\n`);
 
     return;
   }
 
-  const kind = outcome === 'drift' ? 'drift' : 'failed';
-
-  options.printErr(`run-host-drift-check: posted the ${kind} alert\n`);
+  options.printErr(`run-host-drift-check: recorded the outcome ${outcome}\n`);
 }
 
 if (import.meta.main) {
@@ -264,6 +275,9 @@ if (import.meta.main) {
     invocationID: process.env['INVOCATION_ID'] ?? '',
     runHost: process.env['RUN_HOST'] ?? '',
     lockStatusFile: process.env['LOCK_STATUS_FILE'] ?? '',
+    outcomeRecordFile: process.env['OUTCOME_RECORD_FILE'] ?? '',
+    writeOutcome: (outcome) =>
+      writeDriftCheckOutcome(process.env['OUTCOME_RECORD_FILE'] ?? '', outcome),
     checkTimeout: process.env['CHECK_TIMEOUT'] ?? '',
     tempDirectory: tmpdir(),
     bun: process.execPath,

@@ -46,7 +46,6 @@ let
                 cfg.impzPlugin
                 pkgs.bash
                 pkgs.coreutils
-                pkgs.curl
                 pkgs.kubectl
                 # the path NixOS appends to every service's
                 pkgs.coreutils
@@ -61,6 +60,8 @@ let
                 PULUMI_SKIP_UPDATE_CHECK = "true";
                 RUN_HOST = "drift-host";
                 LOCK_STATUS_FILE = "/run/drift-check/lock-status";
+                OUTCOME_RECORD_FILE = "/run/drift-check/outcome";
+                TEXTFILE_DIR = "/var/lib/node-exporter/textfile";
                 BUN_RUNTIME_TRANSPILER_CACHE_PATH = "0";
               };
               # NixOS renders the description, after and wants into unitConfig too
@@ -74,7 +75,10 @@ let
                 Type = "oneshot";
                 ExecStartPre = "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/hold-host-prod-lock.ts take";
                 ExecStart = "${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/run-host-drift-check.ts";
-                ExecStopPost = "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/hold-host-prod-lock.ts release";
+                ExecStopPost = [
+                  "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/hold-host-prod-lock.ts release"
+                  "+${pkgs.coreutils}/bin/env STAGING_DIR=/var/lib/drift-check-record ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/record-drift-check-outcome.ts"
+                ];
                 LoadCredential = [ "drift-check:/var/lib/secrets/drift-check/credentials" ];
                 KillMode = "mixed";
                 TimeoutStartSec = "3h";
@@ -162,15 +166,16 @@ let
           ./provider/bin
           ./provider/bin/pulumi-resource-onidel
           ./scripts
-          ./scripts/alert-scheduled-drift.ts
           ./scripts/build-missing-program-result.ts
           ./scripts/check-scheduled-drift.ts
+          ./scripts/drift-check-outcome.ts
           ./scripts/exit-error.ts
           ./scripts/find-json-field.ts
           ./scripts/format-error.ts
           ./scripts/get-exit-code.ts
           ./scripts/hold-host-prod-lock.ts
           ./scripts/hold-prod-lock.ts
+          ./scripts/record-drift-check-outcome.ts
           ./scripts/retry-transient-pulumi.ts
           ./scripts/run-host-drift-check.ts
           ./scripts/run-process.ts
@@ -178,9 +183,10 @@ let
           ./scripts/system-clock.ts
           ./scripts/with-exit-code.ts
         ''} listing
-        diff -u ${../../scripts/alert-scheduled-drift.ts} ${cfg.tree}/scripts/alert-scheduled-drift.ts
         diff -u ${../../scripts/build-missing-program-result.ts} ${cfg.tree}/scripts/build-missing-program-result.ts
         diff -u ${../../scripts/check-scheduled-drift.ts} ${cfg.tree}/scripts/check-scheduled-drift.ts
+        diff -u ${../../scripts/drift-check-outcome.ts} ${cfg.tree}/scripts/drift-check-outcome.ts
+        diff -u ${../../scripts/record-drift-check-outcome.ts} ${cfg.tree}/scripts/record-drift-check-outcome.ts
         diff -u ${../../scripts/exit-error.ts} ${cfg.tree}/scripts/exit-error.ts
         diff -u ${../../scripts/find-json-field.ts} ${cfg.tree}/scripts/find-json-field.ts
         diff -u ${../../scripts/format-error.ts} ${cfg.tree}/scripts/format-error.ts

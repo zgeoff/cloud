@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { runtime } from '@pulumi/pulumi';
+import { output, runtime } from '@pulumi/pulumi';
 import { Provider, oss } from '@pulumiverse/grafana';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
 import { grafanaRuleCases } from '../src/test-utils/grafana-rule-cases.ts';
@@ -10,6 +10,7 @@ import { createGrafanaAlerting } from './create-grafana-alerting.ts';
 async function setupTest() {
   const keys = {
     policy: 'grafana:alerting/notificationPolicy:NotificationPolicy::alert-policy',
+    ownerBackup: 'grafana:alerting/contactPoint:ContactPoint::alert-owner-backup',
     dashboard: 'grafana:oss/dashboard:Dashboard::dashboard-security',
     ruleGroups: ['cluster', 'host', 'services', 'security', 'alert-path'].map(
       (folder) => `grafana:alerting/ruleGroup:RuleGroup::alert-rules-${folder}`,
@@ -31,6 +32,7 @@ async function setupTest() {
   createGrafanaAlerting({
     provider,
     rules: buildGrafanaRules(grafanaRuleCases.inputs),
+    backupWebhookURL: output('https://discord.example/api/webhooks/1/token'),
     grafana: new oss.Folder('grafana-chart', { title: 'chart' }, { provider }),
   });
 
@@ -54,4 +56,48 @@ test('it registers every rule group only once the silent policy is registered', 
   await Promise.all(ctx.keys.ruleGroups.map((key) => ctx.stub.whenRegistered(key)));
 
   expect(beforePolicy).toBeEmpty();
+});
+
+test('it registers the backup contact point with the webhook, and routes owner alerts and AlertUnclaimed to it', async () => {
+  const ctx = await setupTest();
+
+  ctx.stub.releaseKey(ctx.keys.policy);
+
+  await ctx.stub.whenRegistered(ctx.keys.ownerBackup);
+  await ctx.stub.whenRegistered(ctx.keys.policy);
+
+  const policy = ctx.stub.inputs.get(ctx.keys.policy);
+
+  expect({
+    discords: ctx.stub.inputs.get(ctx.keys.ownerBackup)?.['discords'],
+    routes: policy?.['policies'],
+  }).toStrictEqual({
+    discords: [
+      { url: 'https://discord.example/api/webhooks/1/token', disableResolveMessage: true },
+    ],
+    routes: [
+      {
+        matchers: [{ label: 'acts', match: '=', value: 'owner' }],
+        contactPoint: 'owner-backup',
+        groupWait: '30m',
+        groupBies: ['...'],
+        repeatInterval: '24h',
+        continue: false,
+      },
+      {
+        matchers: [{ label: 'alertname', match: '=', value: 'AlertUnclaimed' }],
+        contactPoint: 'owner-backup',
+        groupWait: '0s',
+        groupBies: ['...'],
+        repeatInterval: '24h',
+        continue: false,
+      },
+      {
+        matchers: [{ label: 'alertname', match: '=~', value: '.+' }],
+        contactPoint: 'nowhere',
+        muteTimings: ['always'],
+        continue: false,
+      },
+    ],
+  });
 });

@@ -259,6 +259,12 @@ git -C "$repo" archive -o "$snapshot.tar" "$commit"
 tar -x -f "$snapshot.tar" -C "$snapshot"
 rm -f "$snapshot.tar"
 
+# where the activation records a success: the folder that the built system's node-exporter reads,
+# from the commit that it builds, never the checkout's
+if [ "$mode" != --build-only ]; then
+  textfile_dir="$(jq -er .nodeExporter.textfileDir "$snapshot/packages/topology/constants.json")"
+fi
+
 # a change to the disk layout, which the owner approves before a switch, read from git
 if [ -n "$unattended" ]; then
   hold_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-sources.sh" "$recorded_commit" "$commit"
@@ -328,10 +334,11 @@ fi
 # has none. systemd-run passes the unit only the variables it names, so the home server's impd
 # dataset, which the rollback's restore reads, is set and named there.
 activate() {
-  local args environment="" passed="" on_failure=""
+  local args environment passed="-E TEXTFILE_DIR " on_failure=""
+  environment="TEXTFILE_DIR=$(printf '%q' "$textfile_dir") "
   if [ -n "$switch_impd_dataset" ]; then
-    environment="IMPD_DATASET=$switch_impd_dataset "
-    passed="-E IMPD_DATASET "
+    environment="${environment}IMPD_DATASET=$switch_impd_dataset "
+    passed="${passed}-E IMPD_DATASET "
   fi
   if [ -n "$switch_alert_unit" ]; then
     on_failure="-p OnFailure=$switch_alert_unit "

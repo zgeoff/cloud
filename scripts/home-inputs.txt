@@ -40,6 +40,9 @@ nixos
 :(exclude)nixos/modules/model-gateway.nix
 :(exclude)nixos/modules/nvme-health.nix
 :(exclude)nixos/modules/nvme-health.sh
+:(exclude)nixos/modules/prod-behind-main.nix
+:(exclude)nixos/modules/prod-behind-main.sh
+:(exclude)nixos/modules/prod-behind-main.test.ts
 :(exclude)nixos/modules/public-front.nix
 :(exclude)nixos/modules/switch-alert.nix
 :(exclude)nixos/modules/switch-alert.sh
