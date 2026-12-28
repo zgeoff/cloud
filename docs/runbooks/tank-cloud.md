@@ -48,30 +48,31 @@ Run the host commands as root on `geoffcloud-ovh`. See
 
 ## Grow the rancher zvol
 
-1. Confirm that the ext4 device from `findmnt --mountpoint /var/lib/rancher` matches the resolved
-   zvol path. Record the device size with `df`. Check the volume size and reservation with
-   `zfs get volsize,refreservation tank/cloud/rancher`.
+1. On OVH, raise `services.clusterStorage.minimumSizeGiB` in
+   [the host configuration](../../nixos/hosts/geoffcloud-ovh/cluster-storage.nix) to the new
+   **total** in GiB. Get the owner's approval for that size on the pull request. The
+   [host switch](../architecture/deployment/host-switches.md) grows the mounted filesystem online. A
+   lower minimum leaves the disk at its current size.
 
-   Check that the larger reservation leaves enough room for guests. Use
-   `zfs list -Hp -o used,avail tank/imp` to estimate capacity. Subtract the added reservation,
-   including metadata, from both `avail` and `used + avail`. Make sure a 20 GiB builder fits above
-   impd's reserve both after the increase and at the eviction threshold. Use the larger of 5 GiB and
-   5% of projected capacity for the reserve. For eviction, multiply projected capacity by
+2. Check `journalctl -b -u grow-cluster-storage`,
+   `zfs get volsize,refreservation tank/cloud/rancher` and `df -h /var/lib/rancher`. Expect a
+   successful run, a fully reserved volume at least as large as the minimum and a filesystem that
+   fills the device.
+
+3. If the service reports too little space, estimate guest capacity with
+   `zfs list -Hp -o used,avail tank/imp`. Subtract the added reservation, including metadata, from
+   both `avail` and `used + avail`. Make sure a 20 GiB builder fits above impd's reserve both after
+   the increase and at the eviction threshold. Use the larger of 5 GiB and 5% of projected capacity
+   for the reserve. For eviction, multiply projected capacity by
    `(100 - IMP_IMAGE_EVICT_HIGH_PERCENT) / 100`. Read the thresholds in
    `nixos/hosts/geoffcloud/configuration.nix`. If eviction starts too late, lower both thresholds by
    the same number of points through a host change first. If free space still falls short, choose a
    smaller increase or stop.
 
-2. Shrinking the device can truncate ext4. Get approval for the exact increase. Run
-   `zfs set volsize=<size> tank/cloud/rancher` with the larger **total** size, then
-   `zfs set refreservation=auto tank/cloud/rancher`. Expect the larger size and full reservation. If
-   either command fails, read both properties and finish the increase before touching ext4. Use the
-   measured values to recheck how much free space guests have.
-
-3. Recheck that the mounted device matches the volume path because resizing the wrong device changes
-   its filesystem. Run `resize2fs /dev/zvol/tank/cloud/rancher` with ext4 mounted. Expect a larger
-   `Size` from `df -h /var/lib/rancher`. If the resize fails, leave the zvol enlarged and check the
-   kernel journal. Get approval to stop k3s and unmount ext4 if it needs offline repair.
+4. If growth stops partway, leave the larger volume in place. Check the journal and resolve the
+   failure. If the host rolled back, retry the [host switch](./host-switches.md). Otherwise run
+   `systemctl restart grow-cluster-storage`. Repeat step 2. Get approval to stop k3s and unmount
+   ext4 if it needs offline repair.
 
 ## Stage the key
 
