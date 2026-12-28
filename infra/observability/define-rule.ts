@@ -1,4 +1,5 @@
 import { boxxyManagedRepos } from './boxxy-managed-repos.ts';
+import { toDurationSeconds } from './to-duration-seconds.ts';
 import type { GrafanaRule } from './types.ts';
 
 // Returns the rule unchanged once it passes the checks the observability design's Constraints
@@ -81,18 +82,4 @@ function collectForProblems(rule: GrafanaRule): string[] {
   }
 
   return [];
-}
-
-function toDurationSeconds(duration: string): number | undefined {
-  const parts = /^(?<count>\d+)(?<unit>[smh])$/u.exec(duration)?.groups;
-
-  const unitSeconds = new Map([
-    ['s', 1],
-    ['m', 60],
-    ['h', 3600],
-  ]);
-
-  const unit = unitSeconds.get(parts?.['unit'] ?? '');
-
-  return parts === undefined || unit === undefined ? undefined : Number(parts['count']) * unit;
 }

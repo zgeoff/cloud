@@ -1,7 +1,9 @@
 import { topology } from '@zgeoff/cloud-topology';
+import invariant from 'tiny-invariant';
 import type { ATCDaemonEndpoint } from '../inputs/index.ts';
 import { defineRule } from './define-rule.ts';
 import { toATCDaemonProbeTarget } from './to-atc-daemon-probe-target.ts';
+import { toDurationSeconds } from './to-duration-seconds.ts';
 import type { AlertPathRule } from './types.ts';
 
 // the notification policy routes on this name, so the rule and its route share one copy
@@ -56,13 +58,20 @@ export function buildAlertUnclaimedRule(
   });
 }
 
-// the rule's condition once it has held for the rule's `for`, as Grafana would fire it
+// The rule's condition once it has held for the rule's `for`, as Grafana would fire it. The
+// subquery skips each minute a series had no sample, so the condition also needs a sample in every
+// minute of the window: a series that appears already failing waits out the `for` too.
 function toFiringCondition(rule: AlertPathRule): string {
   const condition = `(${rule.query}) ${rule.threshold.op}`;
+  const forSeconds = toDurationSeconds(rule.for);
 
-  if (rule.for === '0m') {
+  invariant(forSeconds !== undefined, `rule ${rule.name} has a for of ${rule.for}`);
+
+  if (forSeconds === 0) {
     return `(${condition} ${rule.threshold.value})`;
   }
 
-  return `(min_over_time((${condition} bool ${rule.threshold.value})[${rule.for}:1m]) == 1)`;
+  const held = `(${condition} bool ${rule.threshold.value})[${rule.for}:1m]`;
+
+  return `((min_over_time(${held}) == 1) and (count_over_time(${held}) >= ${String(Math.ceil(forSeconds / 60))}))`;
 }
