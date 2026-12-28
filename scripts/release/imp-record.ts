@@ -82,5 +82,5 @@ export const impRecord: ReleaseRecord = {
     },
   ],
   rollout:
-    "The `Main` run copies impd's database and switches the host, with the checks and the rollback that `docs/architecture/deployment/host-switches.md` describes. The host rebuilds the agent image on the new imp-base.",
+    "The `Host` run copies impd's database and switches the host, with the checks and the rollback that `docs/architecture/deployment/host-switches.md` describes. The host rebuilds the agent image on the new imp-base.",
 };
