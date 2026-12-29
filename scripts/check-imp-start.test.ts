@@ -81,28 +81,29 @@ test.each([
 
 test('it fails and removes the imp when its command never ends', async () => {
   const ctx = setupTest();
+  const started = join(ctx.tempDirectory, 'exec-started');
 
   const host = createStubImpHost(ctx.stubDirectory, {
-    impz: 'new|rm) exit 0 ;; exec) exec sleep 60 ;;',
+    impz: `new|rm) exit 0 ;; exec) echo > '${started}'; exec sleep 60 ;;`,
   });
 
-  // the script's limit of 30 s, cut to 0.1 s
-  const script = await Bun.file(ctx.script).text();
-
-  const quick = join(ctx.tempDirectory, 'check-imp-start.sh');
-
-  await Bun.write(quick, script.replaceAll('timeout -k 5 30 ', 'timeout -k 5 0.1 '));
-
-  await Bun.write(
-    join(ctx.tempDirectory, 'switch-target.sh'),
-    Bun.file(join(import.meta.dir, 'switch-target.sh')),
-  );
-
-  const result = await runBashScript({
-    ...ctx,
-    script: quick,
-    commands: [...ctx.commands, 'sleep'],
+  // A real limit cut short ended impz before it logged its call on a busy runner, so the stand-in
+  // ends the command only once impz has started.
+  createStubBin(ctx.stubDirectory, 'timeout', {
+    script: `#!/bin/bash
+if [[ "$1" != -k ]]; then shift; exec "$@"; fi
+if [[ "$1 $2 $3" != '-k 5 30' ]]; then echo "timeout stand-in: expected -k 5 30, got $1 $2 $3" >&2; exit 125; fi
+shift 3
+if [[ "$1 $2" != 'impz exec' ]]; then exec "$@"; fi
+mkfifo '${started}'
+"$@" &
+read -r < '${started}'
+kill "$!"
+exit 124
+`,
   });
+
+  const result = await runBashScript({ ...ctx, commands: [...ctx.commands, 'mkfifo', 'sleep'] });
 
   expect(result).toStrictEqual({
     exitCode: 1,
