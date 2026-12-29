@@ -18,6 +18,7 @@ import { nixieServicePortName } from './constants.ts';
 import { createGHCRPullSecret } from './create-ghcr-pull-secret.ts';
 import type { NixieIngressOutputs } from './create-nixie-ingress.ts';
 import { createNixieIngress } from './create-nixie-ingress.ts';
+import { createNixieStoreBackupJob } from './create-nixie-store-backup-job.ts';
 import { createNixieV2Target } from './create-nixie-v2-target.ts';
 import { makeNixieOwnerTransform } from './make-nixie-owner-transform.ts';
 import { replaceNixieResources } from './replace-nixie-resources.ts';
@@ -88,6 +89,14 @@ export function createNixie(
       transformations: [makeNixieOwnerTransform(inputs.secrets.ownerName)],
     },
   );
+
+  createNixieStoreBackupJob(cluster, {
+    namespace,
+    nixieImage: config.image,
+    claim: args.claimName,
+    backup: inputs.storeBackup,
+    dependsOn: [nixie.statefulSet, pull],
+  });
 
   createNixieV2Target(cluster, namespace, nixie.component);
 

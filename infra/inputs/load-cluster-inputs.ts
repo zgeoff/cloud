@@ -99,7 +99,7 @@ export function loadClusterInputs(
     grafanaMCPAgentsToken,
     backupWebhookURL,
     ...atcGateway,
-    ...loadNixieInputs(stackConfig, env, backupImage?.pullCredential),
+    ...loadNixieInputs(stackConfig, env, backupImage),
     ...loadFilesInputs(stackConfig, env, backupImage),
 
     // The previous image stays pinned until the new image passes its build and the pin lands.

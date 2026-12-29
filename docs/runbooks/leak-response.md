@@ -94,9 +94,9 @@ a tailnet identity, test another way to get back in.
 2. If the restic password or encryption key leaked, pause backup schedules and wait for active
    writers to finish. Restic keeps the master key when you change a repository's password.
    Initialize an empty repository with a fresh password at a fresh destination. For a cluster
-   backup, use a fresh bucket and keep the repository paths Pulumi expects. Move nixie's data and
-   key repositories together. Copy trusted snapshots you still need with `restic copy`. Isolate the
-   old repositories. Expect the new repositories to have fresh master keys. See
+   backup, use a fresh bucket and keep the repository paths Pulumi expects. Copy trusted snapshots
+   you still need with `restic copy`. Isolate the old repositories. Expect the new repositories to
+   have fresh master keys. See
    [Restic's key design](https://restic.readthedocs.io/en/v0.18.0/design.html).
 3. For imp, update the mounted password and environment files using
    [the host file procedure](./restore-geoff-cloud.md#recover-the-data-pool). Keep unrelated
@@ -107,11 +107,10 @@ a tailnet identity, test another way to get back in.
    before starting a manual job. Expect writers and restore jobs to use the replacement settings.
 4. After you switch to the new repository, resume backups and read from a fresh snapshot using the
    replacement credentials. For Nixie,
-   [test only on scratch storage](./nixie.md#test-a-backup-on-scratch-storage) with the latest
-   published key snapshot even for older data. Leave the live claim untouched. Verify that you have
-   a readable recovery point before asking the owner to approve retiring the old repository. You
-   could lose your last recovery point if you retire the old repository too early. Revoke
-   credentials found in backups whose contents were exposed.
+   [test only on scratch storage](./nixie.md#test-a-backup-on-scratch-storage). Leave the live claim
+   untouched. Verify that you have a readable recovery point before asking the owner to approve
+   retiring the old repository. You could lose your last recovery point if you retire the old
+   repository too early. Revoke credentials found in backups whose contents were exposed.
 
 ## Change the ZFS key
 

@@ -133,8 +133,8 @@ slow-tests:
       - .bun-version
       - package.json
 
-  # Load the kit's rendered ConfigMap in the pinned service image, on every push, because a new nixie
-  # pin skips the other tests.
+  # Load the kit's rendered ConfigMap in the pinned service image, and run the backup job and a restore
+  # with it, on every push, because a new nixie pin skips the other tests.
   test-nixie-config: always
 
   # The provider's Go tests with -race, which take minutes from a cold cache, and the SDK check,

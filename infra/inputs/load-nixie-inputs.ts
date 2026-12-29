@@ -5,7 +5,7 @@ import { parseStackObject } from './parse-stack-object.ts';
 import { requireGeoffCloudHostname } from './require-geoff-cloud-hostname.ts';
 import { requirePinnedImage } from './require-pinned-image.ts';
 import { requireVariable } from './require-variable.ts';
-import type { Environment, GHCRPullCredential, NixieInputs, StackConfig } from './types.ts';
+import type { BackupImage, Environment, NixieInputs, StackConfig } from './types.ts';
 
 const nixieNeed = 'nixie needs it while stack config "nixie" is set';
 
@@ -24,7 +24,7 @@ const nixieConfigSchema = z.strictObject({
 export function loadNixieInputs(
   stackConfig: Pick<StackConfig, 'getObject'>,
   env: Environment,
-  pullCredential: GHCRPullCredential | undefined,
+  storeBackupImage: BackupImage | undefined,
 ): { readonly nixie?: NixieInputs } {
   const raw = stackConfig.getObject('nixie');
 
@@ -55,22 +55,23 @@ export function loadNixieInputs(
     throw new Error('NIXIE_IMPORTED_CLAIM_UID must be the UID of the imported claim');
   }
 
-  if (pullCredential === undefined) {
-    throw new Error("nixie's backup needs the gateway's GHCR login");
+  if (storeBackupImage === undefined) {
+    throw new Error("nixie's backup needs the gateway's backup image and GHCR login");
   }
 
-  const backup = findResticBackup(
-    {
-      NIXIE_R2_ACCESS_KEY_ID: env['NIXIE_R2_ACCESS_KEY_ID'],
-      NIXIE_R2_SECRET_ACCESS_KEY: env['NIXIE_R2_SECRET_ACCESS_KEY'],
-      NIXIE_R2_ENDPOINT: env['NIXIE_R2_ENDPOINT'],
-      NIXIE_R2_BUCKET: env['NIXIE_R2_BUCKET'],
-      NIXIE_RESTIC_PASSWORD: requireVariable(env, 'NIXIE_V2_RESTIC_PASSWORD', nixieNeed),
-    },
-    { prefix: 'NIXIE', label: "nixie's backup", path: 'nixie-v2' },
-  );
+  const storage = {
+    NIXIE_R2_ACCESS_KEY_ID: env['NIXIE_R2_ACCESS_KEY_ID'],
+    NIXIE_R2_SECRET_ACCESS_KEY: env['NIXIE_R2_SECRET_ACCESS_KEY'],
+    NIXIE_R2_ENDPOINT: env['NIXIE_R2_ENDPOINT'],
+    NIXIE_R2_BUCKET: env['NIXIE_R2_BUCKET'],
+    NIXIE_RESTIC_PASSWORD: requireVariable(env, 'NIXIE_V2_RESTIC_PASSWORD', nixieNeed),
+  };
 
-  if (backup === undefined) {
+  const target = { prefix: 'NIXIE', label: "nixie's backup" };
+  const backup = findResticBackup(storage, { ...target, path: 'nixie-v2' });
+  const storeBackup = findResticBackup(storage, { ...target, path: 'nixie-store' });
+
+  if (backup === undefined || storeBackup === undefined) {
     throw new Error('nixie v2 needs a backup repository');
   }
 
@@ -93,7 +94,7 @@ export function loadNixieInputs(
       },
       backup: {
         image: backupImage,
-        pullCredential,
+        pullCredential: storeBackupImage.pullCredential,
         secrets: {
           dataRepository: secret(backup.repository),
           dataPassword: secret(backup.password),
@@ -101,6 +102,15 @@ export function loadNixieInputs(
           keyPassword: secret(requireVariable(env, 'NIXIE_V2_KEY_RESTIC_PASSWORD', nixieNeed)),
           accessKeyID: secret(backup.accessKeyID),
           secretAccessKey: secret(backup.secretAccessKey),
+        },
+      },
+      storeBackup: {
+        image: storeBackupImage.reference,
+        secrets: {
+          repository: secret(storeBackup.repository),
+          password: secret(storeBackup.password),
+          accessKeyID: secret(storeBackup.accessKeyID),
+          secretAccessKey: secret(storeBackup.secretAccessKey),
         },
       },
     },

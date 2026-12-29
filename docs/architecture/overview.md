@@ -120,9 +120,8 @@ volumes so pod replacement preserves client registrations. Nixie keeps conversat
 encryption keys in separate databases.
 
 Find workload backups in Cloudflare R2 object storage and the pre-switch copy of impd's database on
-the host. Nixie restores data with the latest published key snapshot so that restoring older data
-preserves key deletions captured in that snapshot. stickybeak has no backup, because it can deploy
-its previews again. See [backup and recovery](data/backup-and-recovery.md).
+the host. stickybeak has no backup, because it can deploy its previews again. See
+[backup and recovery](data/backup-and-recovery.md).
 
 ## Deployments and health
 

@@ -35,5 +35,14 @@ export function buildMockNixieInputs(): NixieInputs {
         secretAccessKey: secret('access'),
       },
     },
+    storeBackup: {
+      image: `ghcr.io/zgeoff/atc-gateway-backup:0.1.0-r1@sha256:${'5'.repeat(64)}`,
+      secrets: {
+        repository: secret('storage/nixie-store'),
+        password: secret('data'),
+        accessKeyID: secret('id'),
+        secretAccessKey: secret('access'),
+      },
+    },
   };
 }
