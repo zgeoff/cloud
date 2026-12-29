@@ -2,28 +2,35 @@
 # nixie-store-backup copy|upload, the two containers of nixie's backup job
 #
 # copy:   in nixie's image, ask the running nixie for a backup of its store, keys and files into
-#         /data/outgoing/nixie. nixie writes the folder itself, so the volume has the same path in both
-#         pods. An earlier copy goes first, because a failed upload leaves a whole one there.
+#         /data/outgoing/<pod>/nixie. nixie writes the folder itself, so the volume has the same path
+#         in nixie's pod and this one.
 # upload: in the image with restic, upload that folder, remove it and apply retention.
+#
+# Each pod uses a folder of its own, so two backups that overlap never touch each other's copy.
 #
 # Environment, for the upload: RESTIC_REPOSITORY, RESTIC_PASSWORD and the repository's credentials
 # (AWS_* for R2). Nothing here prints them.
 set -eu
 
 outgoing=/data/outgoing
+# the pod's name, which its two containers share
+run="$outgoing/$(uname -n)"
 host=nixie
 
 case "${1:-}" in
   copy)
-    rm -rf "$outgoing"
-    mkdir -m 0700 "$outgoing"
-    nixie backup --to "$outgoing/nixie"
+    mkdir -p -m 0700 "$outgoing"
+    # what a killed pod left; a folder this old belongs to no running backup
+    find "$outgoing" -mindepth 1 -maxdepth 1 -mtime +0 -exec rm -rf {} +
+    mkdir -m 0700 "$run"
+    nixie backup --to "$run/nixie" || { rm -rf "$run"; exit 1; }
     ;;
   upload)
+    trap 'rm -rf "$run"' EXIT
     restic cat config > /dev/null 2>&1 || restic init
-    (cd "$outgoing/nixie" && restic backup --host "$host" .)
-    rm -rf "$outgoing/nixie"
-    restic forget --host "$host" --group-by host --prune \
+    # an overlapping run holds the repository's lock while it prunes
+    (cd "$run/nixie" && restic --retry-lock 5m backup --host "$host" .)
+    restic --retry-lock 5m forget --host "$host" --group-by host --prune \
       --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
     ;;
   *)

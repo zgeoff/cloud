@@ -47,9 +47,25 @@ export async function backUpNixieBeforeUpdate(
 
   // a nixie that is down can't make a copy, and this update is probably its fix
   if (ready === '' || ready === '0') {
-    options.print('no nixie backup: nixie is not ready, so the update goes ahead without one\n');
+    // a restarting nixie is ready again within minutes, and one that is still not ready is down
+    const waited = await kubectl(
+      ['wait', '--for=jsonpath={.status.readyReplicas}=1', '--timeout=5m', 'statefulset/nixie'],
+      6 * 60_000,
+    );
 
-    return 0;
+    if (waited.exitCode !== 0 && !waited.stderr.toString().includes('timed out waiting')) {
+      options.print(`could not wait for nixie to be ready: ${waited.stderr.toString()}`);
+
+      return 1;
+    }
+
+    if (waited.exitCode !== 0) {
+      options.print(
+        'no nixie backup: nixie stayed not ready, so the update goes ahead without one\n',
+      );
+
+      return 0;
+    }
   }
 
   const job = `nixie-store-backup-update-${String(options.nowMs)}`;

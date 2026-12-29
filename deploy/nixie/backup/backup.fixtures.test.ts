@@ -16,7 +16,13 @@ async function setupTest() {
   const stack = join(import.meta.dir, '../../../infra/Pulumi.prod.yaml');
 
   registerDockerCleanup({
-    containers: [`${name}-server`, `${name}-restored`, `${name}-command`],
+    containers: [
+      `${name}-server`,
+      `${name}-restored`,
+      `${name}-command`,
+      `${name}-first`,
+      `${name}-second`,
+    ],
     volumes: [`${name}-data`, `${name}-key`, `${name}-repo`, `${name}-restore`],
   });
 
@@ -65,6 +71,17 @@ async function setupTest() {
   ];
 
   const command = ['docker', 'run', '--rm', '--name', `${name}-command`];
+
+  // one of the two containers of a backup pod, which share the pod's name as their hostname
+  const inPod = (pod: string) => [
+    'docker',
+    'run',
+    '--rm',
+    '--name',
+    `${name}-${pod}`,
+    '--hostname',
+    pod,
+  ];
 
   const startNixie = async (container: string, data: readonly string[]) => {
     await runChecked([
@@ -130,9 +147,9 @@ chown -R 10001:10001 /data /key /repo /restore`,
       ]),
 
     // the pod's two containers, in the order that Kubernetes runs them
-    runCopy: () =>
+    runCopy: (pod: string) =>
       run([
-        ...command,
+        ...inPod(pod),
         ...locked,
         ...live,
         ...files,
@@ -141,11 +158,13 @@ chown -R 10001:10001 /data /key /repo /restore`,
         '/opt/backup.sh',
         'copy',
       ]),
-    runUpload: () =>
+    runUpload: (pod: string, password = 'fixture-only') =>
       run([
-        ...command,
+        ...inPod(pod),
         ...locked,
         ...repository,
+        '-e',
+        `RESTIC_PASSWORD=${password}`,
         '--mount',
         `type=volume,src=${name}-data,dst=/data/outgoing,volume-subpath=outgoing`,
         ...script,
@@ -201,13 +220,13 @@ test('it uploads a backup with the files, which a second nixie starts on once re
 
   await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
 
-  // a kept file, and what a failed upload leaves
+  // a kept file, and what a pod killed two days ago left
   await ctx.runInVolume(`echo 'a photo' > /data/files/photo
-mkdir -p /data/outgoing/nixie
-echo old > /data/outgoing/nixie/nixie.db`);
+mkdir -p /data/outgoing/killed
+touch -d '2 days ago' /data/outgoing/killed`);
 
-  const copy = await ctx.runCopy();
-  const upload = await ctx.runUpload();
+  const copy = await ctx.runCopy('first');
+  const upload = await ctx.runUpload('first');
   const left = await ctx.runInVolume('ls -A /data/outgoing');
 
   expect([copy.exitCode, upload.exitCode, left.stdout]).toStrictEqual([0, 0, '']);
@@ -223,7 +242,43 @@ echo old > /data/outgoing/nixie/nixie.db`);
 
 test('it makes no backup while nixie is stopped', async () => {
   const ctx = await setupTest();
-  const copy = await ctx.runCopy();
+  const copy = await ctx.runCopy('first');
 
   expect(copy).toMatchObject({ exitCode: 1, stdout: expect.toStartWith('refused no-root-key') });
+});
+
+test('it uploads two overlapping backups whole, each from a folder of its own', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
+  await ctx.runInVolume(`echo 'a photo' > /data/files/photo`);
+  await ctx.runCopy('first');
+  await ctx.runUpload('first');
+
+  // both copies exist at once, then both uploads prune the one repository at once
+  const copies = await Promise.all([ctx.runCopy('first'), ctx.runCopy('second')]);
+  const uploads = await Promise.all([ctx.runUpload('first'), ctx.runUpload('second')]);
+  const left = await ctx.runInVolume('ls -A /data/outgoing');
+  const restored = await ctx.runRestic('restore', 'latest', '--target', '/restore/nixie');
+  const check = await ctx.runRestore();
+
+  expect([...copies, ...uploads].map((result) => result.exitCode)).toStrictEqual([0, 0, 0, 0]);
+  expect([left.stdout, restored.exitCode]).toStrictEqual(['', 0]);
+  expect(check.stdout).toEndWith('\na photo\n');
+});
+
+test('it removes its own copy, and no other, when the upload fails', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
+  await ctx.runCopy('first');
+  await ctx.runUpload('first');
+  await ctx.runCopy('first');
+  await ctx.runCopy('second');
+
+  const upload = await ctx.runUpload('first', 'wrong');
+  const left = await ctx.runInVolume('ls -A /data/outgoing');
+
+  expect(upload.exitCode).not.toBe(0);
+  expect(left.stdout).toBe('second\n');
 });

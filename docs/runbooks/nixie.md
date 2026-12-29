@@ -10,8 +10,7 @@ The `nixie-store-backup` CronJob backs nixie up every night to the restic reposi
 in nixie's R2 bucket. An apply that [changes nixie's image](#deploy-or-upgrade) runs it too. To run
 it now, [load the helpers](#set-up-the-commands) and start a job from it.
 
-First check with `nixie_kube get jobs` that no other backup runs, because each one starts by
-deleting `/data/outgoing`.
+Each run copies into a folder of its own under `/data/outgoing`, so it can overlap another one.
 
 ```bash
 job="nixie-store-backup-manual-$(date +%s)"
@@ -20,13 +19,12 @@ nixie_kube wait --for=condition=Complete --timeout=30m "job/$job"
 nixie_kube logs "job/$job" --all-containers
 ```
 
-Expect the log to hold `backed up /data/nixie.db into /data/outgoing/nixie` and
+Expect the log to hold `backed up /data/nixie.db into /data/outgoing/<pod_name>/nixie` and
 `snapshot <id> saved`. When `wait` times out, read the log for the cause:
 
 - When the copy failed because nixie is stopped, start nixie and run the job again. The job asks the
   running nixie for the copy.
-- When the upload failed, run the job again. It deletes the copy that the failed run left in
-  `/data/outgoing`.
+- When the upload failed, run the job again. The failed run removed its own copy.
 
 `CronJobStale` fires when no run has succeeded for a day and a half.
 
@@ -335,8 +333,9 @@ backup or trial restore.
 
 When an apply changes nixie's image, it first runs the `nixie-store-backup` job and waits up to 10
 minutes for it. If the backup fails, the apply fails and nixie stays on the version it runs. Read
-the job's log in the failed run, then rerun the failed jobs of the `Main` run. A nixie that isn't
-ready is updated with no backup, so a fix for a broken one can roll out.
+the job's log in the failed run, then rerun the failed jobs of the `Main` run. If nixie isn't ready,
+the apply waits up to 5 minutes for it. A nixie that stays not ready is updated with no backup, so a
+fix for a broken one can roll out.
 
 If a rollout fails, read the [production apply run](prod-apply.md#read-a-run) and
 [check the deploy](#check-a-deploy). A Git revert cannot undo a migration.
