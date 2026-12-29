@@ -13,7 +13,6 @@ const nixieConfigSchema = z.strictObject({
   phase: z.literal('v2'),
   image: z.string(),
   hostname: z.string(),
-  backupImage: z.string(),
   ownerZone: z.string().trim().min(1),
   modelGuestImage: z.string().regex(/^oven\/bun:\w[\w.-]{0,127}@sha256:[a-f0-9]{64}$/u),
   codeImage: z.string(),
@@ -24,7 +23,7 @@ const nixieConfigSchema = z.strictObject({
 export function loadNixieInputs(
   stackConfig: Pick<StackConfig, 'getObject'>,
   env: Environment,
-  storeBackupImage: BackupImage | undefined,
+  backupImage: BackupImage | undefined,
 ): { readonly nixie?: NixieInputs } {
   const raw = stackConfig.getObject('nixie');
 
@@ -32,7 +31,7 @@ export function loadNixieInputs(
     return {};
   }
 
-  const { backupImage, ...config } = parseStackObject('nixie', raw, nixieConfigSchema);
+  const config = parseStackObject('nixie', raw, nixieConfigSchema);
 
   requirePinnedImage('nixie.image', config.image);
   requireGeoffCloudHostname('nixie.hostname', config.hostname);
@@ -44,7 +43,6 @@ export function loadNixieInputs(
     throw new Error('nixie.image needs a pinned nixie release');
   }
 
-  requireReleaseImage('backupImage', backupImage, 'nixie-backup', release);
   requireReleaseImage('codeImage', config.codeImage, 'nixie-code', release);
   requireReleaseImage('computerImage', config.computerImage, 'nixie-computer', release);
   requireReleaseImage('drawImage', config.drawImage, 'nixie-render', release);
@@ -55,23 +53,22 @@ export function loadNixieInputs(
     throw new Error('NIXIE_IMPORTED_CLAIM_UID must be the UID of the imported claim');
   }
 
-  if (storeBackupImage === undefined) {
+  if (backupImage === undefined) {
     throw new Error("nixie's backup needs the gateway's backup image and GHCR login");
   }
 
-  const storage = {
-    NIXIE_R2_ACCESS_KEY_ID: env['NIXIE_R2_ACCESS_KEY_ID'],
-    NIXIE_R2_SECRET_ACCESS_KEY: env['NIXIE_R2_SECRET_ACCESS_KEY'],
-    NIXIE_R2_ENDPOINT: env['NIXIE_R2_ENDPOINT'],
-    NIXIE_R2_BUCKET: env['NIXIE_R2_BUCKET'],
-    NIXIE_RESTIC_PASSWORD: requireVariable(env, 'NIXIE_V2_RESTIC_PASSWORD', nixieNeed),
-  };
+  const backup = findResticBackup(
+    {
+      NIXIE_R2_ACCESS_KEY_ID: env['NIXIE_R2_ACCESS_KEY_ID'],
+      NIXIE_R2_SECRET_ACCESS_KEY: env['NIXIE_R2_SECRET_ACCESS_KEY'],
+      NIXIE_R2_ENDPOINT: env['NIXIE_R2_ENDPOINT'],
+      NIXIE_R2_BUCKET: env['NIXIE_R2_BUCKET'],
+      NIXIE_RESTIC_PASSWORD: requireVariable(env, 'NIXIE_V2_RESTIC_PASSWORD', nixieNeed),
+    },
+    { prefix: 'NIXIE', label: "nixie's backup", path: 'nixie-store' },
+  );
 
-  const target = { prefix: 'NIXIE', label: "nixie's backup" };
-  const backup = findResticBackup(storage, { ...target, path: 'nixie-v2' });
-  const storeBackup = findResticBackup(storage, { ...target, path: 'nixie-store' });
-
-  if (backup === undefined || storeBackup === undefined) {
+  if (backup === undefined) {
     throw new Error('nixie v2 needs a backup repository');
   }
 
@@ -93,24 +90,13 @@ export function loadNixieInputs(
         dnsToken: secret(requireVariable(env, 'CLOUDFLARE_API_TOKEN', nixieNeed)),
       },
       backup: {
-        image: backupImage,
-        pullCredential: storeBackupImage.pullCredential,
+        image: backupImage.reference,
+        pullCredential: backupImage.pullCredential,
         secrets: {
-          dataRepository: secret(backup.repository),
-          dataPassword: secret(backup.password),
-          keyRepository: secret(`${backup.repository}-keys`),
-          keyPassword: secret(requireVariable(env, 'NIXIE_V2_KEY_RESTIC_PASSWORD', nixieNeed)),
+          repository: secret(backup.repository),
+          password: secret(backup.password),
           accessKeyID: secret(backup.accessKeyID),
           secretAccessKey: secret(backup.secretAccessKey),
-        },
-      },
-      storeBackup: {
-        image: storeBackupImage.reference,
-        secrets: {
-          repository: secret(storeBackup.repository),
-          password: secret(storeBackup.password),
-          accessKeyID: secret(storeBackup.accessKeyID),
-          secretAccessKey: secret(storeBackup.secretAccessKey),
         },
       },
     },

@@ -11,14 +11,10 @@ function setupTest() {
 
   return {
     backupImage: {
-      reference: inputs.storeBackup.image,
+      reference: inputs.backup.image,
       pullCredential: { username: 'fixture', token: secret('pull') },
     },
-    config: {
-      ...inputs.config,
-      hostname: 'nixie.geoff.cloud',
-      backupImage: inputs.backup.image,
-    },
+    config: { ...inputs.config, hostname: 'nixie.geoff.cloud' },
     env: {
       NIXIE_IMPORTED_CLAIM_UID: inputs.importedClaimUID,
       NIXIE_V2_ROOT_KEY: Buffer.alloc(32).toString('base64'),
@@ -26,7 +22,6 @@ function setupTest() {
       NIXIE_V2_CAPSOLVER_KEY: 'fixture',
       NIXIE_IMPD_TOKEN: 'fixture',
       NIXIE_V2_RESTIC_PASSWORD: 'data',
-      NIXIE_V2_KEY_RESTIC_PASSWORD: 'keys',
       NIXIE_R2_ACCESS_KEY_ID: 'id',
       NIXIE_R2_SECRET_ACCESS_KEY: 'access',
       NIXIE_R2_ENDPOINT: 'https://storage.example.test',
@@ -40,7 +35,7 @@ test('it needs no credentials without a deployment', () => {
   expect(loadNixieInputs(buildStubConfig({}), {}, undefined)).toStrictEqual({});
 });
 
-test('it keeps the imported root key and each backup repository secret and separate', async () => {
+test('it keeps the imported root key and the backup repository secret', async () => {
   const ctx = setupTest();
   const config = ctx.config;
   const env = ctx.env;
@@ -56,35 +51,13 @@ test('it keeps the imported root key and each backup repository secret and separ
 
   expect(rootKeyResult).toBe(env.NIXIE_V2_ROOT_KEY);
 
-  for (const value of [
-    ...Object.values(nixie.secrets),
-    ...Object.values(nixie.backup.secrets),
-    ...Object.values(nixie.storeBackup.secrets),
-  ]) {
+  for (const value of [...Object.values(nixie.secrets), ...Object.values(nixie.backup.secrets)]) {
     const valueResult = await isSecret(value);
 
     expect(valueResult).toBeTrue();
   }
 
-  const backup = nixie.backup.secrets;
-
-  const dataRepositoryResult = await resolveOutput(backup.dataRepository);
-
-  expect(dataRepositoryResult).toBe('s3:https://storage.example.test/backups/nixie-v2');
-
-  const keyRepositoryResult = await resolveOutput(backup.keyRepository);
-
-  expect(keyRepositoryResult).toBe('s3:https://storage.example.test/backups/nixie-v2-keys');
-
-  const dataPasswordResult = await resolveOutput(backup.dataPassword);
-
-  expect(dataPasswordResult).toBe('data');
-
-  const keyPasswordResult = await resolveOutput(backup.keyPassword);
-
-  expect(keyPasswordResult).toBe('keys');
-
-  const store = nixie.storeBackup;
+  const store = nixie.backup;
 
   expect(store.image).toBe(ctx.backupImage.reference);
 
@@ -103,7 +76,6 @@ test.each([
   ['phase', 'stopped'],
   ['hostname', 'example.test'],
   ['image', 'latest'],
-  ['backupImage', 'latest'],
   ['modelGuestImage', 'bun'],
   ['ownerZone', ''],
   ['codeImage', `ghcr.io/zgeoff/nixie-code:0.2.0@sha256:${'4'.repeat(64)}`],
@@ -126,7 +98,6 @@ test.each([
   'NIXIE_V2_CAPSOLVER_KEY',
   'NIXIE_V2_OWNER_NAME',
   'NIXIE_V2_RESTIC_PASSWORD',
-  'NIXIE_V2_KEY_RESTIC_PASSWORD',
   'NIXIE_R2_BUCKET',
   'NIXIE_R2_ACCESS_KEY_ID',
   'NIXIE_R2_SECRET_ACCESS_KEY',
@@ -147,15 +118,10 @@ test.each([
   expect(() => loadNixieInputs(stack, incomplete, ctx.backupImage)).toThrow(key);
 });
 
-test('it refuses a mismatched backup release and a missing backup image', () => {
+test('it refuses a missing backup image', () => {
   const ctx = setupTest();
   const config = ctx.config;
   const env = ctx.env;
-  const other = { ...config, backupImage: config.backupImage.replace(':0.1.0', ':0.2.0') };
-
-  expect(() =>
-    loadNixieInputs(buildStubConfig({ nixie: JSON.stringify(other) }), env, ctx.backupImage),
-  ).toThrow('backupImage');
 
   expect(() =>
     loadNixieInputs(buildStubConfig({ nixie: JSON.stringify(config) }), env, undefined),

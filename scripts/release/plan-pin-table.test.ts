@@ -21,7 +21,6 @@ function setupTest() {
   geoff-cloud:nixie:
     phase: v2
     image: ghcr.io/zgeoff/nixie:2.0.0@sha256:${'1'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:2.0.0@sha256:${'2'.repeat(64)}
     codeImage: ghcr.io/zgeoff/nixie-code:2.0.0@sha256:${'3'.repeat(64)}
     computerImage: ghcr.io/zgeoff/nixie-computer:2.0.0@sha256:${'4'.repeat(64)}
     drawImage: ghcr.io/zgeoff/nixie-render:2.0.0@sha256:${'5'.repeat(64)}
@@ -126,7 +125,6 @@ test('it pins v2 as one release', () => {
         nixie: {
           version: '2.0.0',
           digest: `sha256:${'1'.repeat(64)}`,
-          backupDigest: `sha256:${'2'.repeat(64)}`,
           codeDigest: `sha256:${'3'.repeat(64)}`,
           computerDigest: `sha256:${'4'.repeat(64)}`,
           drawDigest: `sha256:${'5'.repeat(64)}`,
@@ -155,7 +153,7 @@ test('it pins v2 as one release', () => {
       'infra/Pulumi.prod.yaml': stack,
     }).filter((line) => line.includes('nixie')),
   ).toStrictEqual([
-    `nixie: infra/Pulumi.prod.yaml:8 holds sha256:${'7'.repeat(64)} for drawDigest, but ${pinTableFile} holds sha256:${'5'.repeat(64)}`,
+    `nixie: infra/Pulumi.prod.yaml:7 holds sha256:${'7'.repeat(64)} for drawDigest, but ${pinTableFile} holds sha256:${'5'.repeat(64)}`,
   ]);
 });
 

@@ -750,17 +750,12 @@ test('it pins every nixie image and the Pulumi kit at the release and locks the 
     computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
     drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
     modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const pinned = stack
     .replace(`nixie:0.7.0@sha256:${'a'.repeat(64)}`, `nixie:0.7.2@sha256:${'d'.repeat(64)}`)
     .replaceAll(`:0.7.0@sha256:${'b'.repeat(64)}`, `:0.7.2@sha256:${'e'.repeat(64)}`)
-    .replace(`1-slim@sha256:${'b'.repeat(64)}`, `2-slim@sha256:${'e'.repeat(64)}`)
-    .replace(
-      `nixie-backup:0.7.0@sha256:${'c'.repeat(64)}`,
-      `nixie-backup:0.7.2@sha256:${'f'.repeat(64)}`,
-    );
+    .replace(`1-slim@sha256:${'b'.repeat(64)}`, `2-slim@sha256:${'e'.repeat(64)}`);
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
@@ -796,8 +791,6 @@ test('it pins every nixie image and the Pulumi kit at the release and locks the 
         'nixie-computer': `sha256:${'e'.repeat(64)}`,
         'nixie-render': `sha256:${'e'.repeat(64)}`,
         'oven/bun': `sha256:${'e'.repeat(64)}`,
-
-        'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
     root: ctx.root,
@@ -851,7 +844,6 @@ test('it checks the bun lock through the given reader', async () => {
     computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
     drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
     modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
@@ -887,8 +879,6 @@ test('it checks the bun lock through the given reader', async () => {
         'nixie-computer': `sha256:${'e'.repeat(64)}`,
         'nixie-render': `sha256:${'e'.repeat(64)}`,
         'oven/bun': `sha256:${'e'.repeat(64)}`,
-
-        'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
     root: ctx.root,
@@ -921,7 +911,6 @@ test('it puts the pins, the lock and the pin table back when the package fails t
     computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
     drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
     modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
@@ -955,8 +944,6 @@ test('it puts the pins, the lock and the pin table back when the package fails t
         'nixie-computer': `sha256:${'e'.repeat(64)}`,
         'nixie-render': `sha256:${'e'.repeat(64)}`,
         'oven/bun': `sha256:${'e'.repeat(64)}`,
-
-        'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
     root: ctx.root,
@@ -994,7 +981,6 @@ test('it refuses a lock that resolves the Pulumi kit at another version', async 
     computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
     drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
     modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
@@ -1030,8 +1016,6 @@ test('it refuses a lock that resolves the Pulumi kit at another version', async 
         'nixie-computer': `sha256:${'e'.repeat(64)}`,
         'nixie-render': `sha256:${'e'.repeat(64)}`,
         'oven/bun': `sha256:${'e'.repeat(64)}`,
-
-        'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
     root: ctx.root,
@@ -1071,7 +1055,6 @@ test('it refuses a lock that holds no entry for the kit package at the release',
     computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
     drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
     modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
@@ -1107,8 +1090,6 @@ test('it refuses a lock that holds no entry for the kit package at the release',
         'nixie-computer': `sha256:${'e'.repeat(64)}`,
         'nixie-render': `sha256:${'e'.repeat(64)}`,
         'oven/bun': `sha256:${'e'.repeat(64)}`,
-
-        'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
     root: ctx.root,

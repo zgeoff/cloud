@@ -47,7 +47,7 @@ test('it adds only a retained claim in the existing namespace', async () => {
   });
 });
 
-test('it passes the imported claim and separate backup paths to a future runtime', async () => {
+test('it passes the imported claim and no backup job to a future runtime', async () => {
   const ctx = await setupTest();
 
   const target = ctx.target;
@@ -59,7 +59,6 @@ test('it passes the imported claim and separate backup paths to a future runtime
 
   expect(args.settings).toMatchObject({
     wake_after: '15m',
-    backup_every: '24h',
     memory_index_tokens: 8000,
     owner_zone: 'Australia/Sydney',
     model_image: `oven/bun:1.5.0-slim@sha256:${'4'.repeat(64)}`,
@@ -71,14 +70,7 @@ test('it passes the imported claim and separate backup paths to a future runtime
   });
 
   expect(args.origin).toBe('https://chat.example.test');
-
-  const environment = args.backup.environment;
-
-  const data = await resolveOutput(output(environment['NIXIE_BACKUP_DATA_REPOSITORY']));
-  const keys = await resolveOutput(output(environment['NIXIE_BACKUP_KEY_REPOSITORY']));
-
-  expect(data).toBe('storage/nixie-v2');
-  expect(keys).toBe('storage/nixie-v2-keys');
+  expect(args).not.toContainKey('backup');
 });
 
 test.each(['', 'different'])(

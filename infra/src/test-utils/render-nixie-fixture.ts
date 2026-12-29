@@ -12,7 +12,6 @@ const settings = z.object({
   hostname: z.string(),
   ownerZone: z.string(),
   image: z.string(),
-  backupImage: z.string(),
   codeImage: z.string(),
   computerImage: z.string(),
   drawImage: z.string(),
@@ -40,12 +39,11 @@ const provider = createClusterProvider('test', { kubeconfig: output('fixture') }
 const args = buildNixieV2Args(provider, output('nixie'), {
   ...fixture,
   config: pins,
-  backup: { ...fixture.backup, image: pins.backupImage },
 });
 
 createNixie('nixie', args, { provider });
 
-await stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+await stub.whenRegistered('kubernetes:core/v1:ConfigMap::nixie-config');
 
 const config = z.object({ data: z.object({ 'config.yaml': z.string() }) });
 const rendered = config.parse(stub.inputs.get('kubernetes:core/v1:ConfigMap::nixie-config'));

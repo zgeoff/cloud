@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 export const nixieReleaseImages = z.strictObject({
   nixie: image('nixie'),
-  backup: image('nixie-backup'),
   code: image('nixie-code'),
   computer: image('nixie-computer'),
   draw: image('nixie-render'),

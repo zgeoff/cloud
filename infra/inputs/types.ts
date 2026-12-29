@@ -74,26 +74,11 @@ interface NixieConfig {
   readonly drawImage: string;
 }
 
-// a nightly job that ships the backup sets nixie stages: nixie.db to the data repo and keys.db to
-// the key repo, both restic repos in nixie's own R2 bucket
-export interface NixieBackupInputs {
-  // the nixie-backup image of nixie's release, by tag and digest
-  readonly image: string;
-  readonly pullCredential: GHCRPullCredential;
-  readonly secrets: {
-    readonly dataRepository: Output<string>;
-    readonly dataPassword: Output<string>;
-    readonly keyRepository: Output<string>;
-    readonly keyPassword: Output<string>;
-    readonly accessKeyID: Output<string>;
-    readonly secretAccessKey: Output<string>;
-  };
-}
-
 // a nightly job that uploads the server's own backup, whole, to one restic repo in nixie's R2 bucket
 export interface NixieStoreBackupInputs {
   // the gateway's backup image, which carries restic
   readonly image: string;
+  readonly pullCredential: GHCRPullCredential;
   readonly secrets: {
     readonly repository: Output<string>;
     readonly password: Output<string>;
@@ -115,8 +100,7 @@ export interface NixieInputs {
     readonly dnsToken: Output<string>;
   };
 
-  readonly backup: NixieBackupInputs;
-  readonly storeBackup: NixieStoreBackupInputs;
+  readonly backup: NixieStoreBackupInputs;
 }
 
 interface FilesConfig {

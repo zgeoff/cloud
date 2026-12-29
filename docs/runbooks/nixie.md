@@ -134,7 +134,6 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
 
    ```bash
    nixie_kube patch cronjob nixie-store-backup -p "'{\"spec\":{\"suspend\":true}}'"
-   nixie_kube patch cronjob nixie-backup -p "'{\"spec\":{\"suspend\":true}}'"
    nixie_kube scale statefulset nixie --replicas=0
    nixie_kube wait --for=delete pod/nixie-0 --timeout=90s
    nixie_kube get jobs
@@ -169,8 +168,7 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
 
 7. nixie starts held, with every device signed out. Check the restore point, the files and the
    pending work with the owner before you resume it. Then set `suspend` back to `false` on
-   `nixie-store-backup`, and let releases run again. Leave `nixie-backup` suspended, because it can
-   still upload a copy of the store you replaced.
+   `nixie-store-backup`, and let releases run again.
 
 ## Restore from the old repositories
 
@@ -268,9 +266,8 @@ delete either repository, or the vault items that the commands below read.
    fails, leave the tag unchanged and keep automation paused.
 
 4. Verify both v1 workloads have zero replicas, backups are suspended and no backup Job is running.
-   Prefer the retained `data-nixie-0` claim. Both versions use the Secret name `nixie-backup`.
-   Verify the v1 restore ConfigMaps and repository destinations without printing credentials. If
-   needed, use the
+   Prefer the retained `data-nixie-0` claim. v1 uses the Secret name `nixie-backup`. Verify the v1
+   restore ConfigMaps and repository destinations without printing credentials. If needed, use the
    [pinned restore procedure](https://github.com/zgeoff/cloud/blob/cbeccf4ee8d9d20353c1d5ac4ba0b6f03e1eba98/docs/runbooks/nixie.md#restore-from-a-backup)
    with the original deployment key and v1 repositories only. Keep both workloads stopped during
    recovery.

@@ -369,7 +369,7 @@ test.each([
 ])('it labels a $scenario nixie patch', async (scenario) => {
   const ctx = await setupTest();
 
-  const names = ['nixie', 'nixie-backup', 'nixie-code', 'nixie-computer', 'nixie-render'];
+  const names = ['nixie', 'nixie-code', 'nixie-computer', 'nixie-render'];
 
   const buildManifests = (version: string) =>
     Object.fromEntries(
@@ -385,7 +385,7 @@ test.each([
 
     const images = Object.fromEntries(
       Object.entries(buildManifests(version)).map(([ref, digest], index): [string, string] => [
-        ['nixie', 'backup', 'code', 'computer', 'draw'][index] ?? '',
+        ['nixie', 'code', 'computer', 'draw'][index] ?? '',
         `${ref}@${digest}`,
       ]),
     );
@@ -420,7 +420,6 @@ test.each([
     computerImage: ghcr.io/zgeoff/nixie-computer:0.185.0@sha256:${'b'.repeat(64)}
     drawImage: ghcr.io/zgeoff/nixie-render:0.185.0@sha256:${'b'.repeat(64)}
     modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.185.0@sha256:${'0'.repeat(64)}
 `;
 
   const checkout = await createCloudCheckout({
@@ -490,10 +489,9 @@ test.each([
     nixie: {
       version: '0.185.2',
       digest: `sha256:${'1'.repeat(64)}`,
-      backupDigest: `sha256:${'2'.repeat(64)}`,
-      codeDigest: `sha256:${'3'.repeat(64)}`,
-      computerDigest: `sha256:${'4'.repeat(64)}`,
-      drawDigest: `sha256:${'5'.repeat(64)}`,
+      codeDigest: `sha256:${'2'.repeat(64)}`,
+      computerDigest: `sha256:${'3'.repeat(64)}`,
+      drawDigest: `sha256:${'4'.repeat(64)}`,
       modelTag: '2-slim',
       modelDigest: `sha256:${'6'.repeat(64)}`,
       commit: 'a'.repeat(40),

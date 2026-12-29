@@ -36,7 +36,6 @@ test.each([
   const config = {
     phase: 'v2',
     image: `ghcr.io/zgeoff/nixie:0.74.0@${digest}`,
-    backupImage: `ghcr.io/zgeoff/nixie-backup:0.74.0@${digest}`,
     codeImage: `ghcr.io/zgeoff/nixie-code:0.74.0@${digest}`,
     computerImage: `ghcr.io/zgeoff/nixie-computer:0.74.0@${digest}`,
     drawImage: `ghcr.io/zgeoff/nixie-render:0.74.0@${digest}`,

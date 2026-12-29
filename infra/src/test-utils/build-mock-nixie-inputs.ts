@@ -24,19 +24,8 @@ export function buildMockNixieInputs(): NixieInputs {
       dnsToken: secret('fake-dns'),
     },
     backup: {
-      image: `ghcr.io/zgeoff/nixie-backup:0.1.0@sha256:${'2'.repeat(64)}`,
-      pullCredential: { username: 'fixture', token: secret('fake-pull') },
-      secrets: {
-        dataRepository: secret('storage/nixie-v2'),
-        keyRepository: secret('storage/nixie-v2-keys'),
-        dataPassword: secret('data'),
-        keyPassword: secret('keys'),
-        accessKeyID: secret('id'),
-        secretAccessKey: secret('access'),
-      },
-    },
-    storeBackup: {
       image: `ghcr.io/zgeoff/atc-gateway-backup:0.1.0-r1@sha256:${'5'.repeat(64)}`,
+      pullCredential: { username: 'fixture', token: secret('fake-pull') },
       secrets: {
         repository: secret('storage/nixie-store'),
         password: secret('data'),

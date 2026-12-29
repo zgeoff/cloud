@@ -1,21 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import {
-  DependencyProviderResource,
-  DependencyResource,
-  Output,
-  Resource,
-  isSecret,
-  output,
-  runtime,
-} from '@pulumi/pulumi';
-import invariant from 'tiny-invariant';
+import { DependencyResource, output, runtime } from '@pulumi/pulumi';
 import { z } from 'zod';
 import {
   buildMockNixieInputs,
   importedClaimUID,
 } from '../src/test-utils/build-mock-nixie-inputs.ts';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
-import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createClusterProvider } from './create-cluster-provider.ts';
 import { createNixie } from './create-nixie.ts';
 
@@ -118,20 +108,21 @@ test('it waits for the image check and gives the Job only its own token Secret',
   await ctx.stub.whenRegistered('kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data');
 });
 
-test('it uses the imported claim for both the unified service and its daily backup', async () => {
+test('it uses the imported claim for the unified service and leaves out the backup job of the kit', async () => {
   const ctx = await setupTest();
 
   const stub = ctx.stub;
 
   stub.release();
 
-  await stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+  await stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-store-backup');
   await stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
 
   expect(stub.registered).not.toIncludeAnyMembers([
     'kubernetes:batch/v1:Job::nixie-install',
     'kubernetes:core/v1:ConfigMap::nixie-backup-script',
     'kubernetes:core/v1:ConfigMap::nixie-backup-config',
+    'kubernetes:batch/v1:CronJob::nixie-backup',
     'kubernetes:core/v1:PersistentVolumeClaim::nixie-data',
     'kubernetes:apps/v1:Deployment::nixie-web',
     'kubernetes:core/v1:Service::nixie-web',
@@ -163,14 +154,6 @@ test('it uses the imported claim for both the unified service and its daily back
 
   expect(stub.inputs.get(workload)).toMatchObject({ spec: { template } });
   expect(stub.inputs.get(workload)).not.toHaveProperty('spec.volumeClaimTemplates');
-
-  expect(stub.inputs.get('kubernetes:batch/v1:CronJob::nixie-backup')).toMatchObject({
-    spec: {
-      schedule: '0 4 * * *',
-      timeZone: 'Australia/Melbourne',
-      jobTemplate: { spec: { template } },
-    },
-  });
 
   const backend = { service: { name: 'nixie', port: { number: 8080 } } };
 
@@ -233,100 +216,25 @@ test('it backs up the server with its own image, from its own claim, into its ow
   });
 });
 
-test('it scopes the pull wait and fixed-name replacements to the intended resources', async () => {
+test('it replaces only the StatefulSet, by its claim template, and deletes it first', async () => {
   const ctx = await setupTest();
 
   ctx.stub.release();
 
-  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
   await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
 
-  const [transform, replace] = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
+  const [replace] = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
+  const args = { custom: true, type: 'kubernetes:apps/v1:StatefulSet', props: {}, opts: {} };
 
-  const kitWait = new DependencyResource(
-    'urn:pulumi:test::geoff-cloud::command:local:Command::nixie-sandbox-images',
-  );
-
-  const provider = new DependencyProviderResource(
-    'urn:pulumi:test::geoff-cloud::pulumi:providers:kubernetes::k3s::k3s-id',
-  );
-
-  const props = ctx.stub.inputs.get('kubernetes:batch/v1:CronJob::nixie-backup');
-
-  invariant(props !== undefined);
-
-  const original = structuredClone(props);
-
-  const cronJob = await transform?.({
-    custom: true,
-    type: 'kubernetes:batch/v1:CronJob',
-    name: 'nixie-backup',
-    props,
-    opts: { provider, dependsOn: [kitWait] },
-  });
-
-  const statefulSet = await transform?.({
-    custom: true,
-    type: 'kubernetes:apps/v1:StatefulSet',
-    name: 'nixie',
-    props: { metadata: { name: 'nixie' } },
-    opts: { provider, dependsOn: [kitWait] },
-  });
-
-  const waits = z.array(z.instanceof(Resource)).parse(cronJob?.opts.dependsOn);
-
-  const urns = await Promise.all(waits.map((wait) => resolveOutput(wait.urn)));
-
-  const workload = await replace?.({
-    custom: true,
-    type: 'kubernetes:apps/v1:StatefulSet',
-    name: 'nixie',
-    props: {},
-    opts: { provider, dependsOn: [kitWait] },
-  });
+  const workload = await replace?.({ ...args, name: 'nixie' });
+  const other = await replace?.({ ...args, name: 'other' });
 
   expect(workload?.opts).toMatchObject({
     replaceOnChanges: ['spec.volumeClaimTemplates'],
     deleteBeforeReplace: true,
   });
 
-  const backup = await replace?.({
-    custom: true,
-    type: 'kubernetes:core/v1:Secret',
-    name: 'nixie-backup',
-    props: {},
-    opts: { provider },
-  });
-
-  expect(backup?.opts).toMatchObject({ deleteBeforeReplace: true });
-  expect(props).toStrictEqual(original);
-
-  const limits = z.looseObject({ memory: z.string() });
-  const resources = z.looseObject({ limits });
-  const container = z.looseObject({ name: z.literal('backup'), resources });
-  const pod = z.looseObject({ containers: z.tuple([container]) });
-  const template = z.looseObject({ spec: pod });
-  const job = z.looseObject({ template });
-  const jobTemplate = z.looseObject({ spec: job });
-  const spec = z.looseObject({ jobTemplate });
-  const expected = z.looseObject({ spec }).parse(original);
-  const [backupContainer] = expected.spec.jobTemplate.spec.template.spec.containers;
-
-  expect(backupContainer.resources.limits.memory).toBe('512Mi');
-
-  backupContainer.resources.limits.memory = '2Gi';
-
-  expect(cronJob?.props).toStrictEqual(expected);
-  expect(cronJob?.opts.provider).toBe(provider);
-
-  expect(urns).toStrictEqual([
-    'urn:pulumi:test::geoff-cloud::command:local:Command::nixie-sandbox-images',
-    'urn:pulumi:test::geoff-cloud::kubernetes:core/v1:Secret::nixie-ghcr-pull',
-  ]);
-
-  expect(statefulSet?.props).toStrictEqual({ metadata: { name: 'nixie' } });
-  expect(statefulSet?.opts.provider).toBe(provider);
-  expect(statefulSet?.opts.dependsOn).toStrictEqual([kitWait]);
+  expect(other).toBeUndefined();
 });
 
 test('it keeps the owner out of the ConfigMap and uses the runtime Secret in the pod', async () => {
@@ -373,70 +281,4 @@ test('it keeps the owner out of the ConfigMap and uses the runtime Secret in the
       },
     },
   });
-});
-
-test('it changes only backup memory on a secret CronJob spec and keeps its dependencies', async () => {
-  const ctx = await setupTest();
-
-  ctx.stub.release();
-
-  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
-
-  const [transform] = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
-  const urn = 'urn:pulumi:test::cloud::kubernetes:core/v1:Secret::backup';
-  const sidecar = { name: 'other', resources: { limits: { memory: '512Mi' } } };
-
-  const buildSpec = (memory: string) => ({
-    schedule: '0 4 * * *',
-    jobTemplate: {
-      spec: {
-        template: {
-          spec: {
-            initContainers: [sidecar],
-            containers: [
-              sidecar,
-              {
-                name: 'backup',
-                resources: { requests: { memory: '128Mi' }, limits: { cpu: '1', memory } },
-              },
-            ],
-          },
-        },
-      },
-    },
-  });
-
-  const spec: unknown = runtime.deserializeProperty({
-    [runtime.specialSigKey]: runtime.specialOutputValueSig,
-    value: buildSpec('512Mi'),
-    secret: true,
-    dependencies: [urn],
-  });
-
-  const args = {
-    custom: true,
-    type: 'kubernetes:batch/v1:CronJob',
-    name: 'nixie-backup',
-    props: { spec },
-    opts: {},
-  };
-
-  const result = await transform?.(args);
-
-  const changed: unknown = result?.props['spec'];
-
-  invariant(Output.isInstance(changed));
-
-  const dependencies = new Set<Resource>();
-
-  await runtime.serializeProperty('spec', changed, dependencies);
-
-  const urns = await Promise.all([...dependencies].map((resource) => resolveOutput(resource.urn)));
-  const other = await transform?.({ ...args, name: 'other' });
-
-  expect(other?.props['spec']).toBe(spec);
-  expect(urns).toStrictEqual([urn]);
-
-  await expect(isSecret(changed)).resolves.toBeTrue();
-  await expect(resolveOutput(changed)).resolves.toStrictEqual(buildSpec('2Gi'));
 });
