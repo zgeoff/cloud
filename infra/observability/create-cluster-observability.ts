@@ -18,6 +18,7 @@ import { createGrafanaMCP } from './create-grafana-mcp.ts';
 import { createMetrics } from './create-metrics.ts';
 import { createMonitors } from './create-monitors.ts';
 import { createViewerServiceAccounts } from './create-viewer-service-accounts.ts';
+import { grafanaServiceURL } from './grafana-service-url.ts';
 import { grafanaTailnetURL } from './grafana-tailnet-url.ts';
 import { lokiValues } from './loki-values.ts';
 import { observabilityNamespace } from './observability-namespace.ts';
@@ -36,6 +37,9 @@ interface ClusterObservabilityInputs {
 interface ClusterObservabilityOutputs {
   readonly grafanaURL: string;
   readonly grafanaAdminPassword: Output<string>;
+
+  // where the hq alert feed in boxxy's server reads Grafana, and its Viewer token
+  readonly alertFeed: { readonly grafanaURL: string; readonly grafanaToken: Output<string> };
 }
 
 export function createClusterObservability(
@@ -75,7 +79,7 @@ export function createClusterObservability(
     ),
   );
 
-  createViewerServiceAccounts({ provider: grafanaProvider, grafana: metrics });
+  const viewers = createViewerServiceAccounts({ provider: grafanaProvider, grafana: metrics });
 
   createGrafanaAlerting({
     provider: grafanaProvider,
@@ -87,6 +91,7 @@ export function createClusterObservability(
   return {
     grafanaURL: grafanaTailnetURL,
     grafanaAdminPassword: adminPassword.result,
+    alertFeed: { grafanaURL: grafanaServiceURL, grafanaToken: viewers.alertFeedToken },
   };
 }
 

@@ -28,6 +28,9 @@ interface ObservabilityOutputs {
   readonly grafanaURL?: string;
   readonly grafanaAdminPassword?: Output<string>;
 
+  // where the hq alert feed in boxxy's server reads Grafana, and its Viewer token
+  readonly alertFeed?: { readonly grafanaURL: string; readonly grafanaToken: Output<string> };
+
   // the retired health-check Worker's bucket, which the owner names for deletion
   readonly healthCheckStateBucket: Output<string>;
 }
@@ -60,6 +63,7 @@ export function createObservability(inputs: ObservabilityInputs): ObservabilityO
   return {
     grafanaURL: cluster.grafanaURL,
     grafanaAdminPassword: cluster.grafanaAdminPassword,
+    alertFeed: cluster.alertFeed,
     healthCheckStateBucket: healthCheckState.name,
   };
 }

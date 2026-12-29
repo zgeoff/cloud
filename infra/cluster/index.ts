@@ -36,8 +36,12 @@ import type { StickybeakImpd } from './require-stickybeak-impd.ts';
 import { requireStickybeakImpd } from './require-stickybeak-impd.ts';
 
 export { createClusterProvider } from './create-cluster-provider.ts';
+export { nixieReadinessURL } from './nixie-readiness-url.ts';
 
 interface ClusterInputs {
+  // where the hq alert feed in boxxy's server reads Grafana, and its Viewer token
+  readonly alertFeed?: { readonly grafanaURL: string; readonly grafanaToken: Output<string> };
+
   // set only after the owner approves the deploy, with the token of the atc tunnel that the
   // gateway pod's cloudflared sidecar runs
   readonly atcGateway?: { readonly inputs: ATCGatewayInputs; readonly tunnelToken: Output<string> };
