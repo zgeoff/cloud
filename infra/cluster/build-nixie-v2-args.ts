@@ -6,8 +6,6 @@ import { interpolate } from '@pulumi/pulumi';
 import { topology } from '@zgeoff/cloud-topology';
 import type { NixieInputs } from '../inputs/index.ts';
 import { buildNixieImpConfig } from '../shared/build-nixie-imp-config.ts';
-import { ghcrPullSecretName } from './build-ghcr-pull-secret-args.ts';
-import { buildNixieBackupEnv } from './build-nixie-backup-env.ts';
 
 // The importer installs the store. Omitting claimName would install a second store.
 export function buildNixieV2Args(
@@ -45,7 +43,6 @@ export function buildNixieV2Args(
       model_image: config.modelGuestImage,
       memory_index_tokens: 8000,
       captcha_solver: 'capsolver',
-      backup_every: '24h',
       code_image: config.codeImage.replace(/:\d+\.\d+\.\d+@/u, '@'),
       computer_image: config.computerImage.replace(/:\d+\.\d+\.\d+@/u, '@'),
       render_image: config.drawImage.replace(/:\d+\.\d+\.\d+@/u, '@'),
@@ -53,13 +50,6 @@ export function buildNixieV2Args(
     secretFiles: {
       impd_token_path: inputs.secrets.impdToken,
       captcha_solver_key_path: inputs.secrets.capsolverKey,
-    },
-    backup: {
-      image: inputs.backup.image,
-      pullSecret: ghcrPullSecretName,
-      schedule: '0 4 * * *',
-      timeZone: 'Australia/Melbourne',
-      environment: buildNixieBackupEnv(inputs.backup.secrets),
     },
   } satisfies NixieArgs;
 }

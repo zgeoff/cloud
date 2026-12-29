@@ -47,8 +47,6 @@ image-pins:
       ghcr\.io\/zgeoff\/cloud-pepys:(?<tag>\d+\.\d+\.\d+-[0-9a-f]{12})@(?<digest>sha256:[0-9a-f]{64})$'
     - '^ +image: ghcr\.io\/zgeoff\/cloud-boxxy:(?<tag>[0-9a-f]{40})@(?<digest>sha256:[0-9a-f]{64})$'
     - '^ +image: ghcr\.io/zgeoff/nixie:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$'
-    - '^ +backupImage:
-      ghcr\.io/zgeoff/nixie-backup:(?<version>\d+\.\d+\.\d+)@(?<backupDigest>sha256:[0-9a-f]{64})$'
     - '^ +codeImage:
       ghcr\.io/zgeoff/nixie-code:(?<version>\d+\.\d+\.\d+)@(?<codeDigest>sha256:[0-9a-f]{64})$'
     - '^ +computerImage:
@@ -63,10 +61,9 @@ image-pins:
       "(sha512-[\w+/=]+)"\],$'
   scripts/release/release-pins.json:
     - '^  "nixie": \{\n    "version": "(\d+\.\d+\.\d+)",\n    "digest":
-      "(sha256:[0-9a-f]{64})",\n    "backupDigest": "(sha256:[0-9a-f]{64})",\n    "codeDigest":
-      "(sha256:[0-9a-f]{64})",\n    "computerDigest": "(sha256:[0-9a-f]{64})",\n    "drawDigest":
-      "(sha256:[0-9a-f]{64})",\n    "modelTag": "[^"]+",\n    "modelDigest": "[^"]+",\n    "commit":
-      "([0-9a-f]{40})"$'
+      "(sha256:[0-9a-f]{64})",\n    "codeDigest": "(sha256:[0-9a-f]{64})",\n    "computerDigest":
+      "(sha256:[0-9a-f]{64})",\n    "drawDigest": "(sha256:[0-9a-f]{64})",\n    "modelTag":
+      "[^"]+",\n    "modelDigest": "[^"]+",\n    "commit": "([0-9a-f]{40})"$'
     - '^  "files-image": \{\n    "tag": "([0-9a-f]{40})",\n    "digest": "(sha256:[0-9a-f]{64})"$'
     - '^  "pepys-image": \{\n    "tag": "(\d+\.\d+\.\d+-[0-9a-f]{12})",\n    "digest":
       "(sha256:[0-9a-f]{64})"$'

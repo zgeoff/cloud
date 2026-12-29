@@ -30,7 +30,6 @@ test("it returns the four restore Jobs that the writer's check accepts beside th
         daemonID: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
     defaultDaemon: harbour
   geoff-cloud:nixie:
-    backupImage: ghcr.io/zgeoff/nixie-backup:2.3.0@sha256:${'3'.repeat(64)}
 `;
 
   const jobs = await createRestoreJobFiles(stack);

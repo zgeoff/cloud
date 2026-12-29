@@ -289,7 +289,6 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         title: 'nixie v2 images and Pulumi kit',
         lines: [
           releaseImage('image', 'nixie', 'digest'),
-          releaseImage('backupImage', 'nixie-backup', 'backupDigest'),
           releaseImage('codeImage', 'nixie-code', 'codeDigest'),
           releaseImage('computerImage', 'nixie-computer', 'computerDigest'),
           releaseImage('drawImage', 'nixie-render', 'drawDigest'),

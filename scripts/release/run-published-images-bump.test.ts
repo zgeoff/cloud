@@ -167,7 +167,6 @@ test('it opens a backup image bump that waits for review, since no release versi
         daemonID: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
     defaultDaemon: harbour
   geoff-cloud:nixie:
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'3'.repeat(64)}
 `;
 
   const checkout = await createCloudCheckout({
@@ -257,7 +256,6 @@ test('it opens a new backup revision after a person closed the one before it', a
         daemonID: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
     defaultDaemon: harbour
   geoff-cloud:nixie:
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'3'.repeat(64)}
 `;
 
   const checkout = await createCloudCheckout({

@@ -7,7 +7,7 @@ import type { ReleaseRead, ReleaseReadResult } from './read-release-values.ts';
 import { runChecked } from './run-checked.ts';
 import { nixieRelease, selectNixieRelease } from './select-nixie-release.ts';
 
-const repositories = ['nixie', 'nixie-backup', 'nixie-code', 'nixie-computer', 'nixie-render'];
+const repositories = ['nixie', 'nixie-code', 'nixie-computer', 'nixie-render'];
 
 export async function readNixieReleaseValues(
   read: ReleaseRead,
@@ -50,7 +50,6 @@ export async function readNixieReleaseValues(
     modelGuestImage,
     digests: {
       nixie: digests['nixie'] ?? '',
-      backup: digests['nixie-backup'] ?? '',
       code: digests['nixie-code'] ?? '',
       computer: digests['nixie-computer'] ?? '',
       draw: digests['nixie-render'] ?? '',

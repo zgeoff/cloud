@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { modelGuestImage } from '../model-guest-image.ts';
 import { nixieReleaseImages } from './nixie-release-images.ts';
 
-const imageKeys = ['nixie', 'backup', 'code', 'computer', 'draw'] as const;
+const imageKeys = ['nixie', 'code', 'computer', 'draw'] as const;
 
 interface SelectedRelease {
   // From independent build evidence for this commit, never from the candidate release.json.
@@ -66,7 +66,6 @@ export function selectNixieRelease(value: unknown, expected: SelectedRelease) {
     seed: { version, digest: expected.digests.nixie, commit: candidate.commit },
     pins: {
       image: candidate.images.nixie,
-      backupImage: candidate.images.backup,
       codeImage: candidate.images.code,
       computerImage: candidate.images.computer,
       drawImage: candidate.images.draw,

@@ -134,7 +134,6 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
 
    ```bash
    nixie_kube patch cronjob nixie-store-backup -p "'{\"spec\":{\"suspend\":true}}'"
-   nixie_kube patch cronjob nixie-backup -p "'{\"spec\":{\"suspend\":true}}'"
    nixie_kube scale statefulset nixie --replicas=0
    nixie_kube wait --for=delete pod/nixie-0 --timeout=90s
    nixie_kube get jobs
@@ -169,8 +168,7 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
 
 7. nixie starts held, with every device signed out. Check the restore point, the files and the
    pending work with the owner before you resume it. Then set `suspend` back to `false` on
-   `nixie-store-backup`, and let releases run again. Leave `nixie-backup` suspended, because it can
-   still upload a copy of the store you replaced.
+   `nixie-store-backup`, and let releases run again.
 
 ## Restore from the old repositories
 
@@ -207,6 +205,7 @@ delete either repository, or the vault items that the commands below read.
 
 3. In a new folder that only you can open, fetch it. Unlike a backup in `nixie-store`, it comes with
    the newest keys, so an item that the owner forgot before nixie copied those keys stays forgotten.
+   An item that the owner forgot after the newest keys were copied comes back.
 
    ```bash
    old_nixie_backup fetch --to /old/nixie --data-snapshot <snapshot_id>
@@ -237,8 +236,9 @@ delete either repository, or the vault items that the commands below read.
    paused, stop before merging. A v1 health report fails the v2 switch checks. If checks fail before
    and after activation, the host can keep the new generation without advancing `deployed/host`.
 2. Stop v2 writes and scheduled backups. Wait for active Jobs to finish. Keep `nixie-data`, the v2
-   root key and both v2 repositories intact. Prepare a forward commit on current `main` with the
-   Nixie deployment, configuration, pins and restore files from the
+   root key and all three v2 repositories intact: `nixie-store`, `nixie-v2` and `nixie-v2-keys`.
+   Prepare a forward commit on current `main` with the Nixie deployment, configuration, pins and
+   restore files from the
    [stopped v1 revision](https://github.com/zgeoff/cloud/tree/cbeccf4ee8d9d20353c1d5ac4ba0b6f03e1eba98).
    Keep current production guards and unrelated resources. Never apply or tag the historical
    checkout.
@@ -268,9 +268,8 @@ delete either repository, or the vault items that the commands below read.
    fails, leave the tag unchanged and keep automation paused.
 
 4. Verify both v1 workloads have zero replicas, backups are suspended and no backup Job is running.
-   Prefer the retained `data-nixie-0` claim. Both versions use the Secret name `nixie-backup`.
-   Verify the v1 restore ConfigMaps and repository destinations without printing credentials. If
-   needed, use the
+   Prefer the retained `data-nixie-0` claim. v1 uses the Secret name `nixie-backup`. Verify the v1
+   restore ConfigMaps and repository destinations without printing credentials. If needed, use the
    [pinned restore procedure](https://github.com/zgeoff/cloud/blob/cbeccf4ee8d9d20353c1d5ac4ba0b6f03e1eba98/docs/runbooks/nixie.md#restore-from-a-backup)
    with the original deployment key and v1 repositories only. Keep both workloads stopped during
    recovery.

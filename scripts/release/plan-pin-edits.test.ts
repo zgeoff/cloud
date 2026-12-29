@@ -486,12 +486,10 @@ test('it pins every nixie image and the Pulumi kit at the release and leaves the
         'nixie-computer': `sha256:${'f'.repeat(64)}`,
         'nixie-render': `sha256:${'f'.repeat(64)}`,
         'oven/bun': `sha256:${'f'.repeat(64)}`,
-
-        'nixie-backup': `sha256:${'d'.repeat(64)}`,
       },
     },
     files: {
-      'infra/Pulumi.prod.yaml': `config:\n  geoff-cloud:atc-gateway:\n    backupImage: ghcr.io/zgeoff/atc-gateway-backup:1.0.0@sha256:${'3'.repeat(64)}\n  geoff-cloud:nixie:\n    image: ghcr.io/zgeoff/nixie:0.31.0@sha256:${'1'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.31.0@sha256:${'2'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.31.0@sha256:${'2'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.31.0@sha256:${'2'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'2'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.31.0@sha256:${'4'.repeat(64)}\n`,
+      'infra/Pulumi.prod.yaml': `config:\n  geoff-cloud:atc-gateway:\n    backupImage: ghcr.io/zgeoff/atc-gateway-backup:1.0.0@sha256:${'3'.repeat(64)}\n  geoff-cloud:nixie:\n    image: ghcr.io/zgeoff/nixie:0.31.0@sha256:${'1'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.31.0@sha256:${'2'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.31.0@sha256:${'2'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.31.0@sha256:${'2'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'2'.repeat(64)}\n`,
       'infra/package.json':
         '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.31.0",\n    "@impz/pulumi": "8.0.0"\n  }\n}\n',
     },
@@ -502,7 +500,7 @@ test('it pins every nixie image and the Pulumi kit at the release and leaves the
   }
 
   expect(plan.files).toStrictEqual({
-    'infra/Pulumi.prod.yaml': `config:\n  geoff-cloud:atc-gateway:\n    backupImage: ghcr.io/zgeoff/atc-gateway-backup:1.0.0@sha256:${'3'.repeat(64)}\n  geoff-cloud:nixie:\n    image: ghcr.io/zgeoff/nixie:0.32.0@sha256:${'e'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.32.0@sha256:${'f'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.32.0@sha256:${'f'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.32.0@sha256:${'f'.repeat(64)}\n    modelGuestImage: oven/bun:2-slim@sha256:${'f'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.32.0@sha256:${'d'.repeat(64)}\n`,
+    'infra/Pulumi.prod.yaml': `config:\n  geoff-cloud:atc-gateway:\n    backupImage: ghcr.io/zgeoff/atc-gateway-backup:1.0.0@sha256:${'3'.repeat(64)}\n  geoff-cloud:nixie:\n    image: ghcr.io/zgeoff/nixie:0.32.0@sha256:${'e'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.32.0@sha256:${'f'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.32.0@sha256:${'f'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.32.0@sha256:${'f'.repeat(64)}\n    modelGuestImage: oven/bun:2-slim@sha256:${'f'.repeat(64)}\n`,
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.32.0",\n    "@impz/pulumi": "8.0.0"\n  }\n}\n',
   });
@@ -514,11 +512,11 @@ test('it refuses a nixie release with no code digest', () => {
       record: getRecord('nixie'),
       version: '0.32.0',
       values: {
-        digests: { nixie: `sha256:${'e'.repeat(64)}`, 'nixie-backup': `sha256:${'d'.repeat(64)}` },
+        digests: { nixie: `sha256:${'e'.repeat(64)}` },
       },
       files: {
         'infra/package.json': '    "@heynixie/pulumi-k8s": "0.31.0"',
-        'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.31.0@sha256:${'1'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.31.0@sha256:${'2'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.31.0@sha256:${'2'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.31.0@sha256:${'2'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'2'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.31.0@sha256:${'4'.repeat(64)}\n`,
+        'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.31.0@sha256:${'1'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.31.0@sha256:${'2'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.31.0@sha256:${'2'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.31.0@sha256:${'2'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'2'.repeat(64)}\n`,
       },
     }),
   ).toStrictEqual(new Error('the release lists no nixie-code digest'));

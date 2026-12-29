@@ -36,7 +36,6 @@
   "nixie": {
     "version": "0.194.2",
     "digest": "sha256:45fce2992ce039d9302f9045e2f380c5e68eb70a2a684872afa12bf8d6aa031c",
-    "backupDigest": "sha256:117c0b39333708e08ad694a9de36bd9bf52d493854a13e918f87f51309830fa0",
     "codeDigest": "sha256:975fdf9ee0002880b6aac7a9aa4ce6faa0dc4b631c6a3c5f0bacc0b0f565b04c",
     "computerDigest": "sha256:02e0fe805eb673700a336fda2a66870ada6247188926de3b26ada9655ff3121c",
     "drawDigest": "sha256:7e414cb3ef6bd5cb209220244b0a0c9dcf768bc4d75b8a6ce6694b49a74d6c43",

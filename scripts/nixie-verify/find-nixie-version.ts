@@ -31,7 +31,6 @@ export function findNixieVersion(stackConfigText: string): string | null {
   // Only run the release's doctor when all service and sandbox pins describe one rollout.
   const images = nixieReleaseImages.safeParse({
     nixie: config.image,
-    backup: config['backupImage'],
     code: config['codeImage'],
     computer: config['computerImage'],
     draw: config['drawImage'],

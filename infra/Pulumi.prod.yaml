@@ -27,7 +27,6 @@ config:
     phase: v2
     ownerZone: Australia/Sydney
     image: ghcr.io/zgeoff/nixie:0.194.2@sha256:45fce2992ce039d9302f9045e2f380c5e68eb70a2a684872afa12bf8d6aa031c
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.194.2@sha256:117c0b39333708e08ad694a9de36bd9bf52d493854a13e918f87f51309830fa0
     codeImage: ghcr.io/zgeoff/nixie-code:0.194.2@sha256:975fdf9ee0002880b6aac7a9aa4ce6faa0dc4b631c6a3c5f0bacc0b0f565b04c
     computerImage: ghcr.io/zgeoff/nixie-computer:0.194.2@sha256:02e0fe805eb673700a336fda2a66870ada6247188926de3b26ada9655ff3121c
     drawImage: ghcr.io/zgeoff/nixie-render:0.194.2@sha256:7e414cb3ef6bd5cb209220244b0a0c9dcf768bc4d75b8a6ce6694b49a74d6c43
