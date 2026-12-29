@@ -3,10 +3,9 @@ import { buildMockAlertFeedDeploymentFiles } from './build-mock-alert-feed-deplo
 
 test("it gives a deployment entry with a source on the alert feed's event, and its prompt", () => {
   expect(buildMockAlertFeedDeploymentFiles()).toStrictEqual({
-    'deployment.ts': expect.toSatisfy((text: string) =>
-      text.includes(
-        "import { alertFeedPlugin, alertFiring, alertKey } from '@zgeoff/boxxy-alert-feed';",
-      ),
+    'deployment.ts': expect.toSatisfy(
+      (text: string) =>
+        text.includes('on: alertFiring,') && text.includes('sources: [alertFiringSource]'),
     ),
     'prompts/fix.md': 'Fix {{ title }}.\n',
   });
