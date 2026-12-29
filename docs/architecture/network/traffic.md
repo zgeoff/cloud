@@ -117,12 +117,14 @@ service. Keep the bare `impz.geoff.cloud` on Pulumi's public tunnel.
 
 Tailscale grants add access. The production apply runner and `home-pc` can reach the host's
 Kubernetes API port over TCP through explicit grants. The broad member grant excludes TCP on that
-port. The runner also has grants for Grafana and impd HTTPS. Kube-proxy restricts Grafana's NodePort
-to tailnet destination addresses because destination translation sends those packets through
-forwarding, outside the host's input rules. hq's deploy runner joins as `tag:boxxy-deploy`, through
-a federated identity of its own, so no key for the tag is stored anywhere. Its one grant is the
-boxxy NodePort. It never gets the host's 443, because a grant can't tell apart the names that
-Traefik serves on one port. Tailscale SSH to the cloud host requires an admin.
+port. The runner also has grants for Grafana and impd HTTPS. Both the runner and processes on OVH
+can reach the home server's impd proxy over TCP 7071 for production applies and drift checks.
+Kube-proxy restricts Grafana's NodePort to tailnet destination addresses because destination
+translation sends those packets through forwarding, outside the host's input rules. hq's deploy
+runner joins as `tag:boxxy-deploy`, through a federated identity of its own, so no key for the tag
+is stored anywhere. Its one grant is the boxxy NodePort. It never gets the host's 443, because a
+grant can't tell apart the names that Traefik serves on one port. Tailscale SSH to the cloud host
+requires an admin.
 
 ## Host firewall and pod policies
 

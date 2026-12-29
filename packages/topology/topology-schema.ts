@@ -29,7 +29,7 @@ const nodeSchema = z.strictObject({ address: z.ipv4() });
 
 const nodesSchema = z.strictObject({
   geoffcloud: nodeSchema,
-  geoffcloudHome: nodeSchema.extend({ sshPort: portSchema }),
+  geoffcloudHome: nodeSchema.extend({ sshPort: portSchema, impdPort: portSchema }),
   homePC: nodeSchema,
   imp: z.strictObject({ hostname: z.hostname(), address: z.ipv4() }),
 });

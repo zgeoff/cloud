@@ -49,6 +49,8 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       { src: ['tag:cloud-home'], dst: ['geoffcloud'], ip: ['tcp:18086'] },
       { src: ['tag:cloud-home'], dst: ['geoffcloud'], ip: ['tcp:18088'] },
       { src: ['tag:cloud-home'], dst: ['geoffcloud'], ip: ['tcp:18091'] },
+      { src: ['tag:cloud-deploy'], dst: ['geoffcloud-home'], ip: ['tcp:7071'] },
+      { src: ['tag:cloud'], dst: ['geoffcloud-home'], ip: ['tcp:7071'] },
     ],
     ssh: [
       {
@@ -80,7 +82,7 @@ test('it grants no device a node attribute, so no device can use Funnel', () => 
 });
 
 // the prod apply job's runner holds full-account cloud credentials, so its node reaches the k3s
-// API and Grafana on the host and impd's API on imp's node, nothing else, and no SSH rule names it
+// API and Grafana on OVH and impd on both servers. No SSH rule names it.
 test('it lets tag:cloud-deploy reach only the k3s API, Grafana and impd', () => {
   const fromDeploy = tailnetPolicy.grants.filter((grant) => grant.src.includes('tag:cloud-deploy'));
   const sshToDeploy = tailnetPolicy.ssh.filter((rule) => rule.dst.includes('tag:cloud-deploy'));
@@ -89,6 +91,7 @@ test('it lets tag:cloud-deploy reach only the k3s API, Grafana and impd', () => 
     { src: ['tag:cloud-deploy'], dst: ['geoffcloud'], ip: ['tcp:6443'] },
     { src: ['tag:cloud-deploy'], dst: ['geoffcloud'], ip: ['tcp:30300'] },
     { src: ['tag:cloud-deploy'], dst: ['imp-geoffcloud'], ip: ['tcp:443'] },
+    { src: ['tag:cloud-deploy'], dst: ['geoffcloud-home'], ip: ['tcp:7071'] },
   ]);
 
   expect(sshToDeploy).toStrictEqual([]);
@@ -352,6 +355,21 @@ test('it lets a tag:cloud-deploy runner reach Grafana on geoffcloud', () => {
   ).toBe(true);
 });
 
+test.each(['tag:cloud', 'tag:cloud-deploy'])(
+  'it lets %s reach the home impd proxy over TCP',
+  (tag) => {
+    const filter = buildStubTailnetFilter(tailnetPolicy);
+
+    expect(
+      filter.canConnect(
+        { ip: '100.64.0.13', roles: [], tags: [tag] },
+        { ip: '100.77.108.100', roles: [], tags: ['tag:cloud-home'] },
+        { proto: 'tcp', port: 7071 },
+      ),
+    ).toBe(true);
+  },
+);
+
 test.each([22, 6443, 7071, 8415])(
   'it keeps a member device on port %d of the home server',
   (port) => {
@@ -461,7 +479,7 @@ test.each([
   ['Tailscale SSH', 'tcp', 22],
   ['its HTTPS port', 'tcp', 443],
   ["impd's API", 'tcp', 7070],
-  ["impd's tailnet port", 'tcp', 7071],
+  ["impd's tailnet port over UDP", 'udp', 7071],
   ["the port below the atc daemon's", 'tcp', 8414],
   ["the port above the atc daemon's", 'tcp', 8416],
   ['its port over UDP', 'udp', 2222],
