@@ -34,9 +34,7 @@ let
     text = builtins.readFile ./host-state-backup.sh;
   };
 
-  sources =
-    lib.mapAttrsToList (source: path: "database:${source}=${path}") cfg.databases
-    ++ lib.mapAttrsToList (source: folder: "json:${source}=${folder}") cfg.jsonDirectories;
+  sources = lib.mapAttrsToList (source: path: "database:${source}=${path}") cfg.databases;
 in
 {
   options.services.host-state-backup = {
@@ -52,15 +50,6 @@ in
         The SQLite databases to back up, each under the name of its folder in the snapshot. A * in
         the folder part of a path must match exactly one folder.
       '';
-    };
-
-    jsonDirectories = lib.mkOption {
-      type = lib.types.attrsOf lib.types.str;
-      default = { };
-      example = {
-        orders-settings = "/var/lib/orders";
-      };
-      description = "The folders whose *.json files to back up, each under its name in the snapshot.";
     };
 
     secretsDirectory = lib.mkOption {

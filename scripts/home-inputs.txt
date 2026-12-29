@@ -13,7 +13,6 @@ nixos
 :(exclude)nixos/hosts/geoffcloud-ovh
 :(exclude)nixos/hosts/geoffcloud/configuration.nix
 :(exclude)nixos/hosts/geoffcloud/disko.nix
-:(exclude)nixos/hosts/geoffcloud/model-routes.json
 :(exclude)nixos/hosts/geoffcloud/onidel.nix
 # the files that only geoffcloud's systems read. A new one counts for the home server until it is
 # listed here, and host-inputs.test.ts fails until it is
@@ -37,7 +36,6 @@ nixos
 :(exclude)nixos/modules/impd-local-health.nix
 :(exclude)nixos/modules/impd-local-health.sh
 :(exclude)nixos/modules/impd-service-clients.nix
-:(exclude)nixos/modules/model-gateway.nix
 :(exclude)nixos/modules/nvme-health.nix
 :(exclude)nixos/modules/nvme-health.sh
 :(exclude)nixos/modules/prod-behind-main.nix
@@ -50,7 +48,6 @@ nixos
 :(exclude)nixos/modules/tank-cloud.nix
 :(exclude)nixos/packages/git-mirror.nix
 :(exclude)nixos/packages/impz-pulumi-plugin.nix
-:(exclude)nixos/packages/model-gateway.nix
 :(exclude)nixos/packages/onidel-provider.nix
 :(exclude)nixos/packages/pulumi.nix
 # the home server takes geoffcloud's imp-host image pin (nixos/flake.nix)

@@ -238,8 +238,9 @@ delete either repository, or the vault items that the commands below read.
    Prepare a forward commit on current `main` with the Nixie deployment, configuration, pins and
    restore files from the
    [stopped v1 revision](https://github.com/zgeoff/cloud/tree/cbeccf4ee8d9d20353c1d5ac4ba0b6f03e1eba98).
-   Keep current production guards and unrelated resources. Never apply or tag the historical
-   checkout.
+   Take from it the host service that v1 sends its model requests through too, and switch the host
+   to it before v1 starts. Keep current production guards and unrelated resources. Never apply or
+   tag the historical checkout.
 3. For each recovery commit, [preview the PR](./prod-apply.md#preview-a-change-before-merging) and
    get the owner's review. If a guard rejects the plan, stop. Stop if the plan would delete or
    replace either claim, a backup store or recovery credentials. After the controlled merge, follow
@@ -291,37 +292,9 @@ delete either repository, or the vault items that the commands below read.
    host_imp() { ssh root@geoffcloud-ovh podman exec -i imp-host impz "$@"; }
    ```
 
-## Add nixie's model secrets to impd
-
-1. If the profile's broker secret or gateway route is missing, the rollout can fail. Use the target
-   release's `buildHostHeldName` in nixie to derive the secret name from the profile ID, auth header
-   and upstream hostname. Use `nixie-model-credential` in the `cloud-deploy` vault for Anthropic and
-   `nixie-openrouter-credential` in the `cloud` vault for OpenRouter. For a plan route, stage its
-   [gateway route key](model-gateway.md#add-the-chatgpt-plan-route) first. For a bearer credential,
-   use the profile hostname and the gateway model URL.
-
-   ```bash
-   (
-     set -o pipefail
-     op read --no-newline 'op://<vault>/<item>/credential' |
-       host_imp secrets add '<secret_name>' --kind static --hosts '<profile_host>' \
-         --header authorization --scheme bearer --upstream '<gateway_model_url>'
-   )
-   ```
-
-   Run `host_imp secrets list < /dev/null` and expect to see the name, host and upstream. See
-   [Model spend](../architecture/compute/model-spend.md).
-
-2. Keep existing secret names in `grantable` in `infra/impd/build-impd-token-specs.ts` because
-   removing them can break running sandboxes. For an existing token, land and apply the grant
-   changes separately before deploying the profile. Check `host_imp tokens list < /dev/null` for the
-   old and new names under `nixie`. If the grant update fails, keep the profile out of production
-   and check the secret names and bindings before retrying. For a first deploy,
-   [check the token](#check-the-impd-token) once all its secrets exist.
-
 ## Check the impd token
 
-Check that the `nixie` token in impd can grant the secrets its sandboxes need. Restore the matching
+Check that the `nixie` token in impd can manage nixie's sandboxes. Restore the matching
 `NIXIE_IMPD_TOKEN` through the deployment vault. Keep the encrypted v1 secrets for rollback.
 
 ## Deploy or upgrade

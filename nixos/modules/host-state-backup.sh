@@ -1,14 +1,13 @@
 # shellcheck shell=bash
 # The two steps of host-state-backup.nix around restic.
 #
-#   host-state-backup stage [database:<name>=<path>]... [json:<name>=<folder>]...
+#   host-state-backup stage [database:<name>=<path>]...
 #   host-state-backup record
 #
 # stage copies the sources into $STAGE_DIR/<name>/, which restic then stores. A database is copied
 # through SQLite's backup, so the copy is whole while its service writes, and the copy must pass
-# integrity_check. A path with a * in its folder must match exactly one folder. A json folder gives
-# every *.json file in it. A source that isn't there fails the run, so no source is left out in
-# silence.
+# integrity_check. A path with a * in its folder must match exactly one folder. A source that isn't
+# there fails the run, so no source is left out in silence.
 #
 # record writes when the last backup succeeded as a node-exporter textfile metric.
 #
@@ -48,16 +47,6 @@ copy_database() {
   [ "$check" = ok ] || fail "$name: the copy of $source fails its integrity check: $check"
 }
 
-# copy_json <name> <folder>
-copy_json() {
-  local name="$1" folder="$2" files
-  [ -d "$folder" ] || fail "$name: no folder at $folder"
-  files=("$folder"/*.json)
-  [ "${#files[@]}" != 0 ] || fail "$name: no *.json file in $folder"
-  mkdir "$STAGE_DIR/$name"
-  cp "${files[@]}" "$STAGE_DIR/$name/"
-}
-
 stage() {
   local source kind entry
   umask 077
@@ -70,7 +59,6 @@ stage() {
     entry="${source#*:}"
     case "$kind" in
       database) copy_database "${entry%%=*}" "${entry#*=}" ;;
-      json) copy_json "${entry%%=*}" "${entry#*=}" ;;
       *) fail "unknown source $source" ;;
     esac
   done

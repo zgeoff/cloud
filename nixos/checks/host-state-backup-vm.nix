@@ -84,7 +84,6 @@ pkgs.testers.runNixOSTest {
       "d /var/lib/idle 0700 idle idle -"
       "d /var/lib/volumes 0755 root root -"
       "d /var/lib/volumes/pvc-1_apps_killed 0700 killed killed -"
-      "d /var/lib/settings 0700 root root -"
       "d /var/lib/node-exporter/textfile 0755 root root -"
     ];
     systemd.services.live-writer.serviceConfig = {
@@ -100,7 +99,6 @@ pkgs.testers.runNixOSTest {
         inherit live idle;
         killed = "/var/lib/volumes/*_apps_killed/killed.db";
       };
-      jsonDirectories.settings = "/var/lib/settings";
     };
   };
 
@@ -153,7 +151,6 @@ pkgs.testers.runNixOSTest {
     machine.succeed("echo /var/lib/repository > ${secrets}/repository")
     machine.succeed("echo a-fixture-password > ${secrets}/password")
     machine.succeed("printf 'AWS_DEFAULT_REGION=auto\\n' > ${secrets}/env")
-    machine.succeed("echo '{\"a\":1}' > /var/lib/settings/store.json")
     machine.succeed("runuser -u idle -- ${write} ${idle} idle")
     machine.execute("runuser -u killed -- ${write} ${killed} killed")
     machine.succeed("systemctl start live-writer.service")
@@ -213,7 +210,6 @@ pkgs.testers.runNixOSTest {
         assert rows_before <= rows <= rows_held, f"{rows} rows restored, between {rows_before} and {rows_held}"
         assert count(f"{restored}/idle/idle.db") == 100
         assert count(f"{restored}/killed/killed.db") == 100
-        assert machine.succeed(f"cat {restored}/settings/store.json") == '{"a":1}\n'
 
 
     with subtest("it fails the run on a database that is gone, and keeps the last success time"):

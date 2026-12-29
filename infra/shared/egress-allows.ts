@@ -1,6 +1,5 @@
-import { exposure, topology } from '@zgeoff/cloud-topology';
+import { topology } from '@zgeoff/cloud-topology';
 import type { ClusterNamespace } from './cluster-namespaces.ts';
-import { getExposurePort } from './get-exposure-port.ts';
 import { podLabels } from './pod-labels.ts';
 
 interface EgressDestination {
@@ -22,12 +21,6 @@ const hostDaemon = {
 
 // impd's HTTPS API, on imp's own node
 const impd = { address: topology.tailnet.nodes.imp.address, port: 443 };
-
-// the model gateway's control relay on the host's tailnet address, which nixie's spending stop calls
-const modelGatewayControl = {
-  address: topology.tailnet.nodes.geoffcloud.address,
-  port: getExposurePort(exposure, 'model-gateway-control-relay'),
-};
 
 const homePCDaemon = {
   address: topology.tailnet.nodes.homePC.address,
@@ -63,7 +56,7 @@ export const egressAllows = {
     name: 'nixie-egress',
     namespace: 'nixie',
     podLabels: podLabels.nixie,
-    destinations: [impd, modelGatewayControl],
+    destinations: [impd],
   },
   nixieSandboxImages: {
     name: 'nixie-sandbox-images-egress',

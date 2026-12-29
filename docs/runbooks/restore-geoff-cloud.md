@@ -204,11 +204,8 @@ steps has been rehearsed on the server.
    home-pc, update the existing cloud target credential source if its token changed. If the source
    uses a systemd credential, update the unit's source file and restart the daemon. Check
    [nixie's impd token](./nixie.md#check-the-impd-token) before applying workloads and retain its
-   original v2 root key. Restore the model gateway's
-   [control token](./model-gateway.md#set-up-the-control-token) and
-   [plan route key](./model-gateway.md#add-the-chatgpt-plan-route) from the existing vault items.
-   [Restore drift credentials](./prod-apply.md#set-up-host-drift-credentials). Expect
-   `impz tokens whoami` to confirm each recovered impd login. Then rebuild the cluster.
+   original v2 root key. [Restore drift credentials](./prod-apply.md#set-up-host-drift-credentials).
+   Expect `impz tokens whoami` to confirm each recovered impd login. Then rebuild the cluster.
 
 ## 5. Rebuild the cluster
 
@@ -266,8 +263,7 @@ steps has been rehearsed on the server.
    during the cluster rebuild, verify that store without restoring it again. Otherwise
    [recover v2](./nixie.md#recover-v2). Reapply any access revocations made after the selected
    backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified nixie
-   records while nixie is paused. Get the owner's approval before resuming nixie, and resume it only
-   after step 2, where you restore the model gateway's files and reconcile its spend.
+   records while nixie is paused. Get the owner's approval before resuming nixie.
 2. [Restore the host state](./host-state-backup.md#restore-after-you-lose-the-host), such as the atc
    daemon's and Grafana's databases. Expect a session or a dashboard you know.
 3. Pause ingest and backups before you [restore the event log](./pepys.md#restore-the-event-log)

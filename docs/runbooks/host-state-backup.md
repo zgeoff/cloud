@@ -1,11 +1,11 @@
 # Back up and restore the host state
 
 A nightly backup at 03:30 Melbourne time copies the host state that no other backup covers to
-Cloudflare R2: the databases of the atc daemon, Pepys's sign-in server and Grafana, and the model
-gateway's JSON files. Use this runbook to run a backup now, find why one is missing, or restore from
-one. The backup leaves out the files in `/var/lib/tank-cloud/host-secrets`, so keep those in
-1Password. See [Host state](../architecture/data/backup-and-recovery.md#host-state) for how the
-backup works, and the rest of that doc for the data that other backups hold, such as imps.
+Cloudflare R2: the databases of the atc daemon, Pepys's sign-in server and Grafana. Use this runbook
+to run a backup now, find why one is missing, or restore from one. The backup leaves out the files
+in `/var/lib/tank-cloud/host-secrets`, so keep those in 1Password. See
+[Host state](../architecture/data/backup-and-recovery.md#host-state) for how the backup works, and
+the rest of that doc for the data that other backups hold, such as imps.
 
 ## Keep the repository's secrets
 
@@ -97,25 +97,19 @@ deploy can start a service that you stopped.
    systemctl is-active restic-backups-host-state.service
    ```
 
-   Then stop the service that owns the database. Before you stop the model gateway, note how many
-   replicas nixie has, with `k3s kubectl -n nixie get statefulset/nixie`. If it has any, wait until
-   nixie is idle, then scale it to zero with
-   `k3s kubectl -n nixie scale statefulset/nixie --replicas=0`, so no model call runs against the
-   restored spend totals.
+   Then stop the service that owns the database.
 
-   | Folder          | Live file                                                                                    | Stop                                                                                   |
-   | --------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-   | `atc`           | `/var/lib/atc-daemon/.local/state/atc/atc.db`                                                | `systemctl stop atc-daemon`                                                            |
-   | `pepys-auth`    | `mcp-auth.db` in `/var/lib/rancher/k3s/storage/*_pepys_pepys-auth`                           | `k3s kubectl -n pepys scale statefulset/pepys-host --replicas=0`                       |
-   | `grafana`       | `grafana.db` in `/var/lib/rancher/k3s/storage/*_observability_kube-prometheus-stack-grafana` | `k3s kubectl -n observability scale deploy/kube-prometheus-stack-grafana --replicas=0` |
-   | `model-gateway` | the `*.json` files in `/var/lib/model-gateway`                                               | `systemctl stop model-gateway`                                                         |
+   | Folder       | Live file                                                                                    | Stop                                                                                   |
+   | ------------ | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+   | `atc`        | `/var/lib/atc-daemon/.local/state/atc/atc.db`                                                | `systemctl stop atc-daemon`                                                            |
+   | `pepys-auth` | `mcp-auth.db` in `/var/lib/rancher/k3s/storage/*_pepys_pepys-auth`                           | `k3s kubectl -n pepys scale statefulset/pepys-host --replicas=0`                       |
+   | `grafana`    | `grafana.db` in `/var/lib/rancher/k3s/storage/*_observability_kube-prometheus-stack-grafana` | `k3s kubectl -n observability scale deploy/kube-prometheus-stack-grafana --replicas=0` |
 
    For a pod, wait until `k3s kubectl -n <namespace> get pods` no longer lists it. If the live file
    doesn't exist, as on a new host, start the service once so it makes the file with its own owner,
    and stop it again.
 
-3. Copy the live file aside, and its `-wal` and `-shm` files where they exist. Run this for each of
-   the model gateway's files.
+3. Copy the live file aside, and its `-wal` and `-shm` files where they exist.
 
    ```bash
    for file in <live_file> <live_file>-wal <live_file>-shm; do
@@ -136,16 +130,6 @@ deploy can start a service that you stopped.
 
    ```bash
    cp /run/host-state-restore/run/restic-backups-host-state/state/<folder>/<file> <live_file>
-   ```
-
-   For the model gateway, copy every `*.json` file in its folder.
-
-   A file that `cp` creates belongs to root, and the model gateway can't read it. A replacement host
-   has no login file and no `override.json`, so after you copy the gateway's files, give them to its
-   user:
-
-   ```bash
-   chown model-gateway:model-gateway /var/lib/model-gateway/*.json
    ```
 
 6. A restore brings back every access that was removed since the snapshot. For `pepys-auth`, close
@@ -171,18 +155,8 @@ deploy can start a service that you stopped.
      `pepys-api grants --revoke=<grant_id>`, `pepys-api clients remove <name>` or
      `pepys-api passkeys remove <id>`. Then open the route with
      `k3s kubectl -n ingress scale deploy/cloudflared --replicas=2`.
-9. The model gateway's restored totals miss what was spent after the snapshot. With the gateway
-   running and nixie still at zero, reconcile them against provider usage by following step 2 of
-   [Clear the `lost` flag](./model-gateway.md#clear-the-lost-flag). If a total is unreliable, keep
-   nixie at zero and take the spending decision to the owner. Check the active limits, and get the
-   owner's approval to reapply any override they need. Then scale nixie back to the replicas you
-   noted. If it was at zero before the restore, leave it there.
-
-   The gateway's ChatGPT logins can be stale. If nixie's model calls fail once it runs,
-   [sign in again](./model-gateway.md#add-the-chatgpt-plan-route).
-
-10. Remove the restored copies with `rm -rf /run/host-state-restore`. Once the owner is happy with
-    the restored data, remove the `.before-restore` files too.
+9. Remove the restored copies with `rm -rf /run/host-state-restore`. Once the owner is happy with
+   the restored data, remove the `.before-restore` files too.
 
 ## Restore after you lose the host
 
@@ -195,7 +169,7 @@ deploy can start a service that you stopped.
 
 2. Stage [the three files](#keep-the-repositorys-secrets) from 1Password. Send each value on stdin.
 3. Pick a snapshot from before the loss in [List snapshots](#list-snapshots).
-4. [Restore each database](#restore-a-database) you need, and the model gateway's files.
+4. [Restore each database](#restore-a-database) you need.
 5. Start the timer again.
 
    ```bash

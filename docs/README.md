@@ -11,8 +11,6 @@
 - See how atc
   [chooses a Git clone source and gets the requested commit](./architecture/compute/git-clone-sources.md).
 - See how the host [shares and reserves memory for guests](./architecture/compute/guest-memory.md).
-- Trace [model requests and spending limits](./architecture/compute/model-spend.md) in production
-  and previews.
 
 ### Data
 
@@ -76,8 +74,6 @@
 - [Back up or restore the host state](./runbooks/host-state-backup.md) that no other backup covers,
   or find why its backup is missing.
 - [Assess a leak and revoke exposed access](./runbooks/leak-response.md).
-- [Operate the model gateway](./runbooks/model-gateway.md), manage model routes and tokens, or
-  adjust a spending cap.
 - [Deploy nixie](./runbooks/nixie.md), change secrets, or back up and restore its state.
 - [Check logs, metrics and alerts](./runbooks/observe.md) or troubleshoot common failures.
 - [Install the OVH server](./runbooks/ovh-server.md) from rescue mode, or reinstall it and keep its

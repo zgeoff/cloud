@@ -67,7 +67,6 @@ flowchart TB
         end
         subgraph Host[NixOS host services]
             ATC[atc daemon]
-            Models[Model gateway]
         end
         subgraph Podman[imp-host container]
             Impd[impd]
@@ -80,7 +79,6 @@ flowchart TB
         Stickybeak -->|impd tailnet address| Impd
         Impd --> Guests
         Guests --> Broker
-        Broker --> Models
         Podman -->|Host bridge relays| Services
     end
 ```
@@ -97,8 +95,7 @@ document that carries impd's verification keys.
 The atc daemon prepares the workspace for a [coding session](compute/coding-sessions.md). The
 [Git mirror service](compute/git-clone-sources.md) returns a clone source for a public repository
 only after it finds the requested commit. impd reserves [memory](compute/guest-memory.md) for Nixie
-sandboxes. The [model gateway](compute/model-spend.md) refuses new calls on routes where recorded
-spend has reached the limit.
+sandboxes.
 
 ## Live state and recovery
 

@@ -50,7 +50,7 @@ async function setupTest() {
   await writeFile(join(units, 'sshd.service'), 'ExecStart=sshd\n');
   await writeFile(join(units, 'tailscaled.service'), 'ExecStart=tailscaled\n');
   await writeFile(join(units, 'nftables.service'), 'ExecStart=nft\n');
-  await writeFile(join(units, 'model-gateway.service'), 'ExecStart=gateway\n');
+  await writeFile(join(units, 'atc-daemon.service'), 'ExecStart=atc\n');
   await writeFile(join(units, 'var-lib-rancher.mount'), 'What=tank/rancher\n');
 
   await writeFile(

@@ -22,7 +22,6 @@ let
           orders = "/var/lib/orders/orders.db";
           seeds = "/var/lib/volumes/*_garden_seeds/seeds.db";
         };
-        jsonDirectories.settings = "/var/lib/settings";
       };
     }).config;
   script = "${(buildConfig true).services.host-state-backup.package}/bin/host-state-backup";
@@ -150,7 +149,7 @@ let
         in
         ''
           assert_equal ${lib.escapeShellArg backup.backupPrepareCommand} \
-            ${lib.escapeShellArg "STAGE_DIR=/run/restic-backups-host-state/state ${script} stage 'database:orders=/var/lib/orders/orders.db' 'database:seeds=/var/lib/volumes/*_garden_seeds/seeds.db' 'json:settings=/var/lib/settings'"}
+            ${lib.escapeShellArg "STAGE_DIR=/run/restic-backups-host-state/state ${script} stage 'database:orders=/var/lib/orders/orders.db' 'database:seeds=/var/lib/volumes/*_garden_seeds/seeds.db'"}
           assert_equal "${lib.concatStringsSep " " backup.paths}" /run/restic-backups-host-state/state
           grep -q -- 'backupPrepareCommand$' ${preStart}
           grep -q -- 'restic cat config > /dev/null || .*/restic init$' ${preStart}
@@ -168,15 +167,13 @@ let
       '';
     }
     {
-      title = "it copies each database and json file, readable by root alone, and nothing of an older run";
+      title = "it copies each database, readable by root alone, and nothing of an older run";
       script = ''
-        mkdir -p orders volumes/pvc-1_garden_seeds settings stage/older
+        mkdir -p orders volumes/pvc-1_garden_seeds stage/older
         sqlite3 orders/orders.db "PRAGMA journal_mode=WAL; CREATE TABLE t(x); INSERT INTO t VALUES ('a pear');" > /dev/null
         sqlite3 volumes/pvc-1_garden_seeds/seeds.db "CREATE TABLE t(x); INSERT INTO t VALUES ('a bean');"
-        echo '{"a":1}' > settings/store.json
-        echo 'half written' > settings/store.json.part
 
-        ${runStage ''"database:orders=$PWD/orders/orders.db" "database:seeds=$PWD/volumes/*_garden_seeds/seeds.db" "json:settings=$PWD/settings"''}
+        ${runStage ''"database:orders=$PWD/orders/orders.db" "database:seeds=$PWD/volumes/*_garden_seeds/seeds.db"''}
 
         assert_equal "$status" 0
         diff -u /dev/null stdout
@@ -185,12 +182,9 @@ let
         drwx------ ./orders
         -rw------- ./orders/orders.db
         drwx------ ./seeds
-        -rw------- ./seeds/seeds.db
-        drwx------ ./settings
-        -rw------- ./settings/store.json"
+        -rw------- ./seeds/seeds.db"
         assert_equal "$(sqlite3 stage/orders/orders.db 'SELECT x FROM t')" "a pear"
         assert_equal "$(sqlite3 stage/seeds/seeds.db 'SELECT x FROM t')" "a bean"
-        assert_equal "$(cat stage/settings/store.json)" '{"a":1}'
       '';
     }
     {
@@ -252,26 +246,6 @@ let
 
         assert_equal "$status" 1
         assert_equal "$(cat stderr)" "host-state-backup: orders: the copy of $PWD/orders.db fails its integrity check: row 1 missing from index i"
-      '';
-    }
-    {
-      title = "it fails on a json folder that is not there";
-      script = ''
-        ${runStage ''"json:settings=$PWD/settings"''}
-
-        assert_equal "$status" 1
-        assert_equal "$(cat stderr)" "host-state-backup: settings: no folder at $PWD/settings"
-      '';
-    }
-    {
-      title = "it fails on a json folder with no json file";
-      script = ''
-        mkdir settings
-
-        ${runStage ''"json:settings=$PWD/settings"''}
-
-        assert_equal "$status" 1
-        assert_equal "$(cat stderr)" "host-state-backup: settings: no *.json file in $PWD/settings"
       '';
     }
     {
