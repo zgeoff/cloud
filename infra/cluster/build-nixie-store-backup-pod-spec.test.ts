@@ -33,7 +33,7 @@ test("it copies with nixie's image at the server's own path, then uploads from o
         name: 'copy',
         image: 'ghcr.io/zgeoff/nixie:1.0.0',
         command: ['/bin/sh', '-c', 'echo hello', 'backup.sh', 'copy'],
-        env: [{ name: 'OUTGOING', value: '/data/outgoing' }],
+        env: [{ name: 'NIXIE_FILES_DIR', value: '/data/files' }],
         volumeMounts: [
           { name: 'data', mountPath: '/data' },
           { name: 'tmp', mountPath: '/tmp' },
@@ -47,10 +47,7 @@ test("it copies with nixie's image at the server's own path, then uploads from o
         name: 'upload',
         image: 'ghcr.io/zgeoff/atc-gateway-backup:1.0.0',
         command: ['/bin/sh', '-c', 'echo hello', 'backup.sh', 'upload'],
-        env: [
-          { name: 'OUTGOING', value: '/data/outgoing' },
-          { name: 'HOME', value: '/tmp' },
-        ],
+        env: [{ name: 'HOME', value: '/tmp' }],
         envFrom: [{ secretRef: { name: 'nixie-store-backup' } }],
         volumeMounts: [
           { name: 'data', mountPath: '/data/outgoing', subPath: 'outgoing' },

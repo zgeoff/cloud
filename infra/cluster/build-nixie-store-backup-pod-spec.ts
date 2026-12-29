@@ -22,8 +22,6 @@ interface NixieStoreBackupPodInputs {
 // The running server writes the copy itself, when the first container asks it to through the socket
 // beside the store. So both containers see the volume at the path the server has it at.
 export function buildNixieStoreBackupPodSpec(inputs: NixieStoreBackupPodInputs) {
-  const outgoing = { name: 'OUTGOING', value: '/data/outgoing' };
-
   const securityContext = {
     allowPrivilegeEscalation: false,
     readOnlyRootFilesystem: true,
@@ -49,7 +47,10 @@ export function buildNixieStoreBackupPodSpec(inputs: NixieStoreBackupPodInputs) 
         name: 'copy',
         image: inputs.nixieImage,
         command: ['/bin/sh', '-c', inputs.script, 'backup.sh', 'copy'],
-        env: [outgoing],
+
+        // Only a running nixie knows the root key. With the files folder set and no key, the command
+        // refuses when nixie is stopped, so it never opens the store itself.
+        env: [{ name: 'NIXIE_FILES_DIR', value: '/data/files' }],
         volumeMounts: [
           { name: 'data', mountPath: '/data' },
           { name: 'tmp', mountPath: '/tmp' },
@@ -63,7 +64,7 @@ export function buildNixieStoreBackupPodSpec(inputs: NixieStoreBackupPodInputs) 
         name: 'upload',
         image: inputs.image,
         command: ['/bin/sh', '-c', inputs.script, 'backup.sh', 'upload'],
-        env: [outgoing, { name: 'HOME', value: '/tmp' }],
+        env: [{ name: 'HOME', value: '/tmp' }],
         envFrom: [{ secretRef: { name: inputs.envSecret } }],
         volumeMounts: [
           { name: 'data', mountPath: '/data/outgoing', subPath: 'outgoing' },

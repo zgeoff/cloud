@@ -45,8 +45,6 @@ async function setupTest() {
   const script = [
     '-v',
     `${join(import.meta.dir, 'backup.sh')}:/opt/backup.sh:ro`,
-    '-e',
-    'OUTGOING=/data/outgoing',
     '--entrypoint',
     '/bin/sh',
   ];
@@ -133,7 +131,16 @@ chown -R 10001:10001 /data /key /repo /restore`,
 
     // the pod's two containers, in the order that Kubernetes runs them
     runCopy: () =>
-      run([...command, ...locked, ...live, ...script, nixieImage, '/opt/backup.sh', 'copy']),
+      run([
+        ...command,
+        ...locked,
+        ...live,
+        ...files,
+        ...script,
+        nixieImage,
+        '/opt/backup.sh',
+        'copy',
+      ]),
     runUpload: () =>
       run([
         ...command,
@@ -174,7 +181,9 @@ chown -R 10001:10001 /data /key /repo /restore`,
         '/bin/sh',
         nixieImage,
         '-ec',
-        'mkdir /restore/data; nixie restore --from /restore/nixie --yes',
+        `mkdir /restore/data
+nixie restore --from /restore/nixie --yes
+cat /restore/data/files/photo`,
       ]),
     restored: [
       '-v',
@@ -187,26 +196,34 @@ chown -R 10001:10001 /data /key /repo /restore`,
   };
 }
 
-test('it uploads a backup of the running nixie that a second nixie starts on', async () => {
+test('it uploads a backup with the files, which a second nixie starts on once restored', async () => {
   const ctx = await setupTest();
 
   await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
 
-  // what a failed upload leaves
-  await ctx.runInVolume('mkdir -p /data/outgoing/nixie; echo old > /data/outgoing/nixie/nixie.db');
+  // a kept file, and what a failed upload leaves
+  await ctx.runInVolume(`echo 'a photo' > /data/files/photo
+mkdir -p /data/outgoing/nixie
+echo old > /data/outgoing/nixie/nixie.db`);
 
-  await expect(ctx.runCopy()).resolves.toMatchObject({ exitCode: 0 });
-  await expect(ctx.runUpload()).resolves.toMatchObject({ exitCode: 0 });
-
+  const copy = await ctx.runCopy();
+  const upload = await ctx.runUpload();
   const left = await ctx.runInVolume('ls -A /data/outgoing');
 
-  expect(left.stdout).toBe('');
+  expect([copy.exitCode, upload.exitCode, left.stdout]).toStrictEqual([0, 0, '']);
 
   await ctx.runRestic('restore', 'latest', '--host', 'nixie', '--target', '/restore/nixie');
 
-  const restore = await ctx.runRestore();
+  const restored = await ctx.runRestore();
 
-  expect(restore.stdout).toContain('restored /restore/data/nixie.db from /restore/nixie');
+  expect(restored.stdout).toEndWith('a photo\n');
 
   await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
+});
+
+test('it makes no backup while nixie is stopped', async () => {
+  const ctx = await setupTest();
+  const copy = await ctx.runCopy();
+
+  expect(copy).toMatchObject({ exitCode: 1, stdout: expect.toStartWith('refused no-root-key') });
 });

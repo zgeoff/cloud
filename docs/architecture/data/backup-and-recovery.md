@@ -112,7 +112,7 @@ the files together. Recovery needs the v2 root key, which no backup holds. An ol
 what the owner has forgotten since it was made. The restored store starts held until the owner
 approves resuming work.
 
-The [copy to the home server](#copies-on-the-home-server) holds nixie's whole volume too, so it
+The [copy to the home server](#copies-on-the-home-server) also holds nixie's whole volume, and it
 survives the loss of R2. nixie's older backups keep data and keys in two repositories with separate
 passwords, which only
 [nixie's old backup program](../../runbooks/nixie.md#restore-from-the-old-repositories) can pair.

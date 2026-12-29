@@ -10,6 +10,9 @@ The `nixie-store-backup` CronJob backs nixie up every night to the restic reposi
 in nixie's R2 bucket. To run it now, [load the helpers](#set-up-the-commands) and start a job from
 it.
 
+First check with `nixie_kube get jobs` that no other backup runs, because each one starts by
+deleting `/data/outgoing`.
+
 ```bash
 job="nixie-store-backup-manual-$(date +%s)"
 nixie_kube create job --from=cronjob/nixie-store-backup "$job"
@@ -29,13 +32,15 @@ Expect the log to hold `backed up /data/nixie.db into /data/outgoing/nixie` and
 
 ## Test a backup on scratch storage
 
-You restore the newest backup into a pod of its own. The live nixie keeps running, and the pod never
-mounts its claim.
+Restore the newest backup into a pod of its own. The live nixie keeps running, and the pod never
+mounts the live claim.
 
 1. [Load the helpers](#set-up-the-commands). With `jq` on your machine, set what the pod needs.
 
    ```bash
+   snapshot=latest
    data='emptyDir: {}'
+   fetch="[restic, restore, $snapshot, --host, nixie, --target, /restore/nixie]"
    nixie="$(nixie_kube get statefulset nixie -o json)"
    nixie_image="$(jq -r '.spec.template.spec.containers[0].image' <<< "$nixie")"
    root_key="$(jq -r '.spec.template.spec.volumes[] | select(.name == "secrets").secret.secretName' <<< "$nixie")"
@@ -43,8 +48,8 @@ mounts its claim.
      jq -r '.spec.jobTemplate.spec.template.spec.containers[0].image')"
    ```
 
-2. Create the pod, which fetches the newest backup before it starts. For an older backup, write its
-   snapshot ID in place of `latest`.
+2. Create the pod, which fetches the backup before it starts. For an older one, first run step 1
+   again with its snapshot ID in place of `latest`.
 
    ```bash
    nixie_kube create -f - << EOF
@@ -60,7 +65,7 @@ mounts its claim.
      initContainers:
        - name: fetch
          image: $restic_image
-         command: [restic, restore, latest, --host, nixie, --target, /restore/nixie]
+         command: $fetch
          env: [{ name: HOME, value: /tmp }]
          envFrom: [{ secretRef: { name: nixie-store-backup } }]
          volumeMounts:
@@ -91,7 +96,8 @@ mounts its claim.
    nixie_kube logs nixie-restore -c fetch
    ```
 
-   Expect the log to name the snapshot and its time. Stop if the time isn't the one you want.
+   Expect the log to name the snapshot and its time. Stop if the time isn't the one you want. Keep
+   the ID, because a recovery needs it.
 
 3. Restore the backup into the pod's own empty `/data`.
 
@@ -128,17 +134,19 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
 
    ```bash
    nixie_kube patch cronjob nixie-store-backup -p "'{\"spec\":{\"suspend\":true}}'"
+   nixie_kube patch cronjob nixie-backup -p "'{\"spec\":{\"suspend\":true}}'"
    nixie_kube scale statefulset nixie --replicas=0
    nixie_kube wait --for=delete pod/nixie-0 --timeout=90s
    nixie_kube get jobs
    ```
 
-   Expect no backup job that still runs. Wait for one that does.
+   Wait until no backup job is running.
 
-3. Do steps 1 and 2 of [the test](#test-a-backup-on-scratch-storage), with the live claim as the
-   pod's data.
+3. Do steps 1 and 2 of [the test](#test-a-backup-on-scratch-storage), with these two values in step
+   1. Use the snapshot you tested, because `latest` may have moved on, and the live claim.
 
    ```bash
+   snapshot=<snapshot_id>
    data='persistentVolumeClaim: { claimName: nixie-data }'
    ```
 
@@ -160,8 +168,8 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
    ```
 
 7. nixie starts held, with every device signed out. Check the restore point, the files and the
-   pending work with the owner before you resume it. Then set `suspend` back to `false`, and let
-   releases run again.
+   pending work with the owner before you resume it. Then set `suspend` back to `false` on both
+   backup CronJobs, and let releases run again.
 
 ## Restore from the old repositories
 
@@ -196,8 +204,8 @@ delete either repository, or the vault items that the commands below read.
    old_nixie_backup snapshots
    ```
 
-3. In a new folder that only you can open, fetch it. You get the newest keys with it, so an item
-   that the owner forgot before nixie copied those keys stays forgotten.
+3. In a new folder that only you can open, fetch it. Unlike a backup in `nixie-store`, it comes with
+   the newest keys, so an item that the owner forgot before nixie copied those keys stays forgotten.
 
    ```bash
    old_nixie_backup fetch --to /old/nixie --data-snapshot <snapshot_id>
@@ -205,11 +213,14 @@ delete either repository, or the vault items that the commands below read.
 
    Expect a log line with `"event":"backup.fetched"`.
 
-4. Create the pod of [the test](#test-a-backup-on-scratch-storage) or of [Recover v2](#recover-v2).
-   Then put the fetched backup in place of the one that the pod fetched.
+4. Create the pod of [the test](#test-a-backup-on-scratch-storage) or of [Recover v2](#recover-v2),
+   with this value in step 1, so it fetches nothing itself. Then copy the backup in.
 
    ```bash
-   nixie_kube exec nixie-restore -c restore -- rm -rf /restore/nixie
+   fetch='["true"]'
+   ```
+
+   ```bash
    tar -cf - nixie | nixie_kube exec -i nixie-restore -c restore -- tar -xf - -C /restore
    ```
 
