@@ -14,7 +14,7 @@ loki.source.file "alert_feed" {
   forward_to = [loki.process.alert_feed.receiver]
 }
 
-// counters only: loki.source.file "pods" ships the same lines to Loki
+// counters only: the pod log pipeline already sends these lines to Loki
 loki.process "alert_feed" {
   forward_to = []
 

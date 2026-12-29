@@ -16,7 +16,7 @@ loki.source.file "atc_security" {
   forward_to = [loki.process.atc_security.receiver]
 }
 
-// counters only: loki.source.file "pods" ships the same lines to Loki
+// counters only: the pod log pipeline already sends these lines to Loki
 loki.process "atc_security" {
   forward_to = []
 

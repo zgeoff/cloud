@@ -36,7 +36,7 @@ minimumReleaseAgeExcludes = [
   "@boxxy/spawn-subprocess",
   "@boxxy/store-sqlite",
   "@boxxy/versions",
-  "@zgeoff/boxxy-alert-feed",
+  "@zgeoff/boxxy-alert-feed", # first-party, https://github.com/zgeoff/cloud/pull/2185
   "@zgeoff/boxxy-atc",
   "@zgeoff/boxxy-imp-auth",
   "@zgeoff/boxxy-pepys",

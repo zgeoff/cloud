@@ -1,6 +1,5 @@
-// A deployment that declares an item source on the alert feed plug-in's `alert-firing` event, keyed
-// as hq's deployment keys each alert episode. Its flow runs its one recipe on the atc plug-in's
-// `atc-session` worker.
+// Keys each alert with hq's episode key, so the server checks the source as hq's deployment
+// declares it.
 export function buildMockAlertFeedDeploymentFiles(): Record<string, string> {
   const deployment = `
 import { defineDeployment, defineFlow, defineItemType, definePool, defineRecipe, defineSource, defineStep, end } from '@boxxy/kit';

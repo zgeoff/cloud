@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
 import { buildAlloyValues } from './build-alloy-values.ts';
 import { buildPodLogPositionsSeedScript } from './build-pod-log-positions-seed-script.ts';
+import { buildPositionsRepairScript } from './build-positions-repair-script.ts';
 
 test("it runs Alloy's config from the ConfigMap it names, without the chart creating one, from saved positions seeded or repaired in the entry point before each start, and lets Prometheus scrape it", () => {
   const configMapName = output('alloy-config-1a2b3c4d');
@@ -17,7 +18,9 @@ test("it runs Alloy's config from the ConfigMap it names, without the chart crea
           podLogRoot: '/var/log/pods',
           seedFile: '/var/lib/alloy/pod-log-positions.yml',
           positionsFile: '/var/lib/alloy/loki.source.file.pods/positions.yml',
-        })}exec /bin/alloy "$@"\n`,
+        })}${buildPositionsRepairScript(
+          '/var/lib/alloy/loki.source.file.atc_security/positions.yml',
+        )}${buildPositionsRepairScript('/var/lib/alloy/loki.source.file.alert_feed/positions.yml')}exec /bin/alloy "$@"\n`,
         'alloy',
       ],
       mounts: { varlog: true, extra: [{ name: 'storage', mountPath: '/var/lib/alloy' }] },
