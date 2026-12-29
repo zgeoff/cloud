@@ -14,13 +14,14 @@ Follow this runbook to deploy, sign in to, upgrade, back up or restore the serve
 `deploy/boxxy/` is the install: a package with its own lockfile that runs `@boxxy/server` as a
 library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins `github`,
 `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins `@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop`,
-`@zgeoff/boxxy-paths` and `@zgeoff/boxxy-pepys`, plus `@zgeoff/boxxy-pepys-feed` when the stack has
-pepys. It refuses to start, naming each variable, when one it needs is missing, before it writes
-anything to the volume. The server accepts drafts, as well as versions that arrive through
-`versions.put`. Each version's evaluator, including a draft's, runs in a bubblewrap sandbox that the
-install passes to the server. In the sandbox, the evaluator has no network and sees only a fresh
-`/proc`, `/dev`, an empty `/tmp`, and read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep
-secrets out of those folders, because a draft can read every file the sandbox binds.
+`@zgeoff/boxxy-paths`, `@zgeoff/boxxy-pepys` and `@zgeoff/boxxy-alert-feed`, plus
+`@zgeoff/boxxy-pepys-feed` when the stack has pepys. It refuses to start, naming each variable, when
+one it needs is missing, before it writes anything to the volume. The server accepts drafts, as well
+as versions that arrive through `versions.put`. Each version's evaluator, including a draft's, runs
+in a bubblewrap sandbox that the install passes to the server. In the sandbox, the evaluator has no
+network and sees only a fresh `/proc`, `/dev`, an empty `/tmp`, and read-only `/usr`, the Bun
+runtime and `/opt/boxxy`. Keep secrets out of those folders, because a draft can read every file the
+sandbox binds.
 
 While stack config `boxxy.publicDoor` is set, the install also serves the server's MCP tools on a
 public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code and nixie. Every MCP
@@ -57,6 +58,12 @@ pepys 0.6.2 or later. While pepys is out of reach the plug-in logs `pepys feed: 
 every 10 minutes, and it connects by itself when pepys is back. To check the feed after a release,
 see [the pepys runbook](./pepys.md#roll-out-a-release). hq's deployment can declare a source on the
 event to file work from it.
+
+The install serves the `alert-firing` event of `@zgeoff/boxxy-alert-feed` with a feed that never
+reads Grafana, so no alert files an item. hq's deployment declares a source on that event, and the
+server refuses a version whose source listens for an event that no feed serves. The cluster's Alloy
+counts the feed's `alert feed: read Grafana` lines from boxxy's container logs, as
+`loki_process_custom_boxxy_alert_feed_polls_total`.
 
 The server saves its live version in its store and loads it again at each start. The install also
 keeps the input of the last passing `versions.put` in `/data/live-put.json`, and puts it again only

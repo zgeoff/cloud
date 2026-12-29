@@ -9,4 +9,8 @@ export const alloyPaths = {
 
   // the positions file of loki.source.file "pods", in the directory Alloy names after it
   podLogPositions: '/var/lib/alloy/loki.source.file.pods/positions.yml',
+
+  // the positions files of the readers that count atc's security events and the alert feed's polls
+  atcSecurityPositions: '/var/lib/alloy/loki.source.file.atc_security/positions.yml',
+  alertFeedPositions: '/var/lib/alloy/loki.source.file.alert_feed/positions.yml',
 };

@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
 import { alloyConfig } from './alloy-config.ts';
+import { buildAlertFeedPipeline } from './build-alert-feed-pipeline.ts';
 import { buildATCSecurityPipeline } from './build-atc-security-pipeline.ts';
 import { buildPodLogsPipeline } from './build-pod-logs-pipeline.ts';
 
-test("it tails every pod's log files from the node and the host journal into Loki, and counts the atc gateway's security events for Prometheus", () => {
-  expect(alloyConfig).toBe(`
+test("it tails every pod's log files from the node and the host journal into Loki, and counts the atc gateway's security events and the alert feed's polls for Prometheus", () => {
+  expect(alloyConfig).toStrictEqual(`
 discovery.kubernetes "pods" {
   role = "pod"
 }
-${buildPodLogsPipeline({ targets: 'discovery.kubernetes.pods.targets', podLogRoot: '/var/log/pods', positionsSeedFile: '/var/lib/alloy/pod-log-positions.yml', forwardTo: 'loki.write.default.receiver' })}${buildATCSecurityPipeline('/var/log/pods/atc_atc-gateway-*/atc-gateway/*.log')}
+${buildPodLogsPipeline({ targets: 'discovery.kubernetes.pods.targets', podLogRoot: '/var/log/pods', positionsSeedFile: '/var/lib/alloy/pod-log-positions.yml', forwardTo: 'loki.write.default.receiver' })}${buildATCSecurityPipeline('/var/log/pods/atc_atc-gateway-*/atc-gateway/*.log')}${buildAlertFeedPipeline('/var/log/pods/boxxy_boxxy-*/boxxy/*.log')}
 // the host's journal: impd (imp-host logs to journald), k3s, tailscaled and the rest
 // of the host, which no pod log covers
 loki.source.journal "host" {

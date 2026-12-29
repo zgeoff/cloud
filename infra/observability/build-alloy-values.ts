@@ -2,6 +2,7 @@ import type { Input } from '@pulumi/pulumi';
 import { alloyConfigKey } from './alloy-config-key.ts';
 import { alloyPaths } from './alloy-paths.ts';
 import { buildPodLogPositionsSeedScript } from './build-pod-log-positions-seed-script.ts';
+import { buildPositionsRepairScript } from './build-positions-repair-script.ts';
 
 export function buildAlloyValues(configMapName: Input<string>) {
   return {
@@ -17,7 +18,9 @@ export function buildAlloyValues(configMapName: Input<string>) {
           podLogRoot: alloyPaths.podLogs,
           seedFile: alloyPaths.podLogPositionsSeed,
           positionsFile: alloyPaths.podLogPositions,
-        })}exec /bin/alloy "$@"\n`,
+        })}${buildPositionsRepairScript(alloyPaths.atcSecurityPositions)}${buildPositionsRepairScript(
+          alloyPaths.alertFeedPositions,
+        )}exec /bin/alloy "$@"\n`,
         'alloy',
       ],
 

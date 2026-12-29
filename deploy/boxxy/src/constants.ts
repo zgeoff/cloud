@@ -3,6 +3,7 @@
 export const deploymentPlugins = [
   '@boxxy/github',
   '@boxxy/reporter-jsonl',
+  '@zgeoff/boxxy-alert-feed',
   '@zgeoff/boxxy-atc',
   '@zgeoff/boxxy-noslop',
   '@zgeoff/boxxy-paths',

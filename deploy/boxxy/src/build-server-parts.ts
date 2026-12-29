@@ -13,6 +13,7 @@ import { paths } from '@zgeoff/boxxy-paths/server';
 import { pepysFeed } from '@zgeoff/boxxy-pepys-feed/server';
 import { pepysSink } from '@zgeoff/boxxy-pepys/server';
 import type { Clock } from '@zgeoff/std';
+import { buildAlertFeedOff } from './build-alert-feed-off.ts';
 import type { InstallPaths } from './build-install-paths.ts';
 import { buildNoslopImpConfig } from './build-noslop-imp-config.ts';
 import { makeLivePutKeeper } from './make-live-put-keeper.ts';
@@ -102,6 +103,7 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
           return inputs.readToken();
         },
       }),
+      buildAlertFeedOff(),
       reporterJsonl({ path: inputs.paths.reports }),
       sinkJsonl({ path: inputs.paths.record }),
       ...(config.pepys.url === 'disabled'
