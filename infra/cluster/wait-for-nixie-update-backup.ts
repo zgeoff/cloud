@@ -34,7 +34,7 @@ export function waitForNixieUpdateBackup(inputs: NixieUpdateBackupInputs): Outpu
       },
       stdin: inputs.kubeconfig,
     }).apply(async (result) => {
-      await log.info(String(result.stdout));
+      await log.info(result.stdout);
 
       return namespace;
     }),
