@@ -216,7 +216,7 @@ echo old > /data/outgoing/nixie/nixie.db`);
 
   const restored = await ctx.runRestore();
 
-  expect(restored.stdout).toEndWith('a photo\n');
+  expect(restored.stdout).toEndWith('\na photo\n');
 
   await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
 });
