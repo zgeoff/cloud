@@ -69,9 +69,8 @@ home server, because Tailscale SSH answers on port 22 and ignores the key.
    snapshot of each dataset on the home server, as [Check it](#check-it) shows.
 
 The first send of each dataset is a full one. A send that the connection or its 3 hour limit cuts
-off leaves nothing on the home server, and the next run starts it again from the beginning. A run
-doesn't start a send over 10 GiB. To allow one, follow
-[Send more than the limit](#send-more-than-the-limit).
+off leaves nothing on the home server, and the next run starts it again from the beginning. To send
+more than the default limit, follow [Send more than the limit](#send-more-than-the-limit).
 
 ## Check it
 
@@ -100,9 +99,9 @@ later increment applies only to a copy that is as the last receive left it.
 
 ## Send more than the limit
 
-A run fails for a dataset whose send `zfs` estimates to be over 10 GiB, the option `maxSendGiB`, so
-that a surprise doesn't fill the home connection for days. Read the size in the log, and find out
-what grew before you raise the limit.
+If `zfs` estimates a send at over 40 GiB (`maxSendGiB`), the run fails for that dataset so that a
+surprise doesn't fill the home connection for days. Read the size in the log, and find out what grew
+before you raise the limit.
 
 To let one run send it, on `geoffcloud-ovh` set a higher limit in GiB, run the copy and take the
 limit away. The copy command returns when the run ends. The file is under `/run`, so a reboot
@@ -110,7 +109,7 @@ removes it too.
 
 ```bash
 mkdir -p /run/systemd/system/home-copy-sender.service.d &&
-printf '[Service]\nEnvironment=MAX_SEND_GIB=40\n' \
+printf '[Service]\nEnvironment=MAX_SEND_GIB=50\n' \
   > /run/systemd/system/home-copy-sender.service.d/one-run-send-limit.conf &&
 systemctl daemon-reload &&
 systemctl start home-copy-sender.service

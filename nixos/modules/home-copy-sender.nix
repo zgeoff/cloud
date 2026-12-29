@@ -105,7 +105,7 @@ in
 
     maxSendGiB = lib.mkOption {
       type = lib.types.ints.positive;
-      default = 10;
+      default = 40;
       description = "A dataset whose send zfs estimates to be larger than this is not sent.";
     };
 
