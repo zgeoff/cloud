@@ -19,11 +19,15 @@ host=nixie
 
 case "${1:-}" in
   copy)
-    mkdir -p -m 0700 "$outgoing"
+    mkdir -p "$outgoing"
+    chmod 0700 "$outgoing"
     # what a killed pod left; a folder this old belongs to no running backup
     find "$outgoing" -mindepth 1 -maxdepth 1 -mtime +0 -exec rm -rf {} +
     mkdir -m 0700 "$run"
-    nixie backup --to "$run/nixie" || { rm -rf "$run"; exit 1; }
+    nixie backup --to "$run/nixie" || {
+      rm -rf "$run"
+      exit 1
+    }
     ;;
   upload)
     trap 'rm -rf "$run"' EXIT
