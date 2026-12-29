@@ -138,7 +138,14 @@ export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unkno
 
       // each alert's generatorURL and Grafana's own links open from an imp or the PC by the host's
       // MagicDNS name
-      'grafana.ini': { server: { root_url: `${grafanaTailnetURL}/` } },
+      'grafana.ini': {
+        server: { root_url: `${grafanaTailnetURL}/` },
+
+        // In SQLite's default journal mode, each write locks readers out for three fsyncs, so on a
+        // busy disk API calls and rule evaluations fail with SQLITE_BUSY. The write-ahead log stops
+        // that, and the retries save the alert history that two writes at once would lose.
+        database: { wal: true, query_retries: 5 },
+      },
 
       // no Alertmanager datasource: Grafana's own alerting needs none; Grafana keeps a datasource
       // it once provisioned, so deleteDatasources removes that copy
