@@ -61,6 +61,15 @@ export const servicesRuleCases: readonly GrafanaRuleCase[] = [
         { series: 'probe_success{target="nixie-status"}', values: '0x40' },
       ],
     },
+    {
+      condition: 'the failing probe disappears and returns every three minutes',
+      series: [
+        {
+          series: 'probe_success{target="nixie-availability", instance="example:9115"}',
+          values: '0 0 0 stale _ _ 0 0 0 stale _ _ 0 0 0 stale _ _',
+        },
+      ],
+    },
     { condition: 'both probes are absent', series: [] },
   ].flatMap((outage): GrafanaRuleCase[] => [
     {

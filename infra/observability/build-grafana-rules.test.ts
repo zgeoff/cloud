@@ -44,6 +44,10 @@ test('it gives each daemon a rule, which reaches an agent only for a critical da
 });
 
 test('it leaves out the nixie rules when no readiness URL is set', () => {
+  const workload = buildGrafanaRules().find((rule) => rule.name === 'WorkloadUnavailable');
+
+  expect(workload?.query).not.toContain('nixie');
+
   expect(buildGrafanaRules().map((rule) => rule.name)).not.toIncludeAnyMembers([
     'NixieUnavailable',
     'NixieDegraded',

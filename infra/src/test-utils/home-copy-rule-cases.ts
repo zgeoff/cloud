@@ -8,7 +8,35 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
   {
     rule: 'HomeCopyStale',
     outcome: 'fires',
-    behaviour: 'fires for the one dataset whose last copy is over 36 hours old',
+    behaviour: 'fires once when a run misses all three datasets',
+    series: [
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="host-secrets"}',
+        values: '-130000x20',
+      },
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="imp-db-backups"}',
+        values: '-129900x20',
+      },
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="cluster-volumes"}',
+        values: '-129800x20',
+      },
+    ],
+    evalTime: '10m',
+    alerts: [
+      {
+        labels: cloud,
+        annotations: {
+          summary: 'the home copy failed or a dataset has no recorded success in 36 hours',
+        },
+      },
+    ],
+  },
+  {
+    rule: 'HomeCopyStale',
+    outcome: 'fires',
+    behaviour: 'fires when one dataset is overdue and two are current',
     series: [
       {
         series: 'home_copy_last_success_timestamp_seconds{dataset="host-secrets"}',
@@ -26,9 +54,42 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
     evalTime: '10m',
     alerts: [
       {
-        labels: { dataset: 'host-secrets', ...cloud },
+        labels: cloud,
         annotations: {
-          summary: 'the home server last got a new copy of host-secrets 1d 12h 16m 40s ago',
+          summary: 'the home copy failed or a dataset has no recorded success in 36 hours',
+        },
+      },
+    ],
+  },
+  {
+    rule: 'HomeCopyStale',
+    outcome: 'fires',
+    behaviour: 'keeps one alert after a failed sender resets before the deadline',
+    series: [
+      {
+        series:
+          'node_systemd_unit_state{job="node-exporter", name="home-copy-sender.service", state="failed"}',
+        values: '0 1x6 0x12',
+      },
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="host-secrets"}',
+        values: '0x20',
+      },
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="imp-db-backups"}',
+        values: '0x20',
+      },
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="cluster-volumes"}',
+        values: '0x20',
+      },
+    ],
+    evalTime: '10m',
+    alerts: [
+      {
+        labels: cloud,
+        annotations: {
+          summary: 'the home copy failed or a dataset has no recorded success in 36 hours',
         },
       },
     ],
@@ -36,8 +97,13 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
   {
     rule: 'HomeCopyStale',
     outcome: 'clears',
-    behaviour: 'stays quiet while every dataset is copied on time',
+    behaviour: 'clears after every dataset gets a fresh copy following the failure',
     series: [
+      {
+        series:
+          'node_systemd_unit_state{job="node-exporter", name="home-copy-sender.service", state="failed"}',
+        values: '1x6 0x12',
+      },
       {
         series: 'home_copy_last_success_timestamp_seconds{dataset="host-secrets"}',
         values: '0+60x20',
@@ -74,9 +140,9 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
     evalTime: '38h',
     alerts: [
       {
-        labels: { dataset: 'imp-db-backups', ...cloud },
+        labels: cloud,
         annotations: {
-          summary: 'the home server last got a new copy of imp-db-backups 1d 14h 0m 0s ago',
+          summary: 'the home copy failed or a dataset has no recorded success in 36 hours',
         },
       },
     ],
@@ -149,6 +215,33 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
     alerts: [],
   },
 
+  {
+    rule: 'HomeCopyDatabaseStale',
+    outcome: 'clears',
+    behaviour: 'leaves a failed database step to the same sender alert as the datasets',
+    series: [
+      { series: 'home_copy_database_last_success_timestamp_seconds', values: '-130000x20' },
+      {
+        series:
+          'node_systemd_unit_state{job="node-exporter", name="home-copy-sender.service", state="failed"}',
+        values: '1x20',
+      },
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="host-secrets"}',
+        values: '-30x20',
+      },
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="cluster-volumes"}',
+        values: '-10x20',
+      },
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="imp-db-backups"}',
+        values: '-20x20',
+      },
+    ],
+    evalTime: '10m',
+    alerts: [],
+  },
   {
     rule: 'HomeCopyDatabaseStale',
     outcome: 'fires',

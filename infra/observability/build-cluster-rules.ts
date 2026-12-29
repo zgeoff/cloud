@@ -1,6 +1,8 @@
 import { cloudflaredNames } from '../ingress/index.ts';
 import { defineRule } from './define-rule.ts';
+import { nixieProbeTargets } from './nixie-probe-targets.ts';
 import { prometheusJob } from './prometheus-job.ts';
+import { ruleEvaluationSeconds } from './rule-evaluation-seconds.ts';
 import type { WatchedRule } from './types.ts';
 import { volumeFillingQuery } from './volume-filling-query.ts';
 
@@ -30,8 +32,7 @@ const containerOOMKillsInDay = [0, 6, 12, 18]
   .map((hours) => `max_over_time((${containerOOMKill})[6h:15s] offset ${hours}h)`)
   .join(' or ');
 
-// The cluster's own faults: its workloads, CronJobs, volumes, certificates and scrape targets.
-export const clusterRules: readonly WatchedRule[] = [
+const clusterRules: readonly WatchedRule[] = [
   defineRule({
     name: 'CronJobStale',
     folder: 'cluster',
@@ -67,30 +68,6 @@ export const clusterRules: readonly WatchedRule[] = [
     logQuery: '{namespace="{{ $labels.namespace }}", pod=~"{{ $labels.cronjob }}-.*"}',
     clears: 'A run of the CronJob succeeds.',
     ownerIf: 'The fix needs a credential or a quota that only the owner holds.',
-  }),
-  defineRule({
-    name: 'WorkloadUnavailable',
-    folder: 'cluster',
-    query: [
-      'label_replace(kube_deployment_spec_replicas - kube_deployment_status_replicas_ready,',
-      '"workload", "$1", "deployment", "(.+)")',
-      'or label_replace(kube_statefulset_replicas - kube_statefulset_status_replicas_ready,',
-      '"workload", "$1", "statefulset", "(.+)")',
-    ].join(' '),
-    threshold: { op: '>', value: 0 },
-    for: '15m',
-    noData: 'ok',
-    acts: 'agent',
-    repo: 'zgeoff/cloud',
-    target: 'each Deployment and StatefulSet has every replica it wants ready within 15 minutes',
-    summary:
-      '{{ $labels.namespace }}/{{ $labels.workload }} has {{ $value }} fewer ready replica(s) than it wants',
-    impact: 'The service this workload runs is down or short of capacity.',
-    firstStep:
-      "Read the workload's pod events and its last container logs, such as a crash loop, a failed image pull or a failing readiness probe, and fix the cause.",
-    dashboard: 'General / Kubernetes / Compute Resources / Workload / CPU Usage',
-    logQuery: '{namespace="{{ $labels.namespace }}", pod=~"{{ $labels.workload }}-.*"}',
-    clears: 'Every replica the workload wants is ready.',
   }),
   defineRule({
     name: 'VolumeFillingUp',
@@ -233,3 +210,47 @@ export const clusterRules: readonly WatchedRule[] = [
     clears: '5 minutes pass with no scrape over its limit.',
   }),
 ];
+
+// The cluster's own faults: its workloads, CronJobs, volumes, certificates and scrape targets.
+export function buildClusterRules(watchNixie: boolean): readonly WatchedRule[] {
+  // NixieUnavailable covers both failed and missing probes. Keep reporting a replica
+  // deficit while the service still answers, or when the stack has no Nixie rule.
+  // Count the evaluation at both ends of the five-minute hold.
+  const probeWindowSeconds = 5 * 60 + ruleEvaluationSeconds;
+
+  const covered = watchNixie
+    ? [
+        'unless on (namespace, statefulset) (kube_statefulset_status_replicas_ready{namespace="nixie", statefulset="nixie"} == 0',
+        `unless on () max_over_time(probe_success{target="${nixieProbeTargets.availability}"}[${probeWindowSeconds}s]) == 1)`,
+      ]
+    : [];
+
+  return [
+    ...clusterRules,
+    defineRule({
+      name: 'WorkloadUnavailable',
+      folder: 'cluster',
+      query: [
+        'label_replace(kube_deployment_spec_replicas - kube_deployment_status_replicas_ready,',
+        '"workload", "$1", "deployment", "(.+)")',
+        'or label_replace(kube_statefulset_replicas - kube_statefulset_status_replicas_ready,',
+        '"workload", "$1", "statefulset", "(.+)")',
+        ...covered,
+      ].join(' '),
+      threshold: { op: '>', value: 0 },
+      for: '15m',
+      noData: 'ok',
+      acts: 'agent',
+      repo: 'zgeoff/cloud',
+      target: 'each Deployment and StatefulSet has every replica it wants ready within 15 minutes',
+      summary:
+        '{{ $labels.namespace }}/{{ $labels.workload }} has {{ $value }} fewer ready replica(s) than it wants',
+      impact: 'The service this workload runs is down or short of capacity.',
+      firstStep:
+        "Read the workload's pod events and its last container logs, such as a crash loop, a failed image pull or a failing readiness probe, and fix the cause.",
+      dashboard: 'General / Kubernetes / Compute Resources / Workload / CPU Usage',
+      logQuery: '{namespace="{{ $labels.namespace }}", pod=~"{{ $labels.workload }}-.*"}',
+      clears: 'Every replica the workload wants is ready.',
+    }),
+  ];
+}

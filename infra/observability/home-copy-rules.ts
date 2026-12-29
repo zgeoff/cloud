@@ -1,37 +1,47 @@
 import { topology } from '@zgeoff/cloud-topology';
 import { defineRule } from './define-rule.ts';
 import { toAgeSeconds } from './to-age-seconds.ts';
+import { toMissingAsZero } from './to-missing-as-zero.ts';
 import type { WatchedRule } from './types.ts';
 
 // a daily run at 03:30, and 12 hours for it to finish
-const staleAfterSeconds = 36 * 60 * 60;
+const staleHours = 36;
+const staleAfterSeconds = staleHours * 60 * 60;
 const logQuery = '{job="journal", unit="home-copy-sender.service"}';
 const runbook = 'docs/runbooks/home-copy.md';
 
-// Each query joins one branch per dataset or pool with or, because absent() answers only for the
-// series it names, so one that stops reporting would hide behind the others.
+// Check for each missing dataset before taking the oldest age. One sender copies all three.
+const copyTimes = topology.homeCopy.datasets
+  .map((dataset) =>
+    toMissingAsZero(`home_copy_last_success_timestamp_seconds{dataset="${dataset}"}`),
+  )
+  .join(' or ');
+
+// A host switch can clear the failed unit before the missed copy ages past its deadline.
+// Require a fresh copy after the failure, even if systemd has since forgotten it.
+const sender =
+  'node_systemd_unit_state{job="node-exporter", name="home-copy-sender.service", state="failed"}';
+
+const lastFailure = `max(max_over_time((timestamp(${sender}) and ${sender} == 1)[${staleHours}h:1m]))`;
+
 export const homeCopyRules: readonly WatchedRule[] = [
   defineRule({
     name: 'HomeCopyStale',
     folder: 'host',
-    query: topology.homeCopy.datasets
-      .map((dataset) =>
-        toAgeSeconds(`home_copy_last_success_timestamp_seconds{dataset="${dataset}"}`),
-      )
-      .join(' or '),
-    threshold: { op: '>', value: staleAfterSeconds },
+    query: `min(${copyTimes}) - (${lastFailure} or vector(time() - ${staleAfterSeconds}))`,
+    threshold: { op: '<', value: 0 },
     for: '5m',
     noData: 'alerting',
     acts: 'agent',
     repo: 'zgeoff/cloud',
-    target: 'each dataset is copied to the home server daily, so 36 hours is one missed copy',
-    summary:
-      'the home server last got a new copy of {{ $labels.dataset }} {{ humanizeDuration $value }} ago',
-    impact: "The home server's copy of the dataset, which a restore of the host reads, is old.",
-    firstStep: 'Read journalctl -u home-copy-sender on geoffcloud-ovh and fix why the copy fails.',
+    target: 'each dataset reaches home within 36 hours and after any sender failure',
+    summary: 'the home copy failed or a dataset has no recorded success in 36 hours',
+    impact: 'A restore from the home server can lose recent changes.',
+    firstStep:
+      'Check the database and dataset steps in journalctl -u home-copy-sender on geoffcloud-ovh.',
     dashboard: 'General / Node Exporter / Nodes / Disk I/O',
     logQuery,
-    clears: 'A copy of the dataset succeeds.',
+    clears: 'Every dataset has a recent copy after the last failure.',
     runbook,
   }),
   defineRule({
@@ -77,7 +87,12 @@ export const homeCopyRules: readonly WatchedRule[] = [
   defineRule({
     name: 'HomeCopyDatabaseStale',
     folder: 'host',
-    query: toAgeSeconds('home_copy_database_last_success_timestamp_seconds'),
+
+    // A failed sender already covers its database step until the next successful copy.
+    query: [
+      `0 * (min(${copyTimes}) < ${lastFailure})`,
+      `or max(${toAgeSeconds('home_copy_database_last_success_timestamp_seconds')})`,
+    ].join(' '),
     threshold: { op: '>', value: staleAfterSeconds },
     for: '5m',
     noData: 'alerting',
