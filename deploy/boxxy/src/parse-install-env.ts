@@ -152,7 +152,7 @@ export function parseInstallEnv(
         ? {
             alertFeed: {
               grafana: {
-                url: grafanaURL.replace(/\/$/u, ''),
+                url: new URL(grafanaURL).origin,
                 token: valueOf('BOXXY_ALERT_FEED_GRAFANA_TOKEN'),
               },
               boxxyToken: valueOf('BOXXY_ALERT_FEED_TOKEN'),

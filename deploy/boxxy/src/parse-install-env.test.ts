@@ -275,14 +275,14 @@ test('it reads the alert feed settings together', () => {
   const parsed = parseInstallEnv(
     buildMockInstallEnv('/data', {
       BOXXY_PORT: '8080',
-      BOXXY_ALERT_FEED_GRAFANA_URL: 'http://grafana.example.test:80/',
+      BOXXY_ALERT_FEED_GRAFANA_URL: 'http://grafana.example.test:8000/ ',
       BOXXY_ALERT_FEED_GRAFANA_TOKEN: 'grafana-viewer',
       BOXXY_ALERT_FEED_TOKEN: 'boxxy-feed',
     }),
   );
 
   expect(parsed.kind === 'ok' ? parsed.config.alertFeed : parsed).toStrictEqual({
-    grafana: { url: 'http://grafana.example.test:80', token: 'grafana-viewer' },
+    grafana: { url: 'http://grafana.example.test:8000', token: 'grafana-viewer' },
     boxxyToken: 'boxxy-feed',
   });
 });
