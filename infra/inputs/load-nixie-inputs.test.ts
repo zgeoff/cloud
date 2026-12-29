@@ -82,6 +82,7 @@ test.each([
   ['codeImage', undefined],
   ['computerImage', undefined],
   ['drawImage', undefined],
+  ['updateWithoutBackup', 'latest'],
 ] as const)('it rejects an invalid %s of %s', (key, value) => {
   const ctx = setupTest();
   const config = ctx.config;

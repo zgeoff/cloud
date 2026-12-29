@@ -72,6 +72,9 @@ interface NixieConfig {
   readonly codeImage: string;
   readonly computerImage: string;
   readonly drawImage: string;
+
+  // the one release that may replace the running nixie with no backup first
+  readonly updateWithoutBackup?: string | undefined;
 }
 
 // a nightly job that uploads the server's own backup, whole, to one restic repo in nixie's R2 bucket

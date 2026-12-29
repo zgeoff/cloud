@@ -12,7 +12,11 @@ import { createNixie } from './create-nixie.ts';
 // a held registration stands in for a sandbox image add, a roll or a write that has not finished
 async function setupTest() {
   const stub = buildStubResourceMocks(
-    ['command:local:Command::nixie-sandbox-images', 'kubernetes:apps/v1:StatefulSet::nixie'],
+    [
+      'command:local:Command::nixie-sandbox-images',
+      'command:local:Command::nixie-update-backup',
+      'kubernetes:apps/v1:StatefulSet::nixie',
+    ],
     {
       'kubernetes:core/v1:PersistentVolumeClaim::nixie-imported-data': {
         metadata: { name: 'nixie-data', namespace: 'nixie', uid: importedClaimUID },
@@ -95,6 +99,7 @@ test('it waits for the image check and gives the Job only its own token Secret',
   );
 
   ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
+  ctx.stub.releaseKey('command:local:Command::nixie-update-backup');
 
   await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
   await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
@@ -102,6 +107,29 @@ test('it waits for the image check and gives the Job only its own token Secret',
   expect(ctx.stub.registered).not.toContain(
     'kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data',
   );
+
+  ctx.stub.release();
+
+  await ctx.stub.whenRegistered('kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data');
+});
+
+test('it changes no nixie resource until the backup before an update ends', async () => {
+  const ctx = await setupTest();
+
+  ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
+
+  await ctx.stub.whenRegistered('command:local:Command::nixie-update-backup');
+
+  await ctx.stub.whenRegistered(
+    'kubernetes:rbac.authorization.k8s.io/v1:RoleBinding::nixie-verify',
+  );
+
+  expect(ctx.stub.registered).not.toIncludeAnyMembers([
+    'kubernetes:apps/v1:StatefulSet::nixie',
+    'kubernetes:core/v1:ConfigMap::nixie-config',
+    'kubernetes:core/v1:Secret::nixie-secrets',
+    'kubernetes:batch/v1:CronJob::nixie-store-backup',
+  ]);
 
   ctx.stub.release();
 

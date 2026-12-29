@@ -11,6 +11,7 @@ import { createNamespace } from '../shared/create-namespace.ts';
 import { egressAllows } from '../shared/egress-allows.ts';
 import { buildNixieSandboxImagesCommandArgs } from './build-nixie-sandbox-images-command-args.ts';
 import { buildNixieSandboxImagesPayload } from './build-nixie-sandbox-images-payload.ts';
+import { buildNixieUpdateBackupCommandArgs } from './build-nixie-update-backup-command-args.ts';
 import { buildNixieV2Args } from './build-nixie-v2-args.ts';
 import { buildNixieVerifyAccessArgs } from './build-nixie-verify-access-args.ts';
 import { nixieServicePortName } from './constants.ts';
@@ -79,9 +80,21 @@ export function createNixie(
     credential: inputs.backup.pullCredential,
   });
 
+  // The kit makes every nixie resource wait for this, so a failed backup leaves nixie as it runs. It
+  // waits for the images itself, so the copy is taken just before the roll.
+  const updateBackup = new Command(
+    'nixie-update-backup',
+    buildNixieUpdateBackupCommandArgs({
+      image: config.image,
+      updateWithoutBackup: config.updateWithoutBackup,
+      kubeconfig: shape.kubeconfig,
+    }),
+    { dependsOn: [sandboxImages] },
+  );
+
   const nixie = createNixieComponent(
     'nixie',
-    { ...args, dependsOn: [sandboxImages] },
+    { ...args, dependsOn: [sandboxImages, updateBackup] },
     {
       provider: cluster,
       transforms: [replaceNixieResources],

@@ -119,10 +119,10 @@ imp opts in to automatic merges for every release, majors and prereleases includ
 checks after the switch.
 
 The bot merges stable Nixie releases on green checks, including major releases and 0.x minor
-releases. Nixie copies its store before an upgrade. The bot adds the `migrations` label when the
-target release lists database migrations. The bot checks only that release, so the label leaves out
-migrations from skipped versions. The app keeps the version-based decision when only sandbox images
-change.
+releases. The apply [backs nixie up](../../runbooks/nixie.md#deploy-or-upgrade) before it changes
+nixie's image. The bot adds the `migrations` label when the target release lists database
+migrations. The bot checks only that release, so the label leaves out migrations from skipped
+versions. The app keeps the version-based decision when only sandbox images change.
 
 The app adds `auto-merge` by default for the files, Pepys and boxxy image group because the group
 pins a tested build by commit.

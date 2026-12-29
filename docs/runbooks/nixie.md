@@ -7,8 +7,8 @@ differs, stop and find out which volume holds the imported store. Never substitu
 ## Back up now
 
 The `nixie-store-backup` CronJob backs nixie up every night to the restic repository `nixie-store`
-in nixie's R2 bucket. To run it now, [load the helpers](#set-up-the-commands) and start a job from
-it.
+in nixie's R2 bucket. An apply that [changes nixie's image](#deploy-or-upgrade) runs it too. To run
+it now, [load the helpers](#set-up-the-commands) and start a job from it.
 
 First check with `nixie_kube get jobs` that no other backup runs, because each one starts by
 deleting `/data/outgoing`.
@@ -330,11 +330,38 @@ Check that the `nixie` token in impd can grant the secrets its sandboxes need. R
 
 For a routine release, let the
 [release bot](../architecture/deployment/release-pins.md#pull-requests-and-merge-checks) update the
-images and Pulumi kit together. Nixie copies its store before migrating. Leave scheduled backups
-running. You can deploy without a manual backup or trial restore.
+images and Pulumi kit together. Leave scheduled backups running. You can deploy without a manual
+backup or trial restore.
+
+When an apply changes nixie's image, the `nixie-update-backup` resource first runs the
+`nixie-store-backup` job and waits for the upload. It suspends the CronJob meanwhile, so no nightly
+run starts beside its job. An apply that keeps the image, and a first install, run no backup.
+
+If the backup fails, the apply fails and nixie stays on the version it runs. Read the job's log in
+the failed run, fix the cause, then rerun the failed jobs of the `Main` run. If an earlier backup
+job is stuck, delete it with `nixie_kube delete job <job_name>`. If someone cancels the run, the
+CronJob can stay suspended. The rerun resumes the CronJob. If you won't rerun, resume it yourself:
+
+```bash
+nixie_kube patch cronjob nixie-store-backup -p "'{\"spec\":{\"suspend\":false}}'"
+```
 
 If a rollout fails, read the [production apply run](prod-apply.md#read-a-run) and
 [check the deploy](#check-a-deploy). A Git revert cannot undo a migration.
+
+### Update a nixie that is down
+
+The backup needs a running nixie. To ship a fix for a nixie that is down, set `updateWithoutBackup`
+in stack config to the release that the fix pins, in the same PR:
+
+```yaml
+geoff-cloud:nixie:
+  updateWithoutBackup: <release>
+```
+
+Write the release as it appears in `image`, such as `1.2.3`. The apply then rolls that release out
+with no backup, so your newest copy is the last one uploaded. The apply backs nixie up again before
+a later release, and you can remove the setting at any time.
 
 ## Check a deploy
 
