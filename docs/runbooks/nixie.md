@@ -333,39 +333,13 @@ For a routine release, let the
 images and Pulumi kit together. Leave scheduled backups running. You can deploy without a manual
 backup or trial restore.
 
-When an apply changes nixie's image, it first runs the `nixie-store-backup` job and waits for the
-upload. It suspends the CronJob meanwhile, so no nightly run starts beside its job. An apply that
-keeps the image, and a first install, run no backup. A preview never shows the backup.
-
-If the backup fails, the apply fails and nixie stays on the version it runs. Read the job's log in
-the failed run, fix the cause, then rerun the failed jobs of the `Main` run. If an earlier backup
-job is stuck, delete it with `nixie_kube delete job <job_name>`.
-
-If someone cancels the run, the CronJob can stay suspended until the next apply, which resumes it.
-To resume it sooner:
-
-```bash
-nixie_kube patch cronjob nixie-store-backup --type=merge -p \
-  "'{\"metadata\":{\"annotations\":{\"geoff.cloud/suspended-for-update\":null}},\"spec\":{\"suspend\":false}}'"
-```
+When an apply changes nixie's image, it first runs the `nixie-store-backup` job and waits up to 10
+minutes for it. If the backup fails, the apply fails and nixie stays on the version it runs. Read
+the job's log in the failed run, then rerun the failed jobs of the `Main` run. A nixie that isn't
+ready is updated with no backup, so a fix for a broken one can roll out.
 
 If a rollout fails, read the [production apply run](prod-apply.md#read-a-run) and
 [check the deploy](#check-a-deploy). A Git revert cannot undo a migration.
-
-### Update a nixie that is down
-
-The backup needs a running nixie. To ship a fix for a nixie that is down, set `updateWithoutBackup`
-in stack config to the release that the fix pins. Set it in a PR of your own, merged before the
-release bump or after it fails, because the release bot's PR takes only its pin files:
-
-```yaml
-geoff-cloud:nixie:
-  updateWithoutBackup: <release>
-```
-
-Write the release as it appears in `image`, such as `1.2.3`. The apply then rolls that release out
-with no backup, so your newest copy is the last one uploaded. The apply backs nixie up again before
-a later release, and you can remove the setting at any time.
 
 ## Check a deploy
 

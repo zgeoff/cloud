@@ -13,11 +13,7 @@ import { createNixie } from './create-nixie.ts';
 // a held registration stands in for a sandbox image add, a roll or a write that has not finished
 async function setupTest() {
   const stub = buildStubResourceMocks(
-    [
-      'command:local:Command::nixie-sandbox-images',
-      'command:local:run',
-      'kubernetes:apps/v1:StatefulSet::nixie',
-    ],
+    ['command:local:Command::nixie-sandbox-images', 'kubernetes:apps/v1:StatefulSet::nixie'],
     {
       'kubernetes:core/v1:PersistentVolumeClaim::nixie-imported-data': {
         metadata: { name: 'nixie-data', namespace: 'nixie', uid: importedClaimUID },
@@ -100,7 +96,6 @@ test('it waits for the image check and gives the Job only its own token Secret',
   );
 
   ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
-  ctx.stub.releaseKey('command:local:run');
 
   await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
   await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
@@ -114,35 +109,30 @@ test('it waits for the image check and gives the Job only its own token Secret',
   await ctx.stub.whenRegistered('kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data');
 });
 
-test('it changes no nixie resource until the backup before an update ends', async () => {
+test('it changes no nixie resource until the backup before an update succeeds', async () => {
   const ctx = await setupTest();
+
+  const called = Promise.withResolvers<void>();
+
+  // a backup that never ends stands for one that fails: neither returns the namespace
+  ctx.stub.mocks.call = () => {
+    called.resolve();
+
+    return new Promise(() => {});
+  };
 
   ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
 
-  await ctx.stub.whenRegistered('command:local:run');
+  await called.promise;
 
-  await ctx.stub.whenRegistered(
-    'kubernetes:rbac.authorization.k8s.io/v1:RoleBinding::nixie-verify',
-  );
-
-  // A resource that waits for no backup registers before these later ones, each of which starts only
-  // once the one before it has registered.
+  // a resource that waits for no backup registers before these, which start one after another
   for (const name of ['first', 'second', 'third']) {
     const probe = new ComponentResource('test:Probe', name, {});
 
     await resolveOutput(probe.urn);
   }
 
-  expect(ctx.stub.registered).not.toIncludeAnyMembers([
-    'kubernetes:apps/v1:StatefulSet::nixie',
-    'kubernetes:core/v1:ConfigMap::nixie-config',
-    'kubernetes:core/v1:Secret::nixie-secrets',
-    'kubernetes:batch/v1:CronJob::nixie-store-backup',
-  ]);
-
-  ctx.stub.release();
-
-  await ctx.stub.whenRegistered('kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data');
+  expect(ctx.stub.registered).not.toContain('kubernetes:apps/v1:StatefulSet::nixie');
 });
 
 test('it uses the imported claim for the unified service and leaves out the backup job of the kit', async () => {

@@ -1,0 +1,96 @@
+// Backs nixie up from the nixie-store-backup CronJob before an apply changes its image, and exits 1
+// when the backup does not complete. The Pulumi program runs it with the kubeconfig on stdin and the
+// new image in NIXIE_UPDATE_IMAGE. See docs/runbooks/nixie.md.
+
+import { runProcess } from './run-process.ts';
+import type { Runner } from './run-process.ts';
+
+export interface BackUpNixieOptions {
+  readonly image: string;
+  readonly kubeconfig: string;
+  readonly run: Runner;
+  readonly nowMs: number;
+  readonly print: (text: string) => void;
+}
+
+export async function backUpNixieBeforeUpdate(
+  options: Readonly<BackUpNixieOptions>,
+): Promise<number> {
+  const kubectl = (args: readonly string[], timeoutMs?: number) =>
+    options.run(['kubectl', '--kubeconfig', '/dev/stdin', '--namespace', 'nixie', ...args], {
+      stdin: Buffer.from(options.kubeconfig),
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    });
+
+  const read = await kubectl([
+    'get',
+    'statefulset',
+    'nixie',
+    '--ignore-not-found',
+    '--output',
+    'jsonpath={.spec.template.spec.containers[0].image} {.status.readyReplicas}',
+  ]);
+
+  if (read.exitCode !== 0) {
+    options.print(`could not read nixie's StatefulSet: ${read.stderr.toString()}`);
+
+    return 1;
+  }
+
+  const [image = '', ready = ''] = read.stdout.toString().split(' ');
+
+  if (image === '' || image === options.image) {
+    options.print('no nixie backup: a first install, or the image does not change\n');
+
+    return 0;
+  }
+
+  // a nixie that is down can't make a copy, and this update is probably its fix
+  if (ready === '' || ready === '0') {
+    options.print('no nixie backup: nixie is not ready, so the update goes ahead without one\n');
+
+    return 0;
+  }
+
+  const job = `nixie-store-backup-update-${String(options.nowMs)}`;
+
+  const created = await kubectl(['create', 'job', '--from=cronjob/nixie-store-backup', job]);
+
+  const waited =
+    created.exitCode === 0
+      ? await kubectl(
+          ['wait', '--for=condition=Complete', '--timeout=10m', `job/${job}`],
+          11 * 60_000,
+        )
+      : created;
+
+  if (waited.exitCode === 0) {
+    options.print(`nixie backup ${job} uploaded\n`);
+
+    return 0;
+  }
+
+  for (const container of ['copy', 'upload']) {
+    const logs = await kubectl(['logs', `job/${job}`, '--container', container]);
+
+    options.print(`${logs.stdout.toString()}${logs.stderr.toString()}`);
+  }
+
+  options.print(
+    `${waited.stderr.toString()}the nixie backup ${job} failed, so nixie keeps ${image}\n`,
+  );
+
+  return 1;
+}
+
+if (import.meta.main) {
+  process.exitCode = await backUpNixieBeforeUpdate({
+    image: process.env['NIXIE_UPDATE_IMAGE'] ?? '',
+    kubeconfig: await Bun.stdin.text(),
+    run: runProcess,
+    nowMs: Date.now(),
+    print: (text) => {
+      process.stdout.write(text);
+    },
+  });
+}

@@ -18,10 +18,6 @@ const nixieConfigSchema = z.strictObject({
   codeImage: z.string(),
   computerImage: z.string(),
   drawImage: z.string(),
-  updateWithoutBackup: z
-    .string()
-    .regex(/^\d+\.\d+\.\d+$/u)
-    .optional(),
 });
 
 export function loadNixieInputs(

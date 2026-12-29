@@ -68,19 +68,7 @@ export function buildStubResourceMocks(
 
         return { id: `${args.name}-id`, state: { ...state, ...outputs[key] } };
       },
-
-      // a provider call is recorded and held under its token, and answers with its inputs
-      call: async (args: runtime.MockCallArgs) => {
-        const state = inputsSchema.parse(args.inputs);
-
-        inputs.set(args.token, state);
-
-        getStarted(args.token).resolve();
-
-        await gates.get(args.token)?.promise;
-
-        return { ...state, ...outputs[args.token] };
-      },
+      call: (args: runtime.MockCallArgs) => inputsSchema.parse(args.inputs),
     },
   };
 }
