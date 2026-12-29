@@ -27,7 +27,13 @@ export function buildPepysGarageSpec(inputs: PepysGarageSpecInputs) {
     serviceName: inputs.serviceName,
     selector: { matchLabels: garage.labels },
     template: {
-      metadata: { labels: garage.labels },
+      metadata: {
+        labels: garage.labels,
+
+        // During compaction S2 can send Garage 120 MB/s. After the initial burst,
+        // k3s limits all incoming traffic to Garage to 25 MB/s.
+        annotations: { 'kubernetes.io/ingress-bandwidth': '200M' },
+      },
       spec: {
         ...buildPepysPodSecurity(),
         volumes: [
