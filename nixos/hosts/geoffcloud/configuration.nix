@@ -248,10 +248,12 @@ in
     settings.IMP_API_HOST = topology.imp.apiHost;
     dnsApiTokenFile = "/var/lib/imp-host/secrets/dns-api-token";
     settings.IMP_DNS_PROVIDER = "cloudflare";
-    # Start eviction while a builder still fits above impd's reserve. Cluster storage growth
-    # checks the high threshold against the space left for guests after the new reservation.
-    settings.IMP_IMAGE_EVICT_HIGH_PERCENT = 79;
-    settings.IMP_IMAGE_EVICT_LOW_PERCENT = 64;
+    # A pass that finds tank/imp at the high mark or above removes unused images until it is at the
+    # low one or none is left. At 50%, about 100 of its 200 GiB are left for guests, whose disks and
+    # sleeps impd refuses near its reserve. Cluster storage growth checks that a builder still fits
+    # above that reserve at the high mark, in the space left for guests after the new reservation.
+    settings.IMP_IMAGE_EVICT_HIGH_PERCENT = 50;
+    settings.IMP_IMAGE_EVICT_LOW_PERCENT = 35;
     # imps are agent sandboxes: they must not reach the k3s pod and service ranges
     forwardDeny = [
       k3sPodCIDR
