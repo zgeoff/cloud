@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import invariant from 'tiny-invariant';
 import { buildMockSwitchCalls } from './src/test-utils/build-mock-switch-calls.ts';
 import { createStubImpHost } from './src/test-utils/create-stub-imp-host.ts';
 import { createStubNixosSsh } from './src/test-utils/create-stub-nixos-ssh.ts';
@@ -87,28 +86,21 @@ test('it fails and removes the imp when its command never ends', async () => {
     impz: 'new|rm) exit 0 ;; exec) exec sleep 60 ;;',
   });
 
-  // The command's limit of 30 s, cut to 1 s. A cut to 0.1 s ended the stand-in impz before it
-  // logged its call on a busy CI runner, and the limits on new and rm stay at 30 s for that reason.
-  const script = await Bun.file(ctx.script).text();
-
-  const quickScript = script.replace('timeout -k 5 30 impz exec ', 'timeout -k 5 1 impz exec ');
-
-  invariant(quickScript !== script, "the script's limit on impz exec changed its form");
-
-  const quick = join(ctx.tempDirectory, 'check-imp-start.sh');
-
-  await Bun.write(quick, quickScript);
-
-  await Bun.write(
-    join(ctx.tempDirectory, 'switch-target.sh'),
-    Bun.file(join(import.meta.dir, 'switch-target.sh')),
-  );
-
-  const result = await runBashScript({
-    ...ctx,
-    script: quick,
-    commands: [...ctx.commands, 'sleep'],
+  // Stands in for timeout's 30 s limit on the command, which it ends once impz has logged the call,
+  // with timeout's exit code 124. A real limit cut short ended impz before it logged on a busy runner.
+  createStubBin(ctx.stubDirectory, 'timeout', {
+    script: `#!/bin/bash
+if [[ "$1" == -k ]]; then shift 2; fi
+shift
+if [[ "$1 $2" != 'impz exec' ]]; then exec "$@"; fi
+"$@" &
+until grep -q '^exec ' '${join(ctx.stubDirectory, 'impz-calls')}'; do sleep 0.01; done
+kill "$!"
+exit 124
+`,
   });
+
+  const result = await runBashScript({ ...ctx, commands: [...ctx.commands, 'grep', 'sleep'] });
 
   expect(result).toStrictEqual({
     exitCode: 1,
