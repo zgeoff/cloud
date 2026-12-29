@@ -184,22 +184,25 @@ op read op://fleet/claude-setup-token-<slot>/credential |
 
 The server runs an atc daemon of its own, so its agent sessions keep running when every other
 machine is off. While `geoffcloud-ovh` is down, those sessions can't use 1Password Connect, pepys
-ingest or the stickybeak API. The daemon needs three files, and doesn't start without the first two.
-A reinstall loses them.
+ingest, the stickybeak API or Grafana. The daemon needs three files, and doesn't start without the
+first two. A reinstall loses them.
 
 1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
    `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with,
    `gh-read` and `gh-build`, which boxxy's agents use GitHub with, `files-upload`, which a session
    uploads files with, `op-connect`, which a session reads the `imp` vault with, `pepys-telemetry`,
-   which a session sends its logs to pepys with, and `stickybeak`, which a session calls the
-   stickybeak API with. A reinstall keeps them on `fast`. Add each missing one first, such as all of
-   them when `fast` is new, because impd refuses a token that names a secret it doesn't hold. For
-   `codex-chatgpt`, [sign Codex in](#sign-codex-in). For `files-upload`,
+   which a session sends its logs to pepys with, `stickybeak`, which a session calls the stickybeak
+   API with, and `grafana-mcp-agents`, which a boxxy bug build reads Grafana with. A reinstall keeps
+   them on `fast`. Add each missing one first, such as all of them when `fast` is new, because impd
+   refuses a token that names a secret it doesn't hold. For `codex-chatgpt`,
+   [sign Codex in](#sign-codex-in). For `files-upload`,
    [send the token to impd](./files.md#replace-the-copies-in-impd). Take the kind and host of the
    GitHub and Linear secrets, and the permissions of `gh-read` and `gh-build`, from
    [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts). Use the private key
    of the `zgeoff-agents-github-app` item as the value of `gh-read` and `gh-build`. For
-   `op-connect`, `pepys-telemetry` and `stickybeak`, run this on your machine:
+   `grafana-mcp-agents`, run step 2 of
+   [Give boxxy's bug builds access to Grafana](./observe.md#give-boxxys-bug-builds-access-to-grafana).
+   For `op-connect`, `pepys-telemetry` and `stickybeak`, run this on your machine:
 
    ```bash
    op read --no-newline op://cloud-deploy/onepassword-connect-token/credential |
@@ -232,7 +235,7 @@ A reinstall loses them.
    head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > gateway-token
    podman exec imp-host impz tokens remove atc-home || true
    podman exec imp-host impz tokens create atc-home --scope manage --imps 'harness-*' \
-     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build,op-connect,pepys-telemetry,stickybeak \
+     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build,grafana-mcp-agents,op-connect,pepys-telemetry,stickybeak \
      --human > imp-token
    ```
 

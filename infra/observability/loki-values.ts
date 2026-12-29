@@ -24,6 +24,10 @@ export const lokiValues = {
 
       // lets one push carry a restart's backlog instead of waiting out 429s at that rate
       ingestion_burst_size_mb: 64,
+
+      // Loki refuses a filtered search or a count that would read more. A 30-day search of every
+      // stream reads about 2.2 GB, and one ran Loki out of memory in December 2026
+      max_query_bytes_read: '500MB',
     },
     compactor: { retention_enabled: true, delete_request_store: 'filesystem' },
   },
@@ -31,6 +35,11 @@ export const lokiValues = {
     replicas: 1,
     persistence: { size: '20Gi' },
     resources: { requests: { cpu: '50m', memory: '128Mi' }, limits: { memory: '384Mi' } },
+
+    // Loki exempts a log read with no line filter from the limit on bytes, so the garbage collector
+    // works harder near the memory limit. Three 30-day searches at once then peaked at 280 MiB,
+    // where one ran Loki out of memory without it
+    extraEnv: [{ name: 'GOMEMLIMIT', value: '300MiB' }],
   },
   read: { replicas: 0 },
   write: { replicas: 0 },

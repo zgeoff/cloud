@@ -153,14 +153,16 @@ in
     };
   };
 
-  # The sessions' reads from 1Password Connect, their telemetry to pepys ingest and their calls to
-  # the stickybeak API, all on geoffcloud. The broker inside imp-host can't use the host's tailnet
-  # address, so it dials these relays on Podman's bridge, on the ports that geoffcloud's own have,
-  # and each one dials geoffcloud's relay for this server.
+  # The sessions' reads from 1Password Connect, their telemetry to pepys ingest, their calls to the
+  # stickybeak API and the bug builds' reads of Grafana, all on geoffcloud. The broker inside imp-host
+  # can't use the host's tailnet address, so it dials these relays on Podman's bridge, and each one
+  # dials geoffcloud's relay for this server. The first three have the ports of geoffcloud's own.
   services.bridge-relays =
     let
-      relay = name: remoteName: {
-        inherit (getHostPort name) port interface;
+      relay = name: remoteName: relayOnPort (getHostPort name).port remoteName;
+      relayOnPort = port: remoteName: {
+        inherit port;
+        interface = topology.podman.bridge;
         address = topology.podman.bridgeAddress;
         allowedSubnet = topology.podman.subnet;
         target = "${topology.tailnet.nodes.geoffcloud.address}:${toString (getHostPort remoteName).port}";
@@ -170,6 +172,7 @@ in
       onepassword-connect-relay = relay "onepassword-connect-relay" "onepassword-connect-home-relay";
       pepys-ingest-relay = relay "pepys-ingest-relay" "pepys-ingest-home-relay";
       stickybeak-relay = relay "stickybeak-relay" "stickybeak-home-relay";
+      grafana-mcp-agents-relay = relayOnPort topology.grafanaMCPAgents.homeServerRelayPort "grafana-mcp-agents-home-relay";
     };
 
   boot.zfs.extraPools = [ "bulk" ];
@@ -249,12 +252,14 @@ in
         ];
         claudeEnv = atcAgents.noArtifactEnv // atcAgents.uploadEnv;
         everySkill = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
+        boxxyAgents = atcAgents.buildBoxxyAgents {
+          inherit (atcAgents) claudeAuth claudeSettings;
+          inherit claudeProfiles claudeEnv;
+        };
       in
-      atcAgents.buildBoxxyAgents {
-        inherit (atcAgents) claudeAuth claudeSettings;
-        inherit claudeProfiles claudeEnv;
-      }
+      boxxyAgents
       // {
+        boxxy-build-bug = atcAgents.buildBoxxyBugAgent boxxyAgents.boxxy-build;
         claude = {
           auth = atcAgents.claudeAuth // {
             profiles = claudeProfiles;

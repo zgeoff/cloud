@@ -100,6 +100,14 @@ tailnet member could use it. The server refuses a request whose Host header does
 and the relay's port, so a web page open on home-pc can't reach it by pointing a DNS name of its own
 at the host.
 
+boxxy's bug builds on the home server read Grafana at `grafana.imp.internal`, through a second
+Grafana MCP server that serves nothing else. A relay on each server carries the requests, and the
+last one dials this server's own fixed ClusterIP. The server checks a bearer token on every request
+and has only the tools that read metrics, logs and alert history. It refuses a log query that names
+no particular stream, covers more than seven days or would read more than 200 MB, because every
+caller shares Loki's memory. Loki refuses any caller's filtered log search or count that would read
+more than 500 MB.
+
 stickybeak serves its API and its preview links at `stickybeak.geoff.cloud`. The API checks a bearer
 token, and a preview link checks no credential, so keep the hostname off the tunnels. Its ingress
 policy admits Traefik's pods to the API's port, and the shared tunnel's cloudflared to the webhook's

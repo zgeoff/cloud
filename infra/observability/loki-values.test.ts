@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { lokiValues } from './loki-values.ts';
 
-test('it runs Loki as one replica on the filesystem, keeping 30 days at a capped ingestion rate, with no canary, gateway or caches', () => {
+test('it runs Loki as one replica on the filesystem, keeping 30 days at a capped ingestion rate, refusing a query that reads over 500 MB and collecting garbage from 300 MiB, with no canary, gateway or caches', () => {
   expect(lokiValues).toStrictEqual({
     deploymentMode: 'SingleBinary',
     loki: {
@@ -23,6 +23,7 @@ test('it runs Loki as one replica on the filesystem, keeping 30 days at a capped
         retention_period: '720h',
         ingestion_rate_mb: 0.016,
         ingestion_burst_size_mb: 64,
+        max_query_bytes_read: '500MB',
       },
       compactor: { retention_enabled: true, delete_request_store: 'filesystem' },
     },
@@ -30,6 +31,7 @@ test('it runs Loki as one replica on the filesystem, keeping 30 days at a capped
       replicas: 1,
       persistence: { size: '20Gi' },
       resources: { requests: { cpu: '50m', memory: '128Mi' }, limits: { memory: '384Mi' } },
+      extraEnv: [{ name: 'GOMEMLIMIT', value: '300MiB' }],
     },
     read: { replicas: 0 },
     write: { replicas: 0 },

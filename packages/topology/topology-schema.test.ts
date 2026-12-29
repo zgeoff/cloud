@@ -61,6 +61,7 @@ test('it accepts a complete topology as given', () => {
       brokerHost: 'stickybeak.imp.internal',
     },
     grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
+    grafanaMCPAgents: { clusterIP: '10.43.0.83', port: 8000, homeServerRelayPort: 18_090 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -134,6 +135,7 @@ test('it rejects a key that the schema does not name', () => {
       brokerHost: 'stickybeak.imp.internal',
     },
     grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
+    grafanaMCPAgents: { clusterIP: '10.43.0.83', port: 8000, homeServerRelayPort: 18_090 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -207,6 +209,7 @@ test('it rejects a port outside 1 to 65535', () => {
       brokerHost: 'stickybeak.imp.internal',
     },
     grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
+    grafanaMCPAgents: { clusterIP: '10.43.0.83', port: 8000, homeServerRelayPort: 18_090 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -280,6 +283,7 @@ test('it rejects a tag without the tag: prefix', () => {
       brokerHost: 'stickybeak.imp.internal',
     },
     grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
+    grafanaMCPAgents: { clusterIP: '10.43.0.83', port: 8000, homeServerRelayPort: 18_090 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -353,6 +357,7 @@ test('it rejects a CIDR without its prefix length', () => {
       brokerHost: 'stickybeak.imp.internal',
     },
     grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
+    grafanaMCPAgents: { clusterIP: '10.43.0.83', port: 8000, homeServerRelayPort: 18_090 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -426,6 +431,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       brokerHost: 'stickybeak.imp.internal',
     },
     grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
+    grafanaMCPAgents: { clusterIP: '10.43.0.83', port: 8000, homeServerRelayPort: 18_090 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',

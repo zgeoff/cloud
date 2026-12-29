@@ -128,6 +128,16 @@
       "reason": "the owner's agents on home-pc reach Grafana's MCP server through this relay. The port asks for no token, and inet cloud_host admits home-pc's tailnet address alone"
     },
     {
+      "name": "grafana-mcp-agents-home-relay",
+      "kind": "host-port",
+      "protocol": "tcp",
+      "port": 18091,
+      "scope": "host",
+      "interface": "tailscale0",
+      "admission": true,
+      "reason": "boxxy's bug builds on the home server read Grafana through this relay, which inet cloud_host admits from the home server's tailnet address only. impd's broker adds the bearer token that their Grafana MCP server checks on every request"
+    },
+    {
       "name": "model-gateway-model",
       "kind": "host-port",
       "protocol": "tcp",

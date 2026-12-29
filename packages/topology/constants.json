@@ -87,6 +87,11 @@
     "clusterIP": "10.43.0.82",
     "port": 8000
   },
+  "grafanaMCPAgents": {
+    "clusterIP": "10.43.0.83",
+    "port": 8000,
+    "homeServerRelayPort": 18090
+  },
   "gitMirror": {
     "socket": "/run/git-mirror/rpc.sock",
     "address": "169.254.77.1",

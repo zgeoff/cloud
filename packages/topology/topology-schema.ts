@@ -102,6 +102,15 @@ export const topologySchema = z.strictObject({
   // the pinned ClusterIP and port of Grafana's MCP server, which the host's relay for home-pc dials
   grafanaMCP: z.strictObject({ clusterIP: z.ipv4(), port: portSchema }),
 
+  // the pinned ClusterIP and port of the Grafana MCP server for boxxy's bug builds, and the port of
+  // the relay on the home server's Podman bridge that impd's broker dials. The exposure registry
+  // describes geoffcloud alone, so the home server's port is here
+  grafanaMCPAgents: z.strictObject({
+    clusterIP: z.ipv4(),
+    port: portSchema,
+    homeServerRelayPort: portSchema,
+  }),
+
   // the git mirror service (docs/architecture/compute/git-clone-sources.md): its oRPC socket, the /32 on
   // imp-host's loopback and the port where git daemon serves imps, and the mountpoint of the
   // dataset that holds the mirrors
