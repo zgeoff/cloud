@@ -1,11 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { DependencyResource, output, runtime } from '@pulumi/pulumi';
+import { ComponentResource, DependencyResource, output, runtime } from '@pulumi/pulumi';
 import { z } from 'zod';
 import {
   buildMockNixieInputs,
   importedClaimUID,
 } from '../src/test-utils/build-mock-nixie-inputs.ts';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createClusterProvider } from './create-cluster-provider.ts';
 import { createNixie } from './create-nixie.ts';
 
@@ -106,6 +107,32 @@ test('it waits for the image check and gives the Job only its own token Secret',
   ctx.stub.release();
 
   await ctx.stub.whenRegistered('kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data');
+});
+
+test('it changes no nixie resource until the backup before an update succeeds', async () => {
+  const ctx = await setupTest();
+
+  const called = Promise.withResolvers<void>();
+
+  // a backup that never ends stands for one that fails: neither returns the namespace
+  ctx.stub.mocks.call = () => {
+    called.resolve();
+
+    return new Promise(() => {});
+  };
+
+  ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
+
+  await called.promise;
+
+  // a resource that waits for no backup registers before these, which start one after another
+  for (const name of ['first', 'second', 'third']) {
+    const probe = new ComponentResource('test:Probe', name, {});
+
+    await resolveOutput(probe.urn);
+  }
+
+  expect(ctx.stub.registered).not.toContain('kubernetes:apps/v1:StatefulSet::nixie');
 });
 
 test('it uses the imported claim for the unified service and leaves out the backup job of the kit', async () => {

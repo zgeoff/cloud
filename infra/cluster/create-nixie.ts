@@ -1,10 +1,10 @@
 import { NIXIE_PORT, createNixie as createNixieComponent } from '@heynixie/pulumi-k8s';
-import { Command } from '@pulumi/command/local';
+import { Command, runOutput } from '@pulumi/command/local';
 import type { Provider } from '@pulumi/kubernetes';
 import { Secret, ServiceAccount } from '@pulumi/kubernetes/core/v1';
 import { Role, RoleBinding } from '@pulumi/kubernetes/rbac/v1';
 import type { Output, Resource } from '@pulumi/pulumi';
-import { all } from '@pulumi/pulumi';
+import { all, log, runtime, unsecret } from '@pulumi/pulumi';
 import type { NixieInputs } from '../inputs/index.ts';
 import { createEgressAllow } from '../shared/create-egress-allow.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
@@ -79,9 +79,28 @@ export function createNixie(
     credential: inputs.backup.pullCredential,
   });
 
+  // A call in the program, so it runs at every up and reads the live image again after a failed one,
+  // where a resource would run only when its inputs change. Every nixie resource takes the namespace
+  // it returns, so none changes unless it succeeds.
+  const backedUpNamespace = runtime.isDryRun()
+    ? namespace
+    : unsecret(
+        all([namespace, sandboxImages.stdout]).apply(([name]) =>
+          runOutput({
+            command: 'bun ../scripts/back-up-nixie-before-update.ts',
+            environment: { NIXIE_UPDATE_IMAGE: config.image },
+            stdin: shape.kubeconfig,
+          }).apply(async (backup) => {
+            await log.info(backup.stdout);
+
+            return name;
+          }),
+        ),
+      );
+
   const nixie = createNixieComponent(
     'nixie',
-    { ...args, dependsOn: [sandboxImages] },
+    { ...args, namespace: backedUpNamespace, dependsOn: [sandboxImages] },
     {
       provider: cluster,
       transforms: [replaceNixieResources],
