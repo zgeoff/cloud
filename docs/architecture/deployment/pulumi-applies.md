@@ -68,8 +68,8 @@ replacement without `protect` would leave the old VM running in Onidel.
 
 pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. An object with a
 generated name gets a new name, so a workload can switch to the new object while the old one still
-exists. Set `deleteBeforeReplace` on an object with a fixed name, such as nixie's backup ConfigMap,
-or its replacement fails on the taken name.
+exists. Set `deleteBeforeReplace` on an object with a fixed name, such as nixie's backup Secret, or
+its replacement fails on the taken name.
 
 The job fails without deciding whether to apply when it cannot read the preview, when the preview
 reports an error, or when the plan has no step list, or has a step without an operation or without a

@@ -34,7 +34,7 @@ export function createNixieStoreBackupJob(
         AWS_DEFAULT_REGION: 'auto',
       },
     },
-    { provider: cluster },
+    { provider: cluster, deleteBeforeReplace: true },
   );
 
   const script = readFileSync(
