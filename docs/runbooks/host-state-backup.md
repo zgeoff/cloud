@@ -115,7 +115,15 @@ deploy can start a service that you stopped.
    done
    ```
 
-4. Copy the restored file over the live one with `cp`, with no `-p` or `-a`. The live file then
+4. Remove the live file's `-wal` and `-shm` files before you copy the restored database in.
+   Otherwise SQLite applies the old `-wal` file to the restored database as soon as the nightly
+   backup or the service opens it.
+
+   ```bash
+   rm -f <live_file>-wal <live_file>-shm
+   ```
+
+5. Copy the restored file over the live one with `cp`, with no `-p` or `-a`. The live file then
    keeps its owner and mode.
 
    ```bash
@@ -130,13 +138,6 @@ deploy can start a service that you stopped.
 
    ```bash
    chown model-gateway:model-gateway /var/lib/model-gateway/*.json
-   ```
-
-5. Remove the live file's `-wal` and `-shm` files. SQLite would apply an old `-wal` file to the
-   restored database.
-
-   ```bash
-   rm -f <live_file>-wal <live_file>-shm
    ```
 
 6. A restore brings back every access that was removed since the snapshot. For `pepys-auth`, close
