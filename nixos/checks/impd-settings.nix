@@ -97,15 +97,15 @@ let
       '';
     }
     {
-      title = "it hands impd both image eviction marks, 60 and 45 percent";
+      title = "it hands impd both image eviction marks, 50 and 35 percent";
       script = ''
         assert_equal ${toString (builtins.length envScripts)} 1
         settings=$(sed -n 's|^export IMP_SETTINGS=\(/nix/store/[a-z0-9]\{32\}-imp-host-settings\.env\)$|\1|p' ${lib.head envScripts})
         grep '^IMP_IMAGE_EVICT_' "$settings" | sort > actual
 
         diff -u - actual <<'EOF'
-        IMP_IMAGE_EVICT_HIGH_PERCENT=60
-        IMP_IMAGE_EVICT_LOW_PERCENT=45
+        IMP_IMAGE_EVICT_HIGH_PERCENT=50
+        IMP_IMAGE_EVICT_LOW_PERCENT=35
         EOF
       '';
     }
