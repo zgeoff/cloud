@@ -89,7 +89,15 @@ deploy can start a service that you stopped.
 
    Expect a folder per source under `/run/host-state-restore/run/restic-backups-host-state/state`.
 
-2. Stop the service that owns the database. Before you stop the model gateway, note how many
+2. Stop the backup timer, because a backup that has the database open during the restore can write
+   the old data back into it. Wait until the second command stops printing `activating`.
+
+   ```bash
+   systemctl stop restic-backups-host-state.timer
+   systemctl is-active restic-backups-host-state.service
+   ```
+
+   Then stop the service that owns the database. Before you stop the model gateway, note how many
    replicas nixie has, with `k3s kubectl -n nixie get statefulset/nixie`. If it has any, wait until
    nixie is idle, then scale it to zero with
    `k3s kubectl -n nixie scale statefulset/nixie --replicas=0`, so no model call runs against the
@@ -152,7 +160,8 @@ deploy can start a service that you stopped.
    `pepys.geoff.cloud` from outside the tailnet to get a Cloudflare error.
 
 7. Start the service again, with `systemctl start` or `--replicas=1`. Expect it to start and to show
-   a record you know.
+   a record you know. Then start the backup timer again with
+   `systemctl start restic-backups-host-state.timer`.
 8. The tailnet reaches Grafana and Pepys as soon as they start, so remove the old access before you
    do anything else:
    - For `grafana`, delete each service account token that was revoked since the snapshot.
