@@ -587,7 +587,8 @@ pkgs.testers.runNixOSTest {
 
 
     with subtest("it refuses a send over the size limit, and names the size"):
-        assert "MAX_SEND_GIB=10" in source.succeed("systemctl show -p Environment --value home-copy-sender.service")
+        environment = source.succeed("systemctl show -p Environment --value home-copy-sender.service")
+        assert "MAX_SEND_GIB=40" in environment.split()
         before = all_copies()
         override("MAX_SEND_GIB=0")
 
