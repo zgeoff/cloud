@@ -77,7 +77,7 @@ export async function backUpNixieBeforeUpdate(
   }
 
   options.print(
-    `${waited.stderr.toString()}the nixie backup ${job} failed, so nixie keeps ${image}\n`,
+    `${waited.stderr.toString()}the nixie backup ${job} failed, so nixie keeps ${image}; rerun the failed jobs to retry\n`,
   );
 
   return 1;
