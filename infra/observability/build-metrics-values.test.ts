@@ -91,7 +91,10 @@ test("it switches off the chart's alerting rule groups and Alertmanager, drops t
       additionalDataSources: [
         { name: 'Loki', type: 'loki', url: 'http://loki.observability.svc:3100', access: 'proxy' },
       ],
-      'grafana.ini': { server: { root_url: 'http://100.69.47.33:30300/' } },
+      'grafana.ini': {
+        server: { root_url: 'http://100.69.47.33:30300/' },
+        database: { wal: true, query_retries: 5 },
+      },
       sidecar: { datasources: { alertmanager: { enabled: false } } },
       deleteDatasources: [{ name: 'Alertmanager', orgId: 1 }],
     },
