@@ -62,7 +62,7 @@ event to file work from it.
 The install serves the `alert-firing` event of `@zgeoff/boxxy-alert-feed` with a feed that never
 reads Grafana, so no alert files an item. hq's deployment declares a source on that event, and the
 server refuses a version whose source listens for an event that no feed serves. The cluster's Alloy
-already counts the feed's `alert feed: read Grafana` lines from boxxy's container logs, as
+counts the feed's `alert feed: read Grafana` lines from boxxy's container logs, as
 `loki_process_custom_boxxy_alert_feed_polls_total`.
 
 The server saves its live version in its store and loads it again at each start. The install also
