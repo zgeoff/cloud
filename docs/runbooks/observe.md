@@ -107,14 +107,25 @@ boxxy's bug builds read Grafana through the `grafana-mcp-agents` server, which a
 broker adds the copy to each request. Get the owner's approval before you start. Change that impd by
 hand, because Pulumi doesn't manage it.
 
-1. Check that the server is applied and both hosts are switched. On the home server, run the command
-   below. Expect `401`, which shows that the relays reach the server and that it asks for a token.
+1. When the vault item is missing, make it before any preview or apply, because both read it:
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' -X POST http://10.88.0.1:18090/mcp
+   (set -o pipefail
+     openssl rand -hex 32 |
+       jq -R '{title: "grafana-mcp-agents", category: "API_CREDENTIAL",
+         fields: [{id: "credential", label: "credential", type: "CONCEALED", value: .}]}' |
+       op item create --vault cloud-deploy - > /dev/null)
    ```
 
-2. On your machine, send the token to impd. To rotate the token, do steps 1 and 2 of
+2. Check that the server is applied and both hosts are switched. On the home server, run the command
+   below. It runs in `imp-host`, because the firewall drops a request to the relay from the server
+   itself. Expect `401`, which shows that the relays reach the server and that it asks for a token.
+
+   ```bash
+   podman exec imp-host curl -s -m 10 -o /dev/null -w '%{http_code}\n' -X POST http://10.88.0.1:18090/mcp
+   ```
+
+3. On your machine, send the token to impd. To rotate the token, do steps 1 and 2 of
    [Apply by hand](./prod-apply.md#apply-by-hand) before you change the vault item, because the
    drift check reads the token from the vault. Change the item, do the rest of the apply, then run
    this with `--replace` added to the `impz` command. Bug builds can't read Grafana between the
@@ -127,7 +138,7 @@ hand, because Pulumi doesn't manage it.
        --header authorization --scheme bearer --upstream http://10.88.0.1:18090
    ```
 
-3. On the home server, let the atc daemon grant the secret. The command replaces the token's whole
+4. On the home server, let the atc daemon grant the secret. The command replaces the token's whole
    list, and a secret that you leave off loses its grants. Run
    `podman exec imp-host impz tokens list --human` first, and add any secret that `atc-home` has and
    this list lacks. Skip this step when you rotate the token.
@@ -137,12 +148,12 @@ hand, because Pulumi doesn't manage it.
      --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build,grafana-mcp-agents,op-connect,pepys-telemetry,stickybeak
    ```
 
-4. Start a session with the `boxxy-build-bug` agent on the home server, and have it read a metric, a
-   log line and an alert's history. Expect all three to succeed. A session of any other agent gets
-   no grant, so its request to `grafana.imp.internal` fails.
+5. Check that hq's bug build recipe names the `boxxy-build-bug` agent. Then have one boxxy bug build
+   read a metric, a log line and an alert's history. Expect all three to succeed. A session of any
+   other agent gets no grant, so its request to `grafana.imp.internal` fails.
 
 To take the access away, first point hq's bug build recipe back at `boxxy-build`, because a bug
-build can't start without the grant. Then run the command in step 3 without `grafana-mcp-agents`,
+build can't start without the grant. Then run the command in step 4 without `grafana-mcp-agents`,
 and run `podman exec imp-host impz secrets remove grafana-mcp-agents` on the home server.
 
 ## Mint, rotate or recover the stu watcher's Grafana token

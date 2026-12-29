@@ -200,7 +200,7 @@ first two. A reinstall loses them.
    GitHub and Linear secrets, and the permissions of `gh-read` and `gh-build`, from
    [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts). Use the private key
    of the `zgeoff-agents-github-app` item as the value of `gh-read` and `gh-build`. For
-   `grafana-mcp-agents`, run step 2 of
+   `grafana-mcp-agents`, run step 3 of
    [Give boxxy's bug builds access to Grafana](./observe.md#give-boxxys-bug-builds-access-to-grafana).
    For `op-connect`, `pepys-telemetry` and `stickybeak`, run this on your machine:
 

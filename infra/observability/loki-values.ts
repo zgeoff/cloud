@@ -36,9 +36,9 @@ export const lokiValues = {
     persistence: { size: '20Gi' },
     resources: { requests: { cpu: '50m', memory: '128Mi' }, limits: { memory: '384Mi' } },
 
-    // Loki exempts a log read with no line filter from the limit on bytes, so the garbage collector
-    // works harder near the memory limit. Three 30-day searches at once then peaked at 280 MiB,
-    // where one ran Loki out of memory without it
+    // Loki exempts a log read with no filter from the limit on bytes, so the garbage collector works
+    // harder near the memory limit. Three 30-day searches at once then peaked at 280 MiB, where one
+    // ran Loki out of memory without it
     extraEnv: [{ name: 'GOMEMLIMIT', value: '300MiB' }],
   },
   read: { replicas: 0 },

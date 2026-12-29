@@ -102,8 +102,8 @@ at the host.
 
 boxxy's bug builds on the home server read Grafana at `grafana.imp.internal`, through a second
 Grafana MCP server that serves nothing else. The requests pass through a relay on each host, and
-geoffcloud-ovh's relay dials this server's own fixed ClusterIP. The server checks a bearer token on
-every request and has only the tools that read metrics, logs and alert history.
+geoffcloud-ovh's relay dials this server's own fixed ClusterIP. See
+[Owner and service access](./identity-and-credentials.md#owner-and-service-access) for its token.
 
 stickybeak serves its API and its preview links at `stickybeak.geoff.cloud`. The API checks a bearer
 token, and a preview link checks no credential, so keep the hostname off the tunnels. Its ingress
