@@ -315,58 +315,14 @@ test('it locks the imp commit with the github token by name, never in an argv', 
 });
 
 test.each([
+  { scenario: 'patch without history', target: undefined, labels: 'update:patch,auto-merge' },
+  { scenario: 'clean patch', target: [], labels: 'update:patch,auto-merge' },
   {
-    scenario: 'clean',
-    between: [],
-    target: [],
-    since: 'v0.185.1',
-    labels: 'update:patch,auto-merge',
-  },
-  {
-    scenario: 'stale intervening commit',
-    between: [],
-    intermediateCommit: 'b'.repeat(40),
-    target: [],
-    since: 'v0.185.1',
-    labels: 'update:patch,unverified-history,needs-review',
-  },
-  {
-    scenario: 'missing intervening asset',
-    between: [],
-    missingAsset: true,
-    target: [],
-    since: 'v0.185.1',
-    labels: 'update:patch,unverified-history,needs-review',
-  },
-  {
-    scenario: 'intervening migration',
-    between: [{ owner: 'store', name: 'index' }],
-    target: [],
-    since: 'v0.185.1',
-    labels: 'update:patch,migrations,auto-merge',
-  },
-  {
-    scenario: 'target migration',
-    between: [],
+    scenario: 'patch with migrations',
     target: [{ owner: 'store', name: 'index' }],
-    since: 'v0.185.1',
     labels: 'update:patch,migrations,auto-merge',
   },
-  {
-    scenario: 'missing migration data',
-    between: [],
-    target: undefined,
-    since: 'v0.185.1',
-    labels: 'update:patch,unverified-history,needs-review',
-  },
-  {
-    scenario: 'unaccounted history',
-    between: [],
-    target: [],
-    since: null,
-    labels: 'update:patch,unverified-history,needs-review',
-  },
-])('it labels a $scenario nixie patch', async (scenario) => {
+])('it labels a nixie $scenario for automatic merge using only the target', async (scenario) => {
   const ctx = await setupTest();
 
   const names = ['nixie', 'nixie-code', 'nixie-computer', 'nixie-render'];
@@ -401,16 +357,13 @@ test.each([
           tag,
           commit,
           images,
-          since: previous,
+          since: migrations === undefined ? undefined : previous,
           migrations,
           settings: { asset: 'config.schema.json', added: [], removed: [] },
         }),
       },
     };
   };
-
-  const intermediate = buildRelease('0.185.1', 'v0.185.0', scenario.between);
-  const assets = scenario.missingAsset === true ? {} : intermediate.assets;
 
   const stack = `config:
   geoff-cloud:nixie:
@@ -436,11 +389,7 @@ test.each([
     }),
     buildStubReleaseGH({
       releases: {
-        'zgeoff/nixie': [
-          buildRelease('0.185.2', scenario.since, scenario.target),
-          { ...intermediate, assets, commit: scenario.intermediateCommit ?? intermediate.commit },
-          { tag: 'v0.185.0' },
-        ],
+        'zgeoff/nixie': [buildRelease('0.185.2', 'v0.185.1', scenario.target)],
       },
     }),
     buildRealProgramHandler(['git'], checkout.env),
@@ -497,6 +446,10 @@ test.each([
       commit: 'a'.repeat(40),
     },
   });
+
+  expect(
+    stub.calls.filter((call) => call.argv[1] === 'release').map((call) => call.argv.slice(2, 4)),
+  ).toStrictEqual([['download', 'v0.185.2']]);
 
   expect(manifest).toContain('"@heynixie/pulumi-k8s": "0.185.2"');
 
@@ -887,7 +840,7 @@ test('it refuses a bump line without a pinned version', async () => {
   expect(stub.calls).toStrictEqual([]);
 });
 
-test('it fails without a pull request when the release list misses the pinned release', async () => {
+test('it refuses a missing nixie target release', async () => {
   const ctx = await setupTest();
 
   const stub = buildStubRunner(
@@ -905,14 +858,9 @@ test('it fails without a pull request when the release list misses the pinned re
 
   expect(status).toBe(1);
   expect(ctx.printOut.mock.calls).toStrictEqual([]);
-
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    [
-      'the latest 30 nixie releases do not reach the pinned v0.5.0, so the releases between go unread\n',
-    ],
-  ]);
+  expect(ctx.printErr.mock.calls).toStrictEqual([['release not found\n']]);
 
   expect(stub.calls.map((call) => call.argv.join(' '))).toStrictEqual([
-    'gh release list -R zgeoff/nixie --exclude-drafts --exclude-pre-releases --limit 30 --json tagName',
+    'gh release download v0.7.2 -R zgeoff/nixie -p release.json -O -',
   ]);
 });

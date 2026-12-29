@@ -7,21 +7,8 @@ import { getReleaseRecord } from '../src/test-utils/get-release-record.ts';
 import { network } from '../src/test-utils/network.ts';
 import { readReleaseValues } from './read-release-values.ts';
 
-test.each([
-  { message: 'no assets match the file pattern', lastTag: 'v0.185.2', error: 'release not found' },
-  { message: 'HTTP 503', lastTag: 'v0.185.1', error: 'HTTP 503' },
-])('it reports the download failure at $lastTag after $message', async (scenario) => {
-  const stub = buildStubRunner(
-    (call) =>
-      call.argv[2] === 'download' && call.argv[3] === 'v0.185.1'
-        ? { exitCode: 1, stderr: scenario.message }
-        : undefined,
-    buildStubReleaseGH({
-      releases: {
-        'zgeoff/nixie': [{ tag: 'v0.185.2' }, { tag: 'v0.185.1' }, { tag: 'v0.185.0' }],
-      },
-    }),
-  );
+test('it reports a download failure for the selected nixie release', async () => {
+  const stub = buildStubRunner(() => ({ exitCode: 1, stderr: 'HTTP 503' }));
 
   const read = await readReleaseValues({
     record: getReleaseRecord('nixie'),
@@ -30,8 +17,26 @@ test.each([
     run: stub.run,
   });
 
-  expect(read).toStrictEqual(new Error(scenario.error));
-  expect(stub.calls.at(-1)?.argv).toContain(scenario.lastTag);
+  expect({ read, calls: stub.calls.map((call) => call.argv.join(' ')) }).toStrictEqual({
+    read: new Error('HTTP 503'),
+    calls: ['gh release download v0.185.2 -R zgeoff/nixie -p release.json -O -'],
+  });
+});
+
+test('it rejects a malformed nixie manifest before looking up the images', async () => {
+  const stub = buildStubRunner(() => ({ exitCode: 0, stdout: '{}' }));
+
+  const read = await readReleaseValues({
+    record: getReleaseRecord('nixie'),
+    version: '0.185.2',
+    pinned: ['0.185.0'],
+    run: stub.run,
+  });
+
+  expect({ read, calls: stub.calls.length }).toStrictEqual({
+    read: new Error('invalid nixie release.json for v0.185.2'),
+    calls: 1,
+  });
 });
 
 test('it reads an atc release SHA256SUMS for a sums source', async () => {

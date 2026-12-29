@@ -41,19 +41,6 @@ test('it gives a minor release of a 0.x dependency as the reason', () => {
   );
 });
 
-test('it explains a history hold without blaming the nixie version', () => {
-  expect(
-    renderBumpBody({
-      record: getReleaseRecord('nixie'),
-      version: '0.9.0',
-      pinned: ['0.8.0'],
-      labels: ['update:minor', 'unverified-history', 'needs-review'],
-    }),
-  ).toBe(
-    'Bumps nixie to [0.9.0](https://github.com/zgeoff/nixie/releases/tag/v0.9.0). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie v2 images and Pulumi kit | 0.8.0 | 0.9.0 |\n\nIt waits for review because the release history is incomplete or inconsistent.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). The deployment checks nixie with its doctor.\n',
-  );
-});
-
 test('it merges a bump with changed sandbox images on its own and explains the image check', () => {
   expect(
     renderBumpBody({

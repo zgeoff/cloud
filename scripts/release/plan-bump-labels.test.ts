@@ -111,9 +111,9 @@ test('it holds a 0.x minor update for review when the record merges only majors'
 });
 
 test('it holds a flagged major update for review even when the record merges majors', () => {
-  expect(
-    planBumpLabels('1.0.0', ['0.9.4'], ['unverified-history'], { mergeMajors: true }),
-  ).toStrictEqual(['update:major', 'unverified-history', 'needs-review']);
+  expect(planBumpLabels('1.0.0', ['0.9.4'], ['unknown-flag'], { mergeMajors: true })).toStrictEqual(
+    ['update:major', 'unknown-flag', 'needs-review'],
+  );
 });
 
 test.each([
