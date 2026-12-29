@@ -11,7 +11,6 @@ import { createNamespace } from '../shared/create-namespace.ts';
 import { egressAllows } from '../shared/egress-allows.ts';
 import { buildNixieSandboxImagesCommandArgs } from './build-nixie-sandbox-images-command-args.ts';
 import { buildNixieSandboxImagesPayload } from './build-nixie-sandbox-images-payload.ts';
-import { buildNixieUpdateBackupCommandArgs } from './build-nixie-update-backup-command-args.ts';
 import { buildNixieV2Args } from './build-nixie-v2-args.ts';
 import { buildNixieVerifyAccessArgs } from './build-nixie-verify-access-args.ts';
 import { nixieServicePortName } from './constants.ts';
@@ -22,6 +21,7 @@ import { createNixieStoreBackupJob } from './create-nixie-store-backup-job.ts';
 import { createNixieV2Target } from './create-nixie-v2-target.ts';
 import { makeNixieOwnerTransform } from './make-nixie-owner-transform.ts';
 import { replaceNixieResources } from './replace-nixie-resources.ts';
+import { waitForNixieUpdateBackup } from './wait-for-nixie-update-backup.ts';
 
 interface NixieClusterShape {
   readonly modelGuest: Resource;
@@ -80,21 +80,18 @@ export function createNixie(
     credential: inputs.backup.pullCredential,
   });
 
-  // The kit makes every nixie resource wait for this, so a failed backup leaves nixie as it runs. It
-  // waits for the images itself, so the copy is taken just before the roll.
-  const updateBackup = new Command(
-    'nixie-update-backup',
-    buildNixieUpdateBackupCommandArgs({
-      image: config.image,
-      updateWithoutBackup: config.updateWithoutBackup,
-      kubeconfig: shape.kubeconfig,
-    }),
-    { dependsOn: [sandboxImages] },
-  );
+  // every nixie resource takes this namespace, so a failed backup leaves nixie as it runs
+  const backedUpNamespace = waitForNixieUpdateBackup({
+    namespace,
+    after: sandboxImages.stdout,
+    image: config.image,
+    updateWithoutBackup: config.updateWithoutBackup,
+    kubeconfig: shape.kubeconfig,
+  });
 
   const nixie = createNixieComponent(
     'nixie',
-    { ...args, dependsOn: [sandboxImages, updateBackup] },
+    { ...args, namespace: backedUpNamespace, dependsOn: [sandboxImages] },
     {
       provider: cluster,
       transforms: [replaceNixieResources],

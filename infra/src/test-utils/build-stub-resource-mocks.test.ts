@@ -192,3 +192,15 @@ test('it records the transforms that each registration carried', async () => {
     ]),
   );
 });
+
+test('it records a provider call under its token and answers with its inputs and given outputs', async () => {
+  const stub = buildStubResourceMocks([], { 'command:local:run': { stdout: 'done' } });
+
+  const result = await stub.mocks.call({
+    token: 'command:local:run',
+    inputs: { command: 'true' },
+  });
+
+  expect(result).toStrictEqual({ command: 'true', stdout: 'done' });
+  expect(stub.inputs).toStrictEqual(new Map([['command:local:run', { command: 'true' }]]));
+});

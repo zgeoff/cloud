@@ -63,6 +63,7 @@ test('it suspends the CronJob, runs one backup from it, and resumes it', async (
   expect(exitCode).toBe(0);
 
   expect(runner.calls.map((call) => call.argv.slice(3, 5).join(' '))).toStrictEqual([
+    'get cronjob',
     'get statefulset',
     'get cronjob',
     'patch cronjob',
@@ -102,7 +103,7 @@ test.each([
     calls: runner.calls.map((call) => call.argv.slice(3, 5).join(' ')),
   }).toStrictEqual({
     exitCode: 0,
-    calls: ['get statefulset'],
+    calls: ['get cronjob', 'get statefulset'],
   });
 });
 
@@ -122,7 +123,7 @@ test('it makes its Job only once the nightly Job ends', async () => {
 
   expect(exitCode).toBe(0);
 
-  expect(runner.calls.map((call) => call.argv.slice(3, 5).join(' ')).slice(3, 6)).toStrictEqual([
+  expect(runner.calls.map((call) => call.argv.slice(3, 5).join(' ')).slice(4, 7)).toStrictEqual([
     'get jobs',
     'get jobs',
     'create job',
@@ -218,6 +219,27 @@ test('it lifts a suspension that an interrupted run left', async () => {
   });
 
   await ctx.run(buildStubRunner(kubectl.handler));
+
+  expect(kubectl.cronJob()).toStrictEqual({ suspend: false, annotations: {} });
+});
+
+test.each([
+  ['an unchanged image', 'ghcr.io/zgeoff/nixie:2.0.0@sha256:bb', {}],
+  [
+    'a waived release',
+    'ghcr.io/zgeoff/nixie:1.0.0@sha256:aa',
+    { NIXIE_UPDATE_WITHOUT_BACKUP: '2.0.0' },
+  ],
+] as const)('it lifts an interrupted suspension for %s', async (_name, liveImage, env) => {
+  const ctx = await setupTest();
+
+  const kubectl = buildStubKubectlNixieBackup({
+    liveImage,
+    suspend: true,
+    annotations: { 'geoff.cloud/suspended-for-update': 'true' },
+  });
+
+  await ctx.run(buildStubRunner(kubectl.handler), env);
 
   expect(kubectl.cronJob()).toStrictEqual({ suspend: false, annotations: {} });
 });

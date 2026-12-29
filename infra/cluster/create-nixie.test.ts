@@ -15,7 +15,7 @@ async function setupTest() {
   const stub = buildStubResourceMocks(
     [
       'command:local:Command::nixie-sandbox-images',
-      'command:local:Command::nixie-update-backup',
+      'command:local:run',
       'kubernetes:apps/v1:StatefulSet::nixie',
     ],
     {
@@ -100,7 +100,7 @@ test('it waits for the image check and gives the Job only its own token Secret',
   );
 
   ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
-  ctx.stub.releaseKey('command:local:Command::nixie-update-backup');
+  ctx.stub.releaseKey('command:local:run');
 
   await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
   await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
@@ -119,7 +119,7 @@ test('it changes no nixie resource until the backup before an update ends', asyn
 
   ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
 
-  await ctx.stub.whenRegistered('command:local:Command::nixie-update-backup');
+  await ctx.stub.whenRegistered('command:local:run');
 
   await ctx.stub.whenRegistered(
     'kubernetes:rbac.authorization.k8s.io/v1:RoleBinding::nixie-verify',

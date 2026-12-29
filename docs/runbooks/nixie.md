@@ -333,17 +333,20 @@ For a routine release, let the
 images and Pulumi kit together. Leave scheduled backups running. You can deploy without a manual
 backup or trial restore.
 
-When an apply changes nixie's image, the `nixie-update-backup` resource first runs the
-`nixie-store-backup` job and waits for the upload. It suspends the CronJob meanwhile, so no nightly
-run starts beside its job. An apply that keeps the image, and a first install, run no backup.
+When an apply changes nixie's image, it first runs the `nixie-store-backup` job and waits for the
+upload. It suspends the CronJob meanwhile, so no nightly run starts beside its job. An apply that
+keeps the image, and a first install, run no backup. A preview never shows the backup.
 
 If the backup fails, the apply fails and nixie stays on the version it runs. Read the job's log in
 the failed run, fix the cause, then rerun the failed jobs of the `Main` run. If an earlier backup
-job is stuck, delete it with `nixie_kube delete job <job_name>`. If someone cancels the run, the
-CronJob can stay suspended. The rerun resumes the CronJob. If you won't rerun, resume it yourself:
+job is stuck, delete it with `nixie_kube delete job <job_name>`.
+
+If someone cancels the run, the CronJob can stay suspended until the next apply, which resumes it.
+To resume it sooner:
 
 ```bash
-nixie_kube patch cronjob nixie-store-backup -p "'{\"spec\":{\"suspend\":false}}'"
+nixie_kube patch cronjob nixie-store-backup --type=merge -p \
+  "'{\"metadata\":{\"annotations\":{\"geoff.cloud/suspended-for-update\":null}},\"spec\":{\"suspend\":false}}'"
 ```
 
 If a rollout fails, read the [production apply run](prod-apply.md#read-a-run) and
