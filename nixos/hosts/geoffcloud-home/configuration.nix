@@ -11,7 +11,7 @@ let
     name: lib.findFirst (entry: entry.name == name) null (import ../../exposure.nix).entries;
   impdPort = toString topology.imp.apiPort;
   # impd's API through the host's own tailnet address
-  impdTailnetPort = 7071;
+  impdTailnetPort = topology.tailnet.nodes.geoffcloudHome.impdPort;
   inherit (topology.tailnet.nodes.geoffcloudHome) sshPort;
   clearBandwidthLimits = ''
     tc qdisc del dev lan0 ingress 2>/dev/null || true

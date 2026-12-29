@@ -30,7 +30,8 @@
       },
       "geoffcloudHome": {
         "address": "100.77.108.100",
-        "sshPort": 2222
+        "sshPort": 2222,
+        "impdPort": 7071
       },
       "homePC": {
         "address": "100.67.122.120"

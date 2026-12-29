@@ -24,6 +24,7 @@ const homeServerNode = {
   sshPort: topology.tailnet.nodes.geoffcloudHome.sshPort,
 };
 
+const homeImpdPort = `tcp:${topology.tailnet.nodes.geoffcloudHome.impdPort}`;
 const k3sAPIPort = topology.k3s.apiPort;
 
 // What ip '*' covers (TCP and UDP on every port, ICMP and ICMPv6), less TCP on k3s's API port: a
@@ -165,6 +166,10 @@ export const tailnetPolicy = {
     // boxxy's bug builds on the home server → their Grafana MCP server, through the host's relay for
     // that server. Last, so adding it shifts no other grant
     { src: [tags.cloudHome], dst: ['geoffcloud'], ip: [grafanaRelayPort] },
+
+    // The release runner and OVH's drift check reach home impd. Append so no other grant moves.
+    { src: [tags.cloudDeploy], dst: ['geoffcloud-home'], ip: [homeImpdPort] },
+    { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [homeImpdPort] },
   ],
   ssh: [
     {
