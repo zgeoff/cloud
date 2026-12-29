@@ -84,12 +84,6 @@ async function backUpBeforeUpdate(
   targetImage: string,
   kubectl: Kubectl,
 ): Promise<string | undefined> {
-  const resumed = await resumeInterrupted(kubectl);
-
-  if (resumed !== undefined) {
-    return resumed;
-  }
-
   const read = await kubectl(['get', 'statefulset', 'nixie', '--ignore-not-found', '-o', 'json']);
 
   if (read.exitCode !== 0) {
@@ -121,58 +115,7 @@ async function backUpBeforeUpdate(
 
   options.printOut(`run-nixie-update-backup: no backup, because ${skipReason}\n`);
 
-  return undefined;
-}
-
-const annotationsSchema = z.record(z.string(), z.string());
-
-const cronJobSchema = z.looseObject({
-  metadata: z.looseObject({ annotations: annotationsSchema.optional() }),
-  spec: z.looseObject({ suspend: z.boolean().optional() }),
-});
-
-// an interrupted run leaves the CronJob suspended, with the mark that says so
-async function resumeInterrupted(kubectl: Kubectl): Promise<string | undefined> {
-  const read = await kubectl(['get', 'cronjob', cronJob, '--ignore-not-found', '-o', 'json']);
-
-  if (read.exitCode !== 0) {
-    return `kubectl could not read the CronJob ${cronJob}: ${read.stderr.toString().trim()}`;
-  }
-
-  const parsed = cronJobSchema.safeParse(parseJSON(read.stdout.toString()));
-
-  const isMarked =
-    parsed.success && parsed.data.metadata.annotations?.[suspensionMark] !== undefined;
-
-  return isMarked ? patchSuspension(kubectl, false) : undefined;
-}
-
-function parseJSON(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
-async function patchSuspension(kubectl: Kubectl, suspend: boolean): Promise<string | undefined> {
-  const patch = {
-    metadata: { annotations: { [suspensionMark]: suspend ? 'true' : null } },
-    spec: { suspend },
-  };
-
-  const result = await kubectl([
-    'patch',
-    'cronjob',
-    cronJob,
-    '--type=merge',
-    '--patch',
-    JSON.stringify(patch),
-  ]);
-
-  return result.exitCode === 0
-    ? undefined
-    : `kubectl could not set suspend to ${String(suspend)} on the CronJob ${cronJob}: ${result.stderr.toString().trim()}`;
+  return resumeInterrupted(kubectl);
 }
 
 const containerSchema = z.looseObject({ name: z.string(), image: z.string() });
@@ -197,6 +140,21 @@ function findLiveImage(text: string): string | undefined | Error {
   return image ?? new Error("nixie's StatefulSet names no image for its nixie container");
 }
 
+function parseJSON(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+const annotationsSchema = z.record(z.string(), z.string());
+
+const cronJobSchema = z.looseObject({
+  metadata: z.looseObject({ annotations: annotationsSchema.optional() }),
+  spec: z.looseObject({ suspend: z.boolean().optional() }),
+});
+
 // Each backup starts by deleting the last one's folder, so the CronJob is suspended until this one
 // ends. Its Forbid policy does not count a Job that someone else made from it.
 async function runBackupAlone(
@@ -215,8 +173,13 @@ async function runBackupAlone(
     return `kubectl printed no CronJob for ${cronJob}`;
   }
 
-  // a suspension still here is not this script's, so it stays
-  if (parsed.data.spec.suspend === true) {
+  // A suspension that someone else set stays. One that an interrupted run left is never lifted
+  // first, because a nightly run it held back would start at once, beside this backup.
+  const isHeldByOther =
+    parsed.data.spec.suspend === true &&
+    parsed.data.metadata.annotations?.[suspensionMark] === undefined;
+
+  if (isHeldByOther) {
     return runBackup(options, kubectl);
   }
 
@@ -384,6 +347,42 @@ async function printLogs(
 
     options.printOut(`${logs.stdout.toString()}${logs.stderr.toString()}`);
   }
+}
+
+async function patchSuspension(kubectl: Kubectl, suspend: boolean): Promise<string | undefined> {
+  const patch = {
+    metadata: { annotations: { [suspensionMark]: suspend ? 'true' : null } },
+    spec: { suspend },
+  };
+
+  const result = await kubectl([
+    'patch',
+    'cronjob',
+    cronJob,
+    '--type=merge',
+    '--patch',
+    JSON.stringify(patch),
+  ]);
+
+  return result.exitCode === 0
+    ? undefined
+    : `kubectl could not set suspend to ${String(suspend)} on the CronJob ${cronJob}: ${result.stderr.toString().trim()}`;
+}
+
+// an interrupted run leaves the CronJob suspended, with the mark that says so
+async function resumeInterrupted(kubectl: Kubectl): Promise<string | undefined> {
+  const read = await kubectl(['get', 'cronjob', cronJob, '--ignore-not-found', '-o', 'json']);
+
+  if (read.exitCode !== 0) {
+    return `kubectl could not read the CronJob ${cronJob}: ${read.stderr.toString().trim()}`;
+  }
+
+  const parsed = cronJobSchema.safeParse(parseJSON(read.stdout.toString()));
+
+  const isMarked =
+    parsed.success && parsed.data.metadata.annotations?.[suspensionMark] !== undefined;
+
+  return isMarked ? patchSuspension(kubectl, false) : undefined;
 }
 
 if (import.meta.main) {

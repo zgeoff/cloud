@@ -63,7 +63,6 @@ test('it suspends the CronJob, runs one backup from it, and resumes it', async (
   expect(exitCode).toBe(0);
 
   expect(runner.calls.map((call) => call.argv.slice(3, 5).join(' '))).toStrictEqual([
-    'get cronjob',
     'get statefulset',
     'get cronjob',
     'patch cronjob',
@@ -103,7 +102,7 @@ test.each([
     calls: runner.calls.map((call) => call.argv.slice(3, 5).join(' ')),
   }).toStrictEqual({
     exitCode: 0,
-    calls: ['get cronjob', 'get statefulset'],
+    calls: ['get statefulset', 'get cronjob'],
   });
 });
 
@@ -123,7 +122,7 @@ test('it makes its Job only once the nightly Job ends', async () => {
 
   expect(exitCode).toBe(0);
 
-  expect(runner.calls.map((call) => call.argv.slice(3, 5).join(' ')).slice(4, 7)).toStrictEqual([
+  expect(runner.calls.map((call) => call.argv.slice(3, 5).join(' ')).slice(3, 6)).toStrictEqual([
     'get jobs',
     'get jobs',
     'create job',
