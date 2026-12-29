@@ -90,6 +90,18 @@ export interface NixieBackupInputs {
   };
 }
 
+// a nightly job that uploads the server's own backup, whole, to one restic repo in nixie's R2 bucket
+export interface NixieStoreBackupInputs {
+  // the gateway's backup image, which carries restic
+  readonly image: string;
+  readonly secrets: {
+    readonly repository: Output<string>;
+    readonly password: Output<string>;
+    readonly accessKeyID: Output<string>;
+    readonly secretAccessKey: Output<string>;
+  };
+}
+
 export interface NixieInputs {
   readonly importedClaimUID: string;
   readonly config: NixieConfig;
@@ -104,6 +116,7 @@ export interface NixieInputs {
   };
 
   readonly backup: NixieBackupInputs;
+  readonly storeBackup: NixieStoreBackupInputs;
 }
 
 interface FilesConfig {

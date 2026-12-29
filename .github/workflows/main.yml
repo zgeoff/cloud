@@ -176,7 +176,8 @@ jobs:
       - name: Test pepys Backup Fixture
         run: bun run test:pepys-backup-fixture
 
-  # the rendered nixie config through the validation of the nixie image the stack config pins
+  # the rendered nixie config through the validation of the nixie image the stack config pins, and
+  # its backup job, through to a restore that nixie starts on
   test-nixie-config:
     needs: [pick-tests, checks, nix-lint]
     if: >-
@@ -184,8 +185,10 @@ jobs:
       'cancelled') && fromJSON(needs.pick-tests.outputs.runs)['test-nixie-config'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # the restic image is a private GHCR package, which needs read on packages
     permissions:
       contents: read
+      packages: read
     env:
       LEFTHOOK: 0
     steps:
@@ -202,8 +205,17 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # docker pulls the restic image with the workflow token
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run login:ghcr
+
       - name: Test nixie Config
         run: bun run test:nixie-config
+
+      - name: Test nixie Backup Fixture
+        run: bun run test:nixie-backup-fixture
 
   # the provider's Go tests with -race, and the SDK check, which builds the provider and
   # regenerates sdk/onidel

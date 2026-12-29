@@ -16,6 +16,7 @@ export default defineChex({
   shellScripts: {
     allowed: {
       'deploy/files/backup/backup.sh': backup,
+      'deploy/nixie/backup/backup.sh': backup,
       'deploy/pepys/backup/backup.sh': backup,
       'images/atc-gateway/backup/backup.sh': backup,
 

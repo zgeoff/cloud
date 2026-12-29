@@ -195,6 +195,44 @@ test('it uses the imported claim for both the unified service and its daily back
   });
 });
 
+test('it backs up the server with its own image, from its own claim, into its own repository', async () => {
+  const ctx = await setupTest();
+
+  ctx.stub.release();
+
+  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-store-backup');
+
+  const secret = ctx.stub.inputs.get('kubernetes:core/v1:Secret::nixie-store-backup');
+
+  expect(secret).toMatchObject({
+    metadata: { name: 'nixie-store-backup', namespace: 'nixie' },
+    stringData: { value: { RESTIC_REPOSITORY: 'storage/nixie-store' } },
+  });
+
+  expect(ctx.stub.inputs.get('kubernetes:batch/v1:CronJob::nixie-store-backup')).toMatchObject({
+    metadata: { name: 'nixie-store-backup', namespace: 'nixie' },
+    spec: {
+      schedule: '30 5 * * *',
+      timeZone: 'Australia/Melbourne',
+      concurrencyPolicy: 'Forbid',
+      jobTemplate: {
+        spec: {
+          template: {
+            spec: {
+              initContainers: [{ image: `ghcr.io/zgeoff/nixie:0.1.0@sha256:${'1'.repeat(64)}` }],
+              containers: [{ envFrom: [{ secretRef: { name: 'nixie-store-backup' } }] }],
+              volumes: [
+                { name: 'data', persistentVolumeClaim: { claimName: 'nixie-data' } },
+                { name: 'tmp', emptyDir: {} },
+              ],
+            },
+          },
+        },
+      },
+    },
+  });
+});
+
 test('it scopes the pull wait and fixed-name replacements to the intended resources', async () => {
   const ctx = await setupTest();
 

@@ -105,9 +105,17 @@ the files themselves. See [the runbook](../../runbooks/pc-backup.md) to restore 
 
 ## Nixie records and keys
 
-Nixie keeps v2 data and keys in separate repositories with separate passwords. Recovery needs the
-matching v2 root key. Use the latest published key snapshot even for older data to preserve key
-deletions. The restored store starts held until the owner approves resuming work.
+Each night a job in the cluster has the running nixie copy its own store, then uploads the copy to
+R2 with restic. nixie writes the copy because it holds the store open, so the job needs no access to
+the root key and makes no backup while nixie is stopped. One snapshot holds the data, its keys and
+the files together. Recovery needs the v2 root key, which no backup holds. An older snapshot opens
+what the owner has forgotten since it was made. The restored store starts held until the owner
+approves resuming work.
+
+The [copy to the home server](#copies-on-the-home-server) also holds nixie's whole volume, and it
+survives the loss of R2. nixie's older backups keep data and keys in two repositories with separate
+passwords, which only
+[nixie's old backup program](../../runbooks/nixie.md#restore-from-the-old-repositories) can pair.
 
 The retained v1 claim, deployment key and repositories belong together. The two versions share a
 backup Secret name, so check the destinations before a

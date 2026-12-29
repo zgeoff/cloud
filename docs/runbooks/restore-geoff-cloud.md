@@ -231,10 +231,11 @@ steps has been rehearsed on the server.
    a claim already exists, stop and identify its contents before proceeding.
 5. Mount the claim at `/data` in an isolated recovery pod to trigger binding. Verify the bound
    volume and empty destination. Keep the pod off production impd and out of service endpoints.
-   [Fetch and restore](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage)
-   manually with the original v2 root key, approved data snapshot and latest published keys. Use
-   `/data/nixie.db` and `/data/files`. Verify the store opens held, check the restore point and
-   files, then stop the recovery process and unmount the claim. Never resume the trial server.
+   Fetch the approved snapshot from the `nixie-store` repository with restic, and
+   [restore it](https://github.com/zgeoff/nixie/blob/v0.195.3/docs/runbooks/backup-and-restore.md#restore)
+   by hand with the original v2 root key. Use `/data/nixie.db` and `/data/files`. Verify the store
+   opens held, check the restore point and files, then stop the recovery process and unmount the
+   claim. Never resume the trial server.
 6. Record the cluster, claim, bound volume, restore evidence and UID from
    `k3s kubectl -n nixie get pvc nixie-data -o jsonpath='{.metadata.uid}'`. Have the owner review
    that binding and approve the replacement UID. After approval, update the vault item referenced by
