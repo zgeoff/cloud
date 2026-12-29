@@ -1,11 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { DependencyResource, output, runtime } from '@pulumi/pulumi';
+import { ComponentResource, DependencyResource, output, runtime } from '@pulumi/pulumi';
 import { z } from 'zod';
 import {
   buildMockNixieInputs,
   importedClaimUID,
 } from '../src/test-utils/build-mock-nixie-inputs.ts';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createClusterProvider } from './create-cluster-provider.ts';
 import { createNixie } from './create-nixie.ts';
 
@@ -123,6 +124,14 @@ test('it changes no nixie resource until the backup before an update ends', asyn
   await ctx.stub.whenRegistered(
     'kubernetes:rbac.authorization.k8s.io/v1:RoleBinding::nixie-verify',
   );
+
+  // A resource that waits for no backup registers before these later ones, each of which starts only
+  // once the one before it has registered.
+  for (const name of ['first', 'second', 'third']) {
+    const probe = new ComponentResource('test:Probe', name, {});
+
+    await resolveOutput(probe.urn);
+  }
 
   expect(ctx.stub.registered).not.toIncludeAnyMembers([
     'kubernetes:apps/v1:StatefulSet::nixie',

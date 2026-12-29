@@ -352,7 +352,8 @@ If a rollout fails, read the [production apply run](prod-apply.md#read-a-run) an
 ### Update a nixie that is down
 
 The backup needs a running nixie. To ship a fix for a nixie that is down, set `updateWithoutBackup`
-in stack config to the release that the fix pins, in the same PR:
+in stack config to the release that the fix pins. Set it in a PR of your own, merged before the
+release bump or after it fails, because the release bot's PR takes only its pin files:
 
 ```yaml
 geoff-cloud:nixie:
