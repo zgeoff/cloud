@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { output } from '@pulumi/pulumi';
 import { buildMetricsValues } from './build-metrics-values.ts';
 
-test("it switches off the chart's alerting rule groups and Alertmanager, drops the kubelet's copy of the control plane's series, picks up every monitor and rule, reads the host's systemd units, and serves Grafana on its node port from a database on a retained volume that one pod at a time holds, with a claim that never takes its volume's name", () => {
+test("it switches off the chart's alerting rule groups and Alertmanager, drops the kubelet's copy of the control plane's series, picks up every monitor and rule, reads the host's systemd units, and serves Grafana on its node port from a write-ahead logged database with query retries, on a retained volume that one pod at a time holds, with a claim that never takes its volume's name", () => {
   const password = output('grafana-admin-password');
 
   expect(buildMetricsValues({ password })).toStrictEqual({
