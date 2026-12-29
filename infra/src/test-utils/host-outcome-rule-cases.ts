@@ -226,6 +226,42 @@ export const hostOutcomeRuleCases: readonly GrafanaRuleCase[] = [
 
   {
     rule: 'NodeSystemdServiceFailed',
+    outcome: 'clears',
+    behaviour: 'leaves a recorded drift verdict to HostDriftFound',
+    series: [
+      {
+        series:
+          'node_systemd_unit_state{job="node-exporter", name="drift-check.service", state="failed"}',
+        values: '1x10',
+      },
+      { series: 'drift_check_drift_found', values: '1x10' },
+    ],
+    evalTime: '7m',
+    alerts: [],
+  },
+  {
+    rule: 'NodeSystemdServiceFailed',
+    outcome: 'fires',
+    behaviour: 'reports a failed drift unit without a recorded fault',
+    series: [
+      {
+        series:
+          'node_systemd_unit_state{job="node-exporter", name="drift-check.service", state="failed"}',
+        values: '1x10',
+      },
+      { series: 'drift_check_drift_found', values: '0x10' },
+      { series: 'drift_check_failed', values: '0x10' },
+    ],
+    evalTime: '7m',
+    alerts: [
+      {
+        labels: { job: 'node-exporter', name: 'drift-check.service', state: 'failed', ...cloud },
+        annotations: { summary: 'the unit drift-check.service on geoffcloud-ovh has failed' },
+      },
+    ],
+  },
+  {
+    rule: 'NodeSystemdServiceFailed',
     outcome: 'fires',
     behaviour: 'fires when a systemd service has failed for 5 minutes',
     series: [
@@ -234,6 +270,7 @@ export const hostOutcomeRuleCases: readonly GrafanaRuleCase[] = [
           'node_systemd_unit_state{job="node-exporter", name="example.service", state="failed"}',
         values: '1x10',
       },
+      { series: 'drift_check_failed', values: '1x10' },
     ],
     evalTime: '7m',
     alerts: [

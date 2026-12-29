@@ -1,5 +1,6 @@
 import { cloudflaredNames } from '../ingress/index.ts';
 import { defineRule } from './define-rule.ts';
+import { nixieProbeTargets } from './nixie-probe-targets.ts';
 import { prometheusJob } from './prometheus-job.ts';
 import type { WatchedRule } from './types.ts';
 import { volumeFillingQuery } from './volume-filling-query.ts';
@@ -74,8 +75,13 @@ export const clusterRules: readonly WatchedRule[] = [
     query: [
       'label_replace(kube_deployment_spec_replicas - kube_deployment_status_replicas_ready,',
       '"workload", "$1", "deployment", "(.+)")',
-      'or label_replace(kube_statefulset_replicas - kube_statefulset_status_replicas_ready,',
+      'or (label_replace(kube_statefulset_replicas - kube_statefulset_status_replicas_ready,',
       '"workload", "$1", "statefulset", "(.+)")',
+
+      // NixieUnavailable reports the same outage after five minutes. Keep the replica check
+      // when the probe is absent or still serving traffic.
+      'unless on (namespace, statefulset) (kube_statefulset_replicas{namespace="nixie", statefulset="nixie"}',
+      `and on () max(max_over_time(probe_success{target="${nixieProbeTargets.availability}"}[5m])) == 0))`,
     ].join(' '),
     threshold: { op: '>', value: 0 },
     for: '15m',

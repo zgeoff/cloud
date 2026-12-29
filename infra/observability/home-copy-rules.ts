@@ -8,26 +8,24 @@ const staleAfterSeconds = 36 * 60 * 60;
 const logQuery = '{job="journal", unit="home-copy-sender.service"}';
 const runbook = 'docs/runbooks/home-copy.md';
 
-// Each query joins one branch per dataset or pool with or, because absent() answers only for the
-// series it names, so one that stops reporting would hide behind the others.
+// Check for each missing dataset before taking the oldest age. One sender copies all three.
+const copyAges = topology.homeCopy.datasets
+  .map((dataset) => toAgeSeconds(`home_copy_last_success_timestamp_seconds{dataset="${dataset}"}`))
+  .join(' or ');
+
 export const homeCopyRules: readonly WatchedRule[] = [
   defineRule({
     name: 'HomeCopyStale',
     folder: 'host',
-    query: topology.homeCopy.datasets
-      .map((dataset) =>
-        toAgeSeconds(`home_copy_last_success_timestamp_seconds{dataset="${dataset}"}`),
-      )
-      .join(' or '),
+    query: `max(${copyAges})`,
     threshold: { op: '>', value: staleAfterSeconds },
     for: '5m',
     noData: 'alerting',
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target: 'each dataset is copied to the home server daily, so 36 hours is one missed copy',
-    summary:
-      'the home server last got a new copy of {{ $labels.dataset }} {{ humanizeDuration $value }} ago',
-    impact: "The home server's copy of the dataset, which a restore of the host reads, is old.",
+    summary: 'the oldest dataset copy on the home server is {{ humanizeDuration $value }} old',
+    impact: 'A restore from the home server can lose recent changes.',
     firstStep: 'Read journalctl -u home-copy-sender on geoffcloud-ovh and fix why the copy fails.',
     dashboard: 'General / Node Exporter / Nodes / Disk I/O',
     logQuery,

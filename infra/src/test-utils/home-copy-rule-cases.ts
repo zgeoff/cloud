@@ -8,7 +8,7 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
   {
     rule: 'HomeCopyStale',
     outcome: 'fires',
-    behaviour: 'fires for the one dataset whose last copy is over 36 hours old',
+    behaviour: 'fires once with the oldest age when a run misses all three datasets',
     series: [
       {
         series: 'home_copy_last_success_timestamp_seconds{dataset="host-secrets"}',
@@ -16,19 +16,19 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
       },
       {
         series: 'home_copy_last_success_timestamp_seconds{dataset="imp-db-backups"}',
-        values: '0+60x20',
+        values: '-129900x20',
       },
       {
         series: 'home_copy_last_success_timestamp_seconds{dataset="cluster-volumes"}',
-        values: '0+60x20',
+        values: '-129800x20',
       },
     ],
     evalTime: '10m',
     alerts: [
       {
-        labels: { dataset: 'host-secrets', ...cloud },
+        labels: cloud,
         annotations: {
-          summary: 'the home server last got a new copy of host-secrets 1d 12h 16m 40s ago',
+          summary: 'the oldest dataset copy on the home server is 1d 12h 16m 40s old',
         },
       },
     ],
@@ -74,9 +74,9 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
     evalTime: '38h',
     alerts: [
       {
-        labels: { dataset: 'imp-db-backups', ...cloud },
+        labels: cloud,
         annotations: {
-          summary: 'the home server last got a new copy of imp-db-backups 1d 14h 0m 0s ago',
+          summary: 'the oldest dataset copy on the home server is 1d 14h 0m 0s old',
         },
       },
     ],

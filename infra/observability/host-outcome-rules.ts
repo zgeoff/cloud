@@ -190,7 +190,15 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
   defineRule({
     name: 'NodeSystemdServiceFailed',
     folder: 'host',
-    query: 'node_systemd_unit_state{job="node-exporter", state="failed"}',
+    query: [
+      'node_systemd_unit_state{job="node-exporter", state="failed"}',
+
+      // The drift check exits nonzero on drift too. Keep the unit alert if it died before
+      // recording either outcome.
+      'unless on (instance, name) label_replace(',
+      'drift_check_drift_found == 1 or drift_check_failed == 1,',
+      '"name", "drift-check.service", "", "")',
+    ].join(' '),
     threshold: { op: '>', value: 0 },
     for: '5m',
     noData: 'ok',
