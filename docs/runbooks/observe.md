@@ -38,10 +38,11 @@ webhook or revoking a Grafana service account token. See
 ## Check a stalled alert feed
 
 Open boxxy's logs in Loki with `{namespace="boxxy"} |= "alert feed:"`. Expect an
-`alert feed: read Grafana` line every minute. If the lines stop, check the boxxy pod and the feed's
-Grafana errors. If the lines continue, check Alloy's scrape and the
-`loki_process_custom_boxxy_alert_feed_polls_total` counter in Prometheus. Expect the counter to rise
-again once Alloy can read the logs. See [The alert feed](./boxxy.md#the-alert-feed).
+`alert feed: read Grafana` line about once a minute, and later while the feed files many alerts at
+once. If the lines stop, check the boxxy pod and the feed's Grafana errors. If the lines continue,
+check Alloy's scrape and the `loki_process_custom_boxxy_alert_feed_polls_total` counter in
+Prometheus. Expect the counter to rise again once Alloy can read the logs. See
+[The alert feed](./boxxy.md#the-alert-feed).
 
 ## Check the Cloudflare tunnel
 
