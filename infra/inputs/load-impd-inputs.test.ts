@@ -17,6 +17,8 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
 
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests\n',
+    IMPD_HOME_TOKEN: ' orchard-runner ',
+    GRAFANA_MCP_AGENTS_TOKEN: ' orchard-metrics ',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests ',
     STICKYBEAK_AGENT_TOKEN: 'stickybeak-agent-token-for-tests\n',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
@@ -34,6 +36,8 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
 
   const resolved = await Promise.all([
     resolveOutput(inputs.impd.token),
+    resolveOutput(inputs.impd.homeToken),
+    resolveOutput(inputs.impd.grafanaToken),
     resolveOutput(values['boxxy-imp-door']),
     resolveOutput(values.stickybeak),
     resolveOutput(values['pepys-telemetry']),
@@ -47,6 +51,8 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
 
   expect(resolved).toStrictEqual([
     'imp_apply-token-for-tests',
+    'orchard-runner',
+    'orchard-metrics',
     'boxxy-imp-door-filler-for-tests',
     'stickybeak-agent-token-for-tests',
     'pepys-telemetry-token-for-tests',
@@ -62,6 +68,8 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
 test("it reads the GitHub App's client ID, trimmed, as a plain string", () => {
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
+    IMPD_HOME_TOKEN: ' orchard-runner ',
+    GRAFANA_MCP_AGENTS_TOKEN: ' orchard-metrics ',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests',
     STICKYBEAK_AGENT_TOKEN: 'stickybeak-agent-token-for-tests\n',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
@@ -81,6 +89,8 @@ test("it reads the GitHub App's client ID, trimmed, as a plain string", () => {
 test('it marks the token and each value secret', async () => {
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
+    IMPD_HOME_TOKEN: ' orchard-runner ',
+    GRAFANA_MCP_AGENTS_TOKEN: ' orchard-metrics ',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests ',
     STICKYBEAK_AGENT_TOKEN: 'stickybeak-agent-token-for-tests\n',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
@@ -95,10 +105,28 @@ test('it marks the token and each value secret', async () => {
   invariant(inputs.impd !== undefined, 'stack config impd is true');
 
   const secrecy = await Promise.all(
-    [inputs.impd.token, ...Object.values(inputs.impd.secretValues)].map((value) => isSecret(value)),
+    [
+      inputs.impd.token,
+      inputs.impd.homeToken,
+      inputs.impd.grafanaToken,
+      ...Object.values(inputs.impd.secretValues),
+    ].map((value) => isSecret(value)),
   );
 
-  expect(secrecy).toStrictEqual([true, true, true, true, true, true, true, true, true, true]);
+  expect(secrecy).toStrictEqual([
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+  ]);
 });
 
 test('it throws a clear error when impd is on and IMPD_TOKEN is unset', () => {
@@ -109,12 +137,16 @@ test('it throws a clear error when impd is on and IMPD_TOKEN is unset', () => {
 });
 
 test.each([
+  'IMPD_HOME_TOKEN',
+  'GRAFANA_MCP_AGENTS_TOKEN',
   'NIXIE_MODEL_CREDENTIAL',
   'ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID',
   'ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY',
 ])('it throws a clear error when impd is on and %s is unset', (variable) => {
   const { [variable]: _, ...env } = {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
+    IMPD_HOME_TOKEN: ' orchard-runner ',
+    GRAFANA_MCP_AGENTS_TOKEN: ' orchard-metrics ',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests',
     STICKYBEAK_AGENT_TOKEN: 'stickybeak-agent-token-for-tests\n',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',

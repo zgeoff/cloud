@@ -2,7 +2,7 @@ import { Config, secret } from '@pulumi/pulumi';
 import { exposure } from '@zgeoff/cloud-topology';
 import { createCluster, createClusterProvider } from './cluster/index.ts';
 import { createEdge } from './edge/index.ts';
-import { createImpd } from './impd/index.ts';
+import { createHomeImpd, createImpd } from './impd/index.ts';
 import { createIngress, createSidecarTunnel } from './ingress/index.ts';
 import { buildATCDaemonEndpoints, loadInputs } from './inputs/index.ts';
 import { createObservability } from './observability/index.ts';
@@ -35,6 +35,10 @@ const impd =
         inputs.cluster?.nixie?.config.modelGuestImage,
         inputs.cluster?.boxxy !== undefined,
       );
+
+if (inputs.impd !== undefined) {
+  createHomeImpd(inputs.impd);
+}
 
 // Pulumi reaches the k3s API over the tailnet with the kubeconfig from op://cloud-deploy/k3s-kubeconfig
 const k3s =

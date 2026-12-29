@@ -171,6 +171,79 @@ switches nothing until step 6 makes the `deployed/home` tag.
 
 3. Run `impz list --all`. Expect the imps of each host you saved.
 
+## Manage home impd
+
+Change [home impd](../../infra/impd/create-home-impd.ts) through a PR. The `Main` release applies
+the same prod stack to both servers. The scheduled drift check on OVH reads both. If home is down,
+restore it before retrying the failed run. Never remove the provider to get a release through.
+
+Before adoption, apply the [reviewed tailnet policy](./prod-apply.md#answer-a-held-run). Give the
+release its [own token](#give-pulumi-access). On home, recheck the inventory.
+
+```bash
+podman exec imp-host impz secrets list --human
+podman exec imp-host impz tokens list --human
+podman exec imp-host impz images list --human
+```
+
+Check every binding and the full grant list against the PR. Expect `grafana-mcp-agents` both as a
+secret and on `atc-home`. Expect no SSH keys, stale grants or image prefixes on the three imported
+tokens. Stop if anyone changes the inventory before the release. Run the
+[refreshed preview](./prod-apply.md#preview-a-change-before-merging). Expect the new provider and
+imports of eight secrets, three tokens and the unpinned `ubuntu` image. Stop on any home update,
+replacement, creation of a credential or deletion. Check the preview again after the release. Keep
+the existing CLI and service credentials. Pulumi cannot read back their values.
+
+The host builds and promotes the `agent` images. impd owns `imp-builder`. Sessions grant secrets to
+individual guests. As on OVH, keep the [files token](./files.md#replace-the-copies-in-impd), Claude
+setup token and [ChatGPT login](#sign-codex-in) with their holders.
+
+### Give Pulumi access
+
+Get the owner's approval first. The
+[provider](https://github.com/zgeoff/impz/blob/v9.0.0-rc.16/apps/pulumi/src/provider/configure-impd.ts)
+requires manage access to every imp. A narrower token hides resources from the refresh. Give each
+server its own `cloud-prod-apply` token with no grantable secrets. Never replace a working token
+during adoption.
+
+Run these commands on your machine. For OVH, set `server` to `geoffcloud-ovh` and `item` to
+`impd-prod-apply-token`. In `.env`, use `IMPD_TOKEN` for OVH and `IMPD_HOME_TOKEN` for home.
+
+```bash
+server=geoffcloud-home
+name=cloud-prod-apply
+item=impd-home-apply-token
+set -o pipefail
+ssh root@"$server" podman exec imp-host impz tokens create "$name" --scope manage --human |
+  jq -Res --arg item "$item" 'rtrimstr("\n") | select(length > 0) |
+    {title: $item, category: "API_CREDENTIAL", fields: [
+      {id: "credential", label: "credential", type: "CONCEALED", value: .}]}' |
+  op item create --vault cloud-deploy - > /dev/null
+```
+
+If storage fails, check for the item and token before retrying. To rotate, run the same commands
+with fresh names for both `name` and `item`. Point the server's variable in `.env` at the new item's
+`credential` field through a PR. After a successful refresh, release and drift check with the new
+token, get the owner's approval to revoke the old one. Set `old` to the previous name.
+
+```bash
+old=cloud-prod-apply
+ssh root@"$server" podman exec imp-host impz tokens remove "$old"
+```
+
+### Rotate a home secret
+
+Before the first change to an imported resource, remove its adoption hooks alone in the PR that
+makes the change. Keep token protection. If impd evicts or replaces the unpinned Ubuntu image,
+review the source and digest before updating
+[the accepted digest](../../infra/impd/require-home-ubuntu-ref.ts). For a secret, verify its vault
+source and stop ignoring `value` for that secret alone in
+[home impd](../../infra/impd/create-home-impd.ts). An import cannot compare the live value with the
+vault copy. Expect one value update on home, with no binding change. Check access from a guest
+before retiring the old credential. For later rotations, follow
+[Rotate stack credentials](./prod-apply.md#rotate-stack-credentials). A change to a binding can drop
+every guest grant. Review it separately and supply the matching value in that change.
+
 This impd holds its own copy of each secret. When you replace a Claude setup token on
 geoffcloud-ovh, replace it here too:
 
@@ -187,58 +260,12 @@ machine is off. While `geoffcloud-ovh` is down, those sessions can't use 1Passwo
 ingest, the stickybeak API or Grafana. The daemon needs three files, and doesn't start without the
 first two. A reinstall loses them.
 
-1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
-   `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with,
-   `gh-read` and `gh-build`, which boxxy's agents use GitHub with, `files-upload`, which a session
-   uploads files with, `op-connect`, which a session reads the `imp` vault with, `pepys-telemetry`,
-   which a session sends its logs to pepys with, `stickybeak`, which a session calls the stickybeak
-   API with, and `grafana-mcp-agents`, which a boxxy bug build reads Grafana with. A reinstall keeps
-   them on `fast`. Add each missing one first, such as all of them when `fast` is new, because impd
-   refuses a token that names a secret it doesn't hold. For `codex-chatgpt`,
-   [sign Codex in](#sign-codex-in). For `files-upload`,
-   [send the token to impd](./files.md#replace-the-copies-in-impd). Take the kind and host of the
-   GitHub and Linear secrets, and the permissions of `gh-read` and `gh-build`, from
-   [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts). Use the private key
-   of the `zgeoff-agents-github-app` item as the value of `gh-read` and `gh-build`. For
-   `grafana-mcp-agents`, run step 3 of
-   [Give boxxy's bug builds access to Grafana](./observe.md#give-boxxys-bug-builds-access-to-grafana).
-   For `op-connect`, `pepys-telemetry` and `stickybeak`, run this on your machine:
-
-   ```bash
-   op read --no-newline op://cloud-deploy/onepassword-connect-token/credential |
-     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
-       impz secrets add op-connect --kind static --hosts op-connect.imp.internal \
-       --header authorization --scheme bearer --upstream http://10.88.0.1:18081
-   op read op://cloud-deploy/pepys-telemetry/credential |
-     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
-       impz secrets add pepys-telemetry --kind static --hosts pepys.imp.internal \
-       --upstream http://10.88.0.1:18083 --identity
-   op read --no-newline op://cloud-deploy/stickybeak-agent-token/credential |
-     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
-       impz secrets add stickybeak --kind static --hosts stickybeak.imp.internal \
-       --header authorization --scheme bearer --upstream http://10.88.0.1:18087
-   ```
-
-   A new `fast` also has new identity keys, which pepys must trust. Follow
-   [Trust an imp host](./pepys.md#trust-an-imp-host).
-
-2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
-   impd's database, so remove an old one first. When the daemon already runs and only needs another
-   secret, skip steps 2 to 5 and run `podman exec imp-host impz tokens update atc-home` with the
-   whole `--grantable` list below, because new tokens lock boxxy and nixie out until step 5. Leave
-   no secret out of the list, because the update replaces it, and a secret that you leave off loses
-   its grants.
-
-   ```bash
-   umask 077
-   mkdir -p /var/lib/atc-daemon-secrets && cd /var/lib/atc-daemon-secrets
-   head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > gateway-token
-   podman exec imp-host impz tokens remove atc-home || true
-   podman exec imp-host impz tokens create atc-home --scope manage --imps 'harness-*' \
-     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build,grafana-mcp-agents,op-connect,pepys-telemetry,stickybeak \
-     --human > imp-token
-   ```
-
+1. Check [home impd](#manage-home-impd) before restarting the daemon. A reinstall keeps the database
+   on `fast`. If the database or credential files are missing, stop releases and
+   [recover access](./home-server-reinstall.md#recover-lost-credentials) before you refresh. If you
+   lost the signing keys, [update the trust file](./pepys.md#trust-an-imp-host).
+2. Restore the daemon's files from the [reinstall procedure](./home-server-reinstall.md). Never
+   revoke `atc-home` to add a grant. Change the declaration through a PR.
 3. On your machine, copy the key of the read-only `geoffcloud-home-git-mirror` GitHub App, which the
    daemon reads private repos with.
 

@@ -336,6 +336,11 @@ export type ImpdSecretName =
   | 'gh-read'
   | 'gh-build';
 
+export interface HomeImpdInputs extends ImpdInputs {
+  readonly homeToken: Output<string>;
+  readonly grafanaToken: Output<string>;
+}
+
 export interface ImpdInputs {
   // a host-wide manage token for impd's API, which the provider refuses for any narrower token
   readonly token: Output<string>;
