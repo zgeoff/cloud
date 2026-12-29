@@ -14,8 +14,8 @@
       "sdk/*"
     ],
     "catalog": {
-      "@impz/client": "9.0.0-rc.12",
-      "@impz/testing": "9.0.0-rc.12",
+      "@impz/client": "9.0.0-rc.16",
+      "@impz/testing": "9.0.0-rc.16",
       "graphql": "17.1.0"
     }
   },
