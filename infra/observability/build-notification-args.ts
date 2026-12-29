@@ -17,8 +17,9 @@ const nowhere = 'nowhere';
 const ownerBackup = 'owner-backup';
 const muteTimingName = 'always';
 
-// one post per alert instance, and again a day later while it fires
-const onePostPerAlert = { groupBies: ['...'], repeatInterval: '24h' };
+// Grafana rewrites some durations: it returns 24h as 1d, and 90m as 1h30m. Write each duration here
+// in the form Grafana returns, or every drift check reports a change nobody made.
+const onePostPerAlert = { groupBies: ['...'], repeatInterval: '1d' };
 
 // Grafana refuses a mute timing on the default policy, so a last child policy matches every other
 // alert, stops there, and is muted all day. Its webhook goes to a port nothing serves.

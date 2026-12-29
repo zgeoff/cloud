@@ -1,8 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { output, runtime } from '@pulumi/pulumi';
 import { Provider, oss } from '@pulumiverse/grafana';
+import { topology } from '@zgeoff/cloud-topology';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
-import { grafanaRuleCases } from '../src/test-utils/grafana-rule-cases.ts';
 import { yieldEventLoopTurns } from '../src/test-utils/yield-event-loop-turns.ts';
 import { buildGrafanaRules } from './build-grafana-rules.ts';
 import { createGrafanaAlerting } from './create-grafana-alerting.ts';
@@ -31,7 +31,12 @@ async function setupTest() {
 
   createGrafanaAlerting({
     provider,
-    rules: buildGrafanaRules(grafanaRuleCases.inputs),
+    rules: buildGrafanaRules({
+      atcDaemons: [
+        { name: 'home-pc', address: `${topology.tailnet.nodes.homePC.address}:8415`, acts: 'none' },
+      ],
+      nixieReadinessURL: 'http://nixie.example.invalid/health/ready',
+    }),
     backupWebhookURL: output('https://discord.example/api/webhooks/1/token'),
     grafana: new oss.Folder('grafana-chart', { title: 'chart' }, { provider }),
   });
@@ -66,38 +71,43 @@ test('it registers the backup contact point with the webhook, and routes owner a
   await ctx.stub.whenRegistered(ctx.keys.ownerBackup);
   await ctx.stub.whenRegistered(ctx.keys.policy);
 
-  const policy = ctx.stub.inputs.get(ctx.keys.policy);
-
   expect({
-    discords: ctx.stub.inputs.get(ctx.keys.ownerBackup)?.['discords'],
-    routes: policy?.['policies'],
+    ownerBackup: ctx.stub.inputs.get(ctx.keys.ownerBackup),
+    policy: ctx.stub.inputs.get(ctx.keys.policy),
   }).toStrictEqual({
-    discords: [
-      { url: 'https://discord.example/api/webhooks/1/token', disableResolveMessage: true },
-    ],
-    routes: [
-      {
-        matchers: [{ label: 'acts', match: '=', value: 'owner' }],
-        contactPoint: 'owner-backup',
-        groupWait: '30m',
-        groupBies: ['...'],
-        repeatInterval: '24h',
-        continue: false,
-      },
-      {
-        matchers: [{ label: 'alertname', match: '=', value: 'AlertUnclaimed' }],
-        contactPoint: 'owner-backup',
-        groupWait: '0s',
-        groupBies: ['...'],
-        repeatInterval: '24h',
-        continue: false,
-      },
-      {
-        matchers: [{ label: 'alertname', match: '=~', value: '.+' }],
-        contactPoint: 'nowhere',
-        muteTimings: ['always'],
-        continue: false,
-      },
-    ],
+    ownerBackup: {
+      name: 'owner-backup',
+      discords: [
+        { url: 'https://discord.example/api/webhooks/1/token', disableResolveMessage: true },
+      ],
+    },
+    policy: {
+      contactPoint: 'nowhere',
+      groupBies: ['grafana_folder', 'alertname'],
+      policies: [
+        {
+          matchers: [{ label: 'acts', match: '=', value: 'owner' }],
+          contactPoint: 'owner-backup',
+          groupWait: '30m',
+          groupBies: ['...'],
+          repeatInterval: '1d',
+          continue: false,
+        },
+        {
+          matchers: [{ label: 'alertname', match: '=', value: 'AlertUnclaimed' }],
+          contactPoint: 'owner-backup',
+          groupWait: '0s',
+          groupBies: ['...'],
+          repeatInterval: '1d',
+          continue: false,
+        },
+        {
+          matchers: [{ label: 'alertname', match: '=~', value: '.+' }],
+          contactPoint: 'nowhere',
+          muteTimings: ['always'],
+          continue: false,
+        },
+      ],
+    },
   });
 });
