@@ -334,8 +334,8 @@ backup or trial restore.
 When an apply changes nixie's image, it first runs the `nixie-store-backup` job and waits up to 10
 minutes for it. If the backup fails, the apply fails and nixie stays on the version it runs. Read
 the job's log in the failed run, then rerun the failed jobs of the `Main` run. If nixie isn't ready,
-the apply waits up to 5 minutes for it. A nixie that stays not ready is updated with no backup, so a
-fix for a broken one can roll out.
+the apply waits up to 10 minutes for it. A nixie that stays not ready is updated with no backup, so
+a fix for a broken one can roll out.
 
 If a rollout fails, read the [production apply run](prod-apply.md#read-a-run) and
 [check the deploy](#check-a-deploy). A Git revert cannot undo a migration.

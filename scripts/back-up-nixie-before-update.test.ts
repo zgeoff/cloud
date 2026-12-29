@@ -36,7 +36,7 @@ test.each([
       },
       job: 0,
       exitCode: 0,
-      verbs: 'get wait',
+      verbs: 'get wait get',
     },
   ],
   [
@@ -46,7 +46,35 @@ test.each([
       ready: { exitCode: 1, stderr: 'Unable to connect to the server\n' },
       job: 0,
       exitCode: 1,
-      verbs: 'get wait',
+      verbs: 'get wait get',
+    },
+  ],
+  [
+    'backs up a nixie that is ready once a wait that lost the API ends',
+    {
+      state: 'nixie:1 ',
+      ready: {
+        exitCode: 1,
+        stderr: 'error: timed out waiting for the condition on statefulsets/nixie\n',
+      },
+      again: { stdout: 'nixie:1 1' },
+      job: 0,
+      exitCode: 0,
+      verbs: 'get wait get create wait',
+    },
+  ],
+  [
+    'fails when the API is still gone after the wait',
+    {
+      state: 'nixie:1 ',
+      ready: {
+        exitCode: 1,
+        stderr: 'error: timed out waiting for the condition on statefulsets/nixie\n',
+      },
+      again: { exitCode: 1, stderr: 'Unable to connect to the server\n' },
+      job: 0,
+      exitCode: 1,
+      verbs: 'get wait get',
     },
   ],
   [
@@ -60,9 +88,16 @@ test.each([
     },
   ],
 ])('it %s', async (_name, row) => {
+  let reads = 0;
+
   const runner = buildStubRunner((call) => {
     if (call.argv.includes('statefulset/nixie')) {
       return row.ready;
+    }
+
+    // the read after a wait that failed
+    if (call.argv.includes('get') && ++reads === 2) {
+      return 'again' in row ? row.again : { stdout: row.state };
     }
 
     return { stdout: row.state, exitCode: call.argv.includes('wait') ? row.job : 0 };

@@ -22,14 +22,17 @@ export async function backUpNixieBeforeUpdate(
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
     });
 
-  const read = await kubectl([
-    'get',
-    'statefulset',
-    'nixie',
-    '--ignore-not-found',
-    '--output',
-    'jsonpath={.spec.template.spec.containers[0].image} {.status.readyReplicas}',
-  ]);
+  const readState = () =>
+    kubectl([
+      'get',
+      'statefulset',
+      'nixie',
+      '--ignore-not-found',
+      '--output',
+      'jsonpath={.spec.template.spec.containers[0].image} {.status.readyReplicas}',
+    ]);
+
+  const read = await readState();
 
   if (read.exitCode !== 0) {
     options.print(`could not read nixie's StatefulSet: ${read.stderr.toString()}`);
@@ -47,24 +50,36 @@ export async function backUpNixieBeforeUpdate(
 
   // a nixie that is down can't make a copy, and this update is probably its fix
   if (ready === '' || ready === '0') {
-    // a restarting nixie is ready again within minutes, and one that is still not ready is down
+    // Longer than the 60 s to stop and 300 s to start that nixie's pod allows a restart, so one
+    // that is still not ready after this is down.
     const waited = await kubectl(
-      ['wait', '--for=jsonpath={.status.readyReplicas}=1', '--timeout=5m', 'statefulset/nixie'],
-      6 * 60_000,
+      ['wait', '--for=jsonpath={.status.readyReplicas}=1', '--timeout=10m', 'statefulset/nixie'],
+      11 * 60_000,
     );
 
-    if (waited.exitCode !== 0 && !waited.stderr.toString().includes('timed out waiting')) {
-      options.print(`could not wait for nixie to be ready: ${waited.stderr.toString()}`);
-
-      return 1;
-    }
-
     if (waited.exitCode !== 0) {
-      options.print(
-        'no nixie backup: nixie stayed not ready, so the update goes ahead without one\n',
-      );
+      // an API that stops answering times the wait out too, so only a fresh read shows nixie is down
+      const again = await readState();
 
-      return 0;
+      const isTimeout = waited.stderr.toString().includes('timed out waiting');
+
+      if (!isTimeout || again.exitCode !== 0) {
+        options.print(
+          `could not wait for nixie to be ready: ${waited.stderr.toString()}${again.stderr.toString()}`,
+        );
+
+        return 1;
+      }
+
+      const [, readyNow = ''] = again.stdout.toString().split(' ');
+
+      if (readyNow === '' || readyNow === '0') {
+        options.print(
+          'no nixie backup: nixie stayed not ready, so the update goes ahead without one\n',
+        );
+
+        return 0;
+      }
     }
   }
 
