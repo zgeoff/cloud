@@ -33,7 +33,7 @@ test('it adopts only home resources, preserving the CLI, build and daemon creden
         }
 
         return {
-          id: args.id || 'orchard',
+          id: args.id ?? 'orchard',
           state: {
             ...state,
             ref: { name: state['name'], generation: 'orchard' },
