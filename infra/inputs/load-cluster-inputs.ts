@@ -36,6 +36,9 @@ interface ClusterConfigInputs {
   // the Viewer token that Grafana's MCP server reads Grafana with
   readonly grafanaMCPToken: Output<string>;
 
+  // the token that boxxy's bug builds send to their Grafana MCP server, which impd's broker adds
+  readonly grafanaMCPAgentsToken: Output<string>;
+
   // the Discord webhook of the owner's backup channel, the one place Grafana posts alerts
   readonly backupWebhookURL: Output<string>;
 }
@@ -63,6 +66,14 @@ export function loadClusterInputs(
     ),
   );
 
+  const grafanaMCPAgentsToken = secret(
+    requireVariable(
+      env,
+      'GRAFANA_MCP_AGENTS_TOKEN',
+      "boxxy's bug builds sign in to their Grafana MCP server with it; run through `op run --env-file=../.env`",
+    ),
+  );
+
   const backupWebhookURL = secret(
     requireVariable(
       env,
@@ -85,6 +96,7 @@ export function loadClusterInputs(
     kubeconfig,
     onePasswordConnectCredentials,
     grafanaMCPToken,
+    grafanaMCPAgentsToken,
     backupWebhookURL,
     ...atcGateway,
     ...loadNixieInputs(stackConfig, env, backupImage?.pullCredential),

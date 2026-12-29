@@ -30,6 +30,7 @@ test.each([['mcp-viewer'], ['stu-watch']])(
       {
         backupWebhookURL: output('https://discord.example/api/webhooks/1/token'),
         grafanaMCPToken: output('glsa_viewer-token-for-tests'),
+        grafanaMCPAgentsToken: output('caller-token-for-tests'),
       },
       grafanaRuleCases.inputs,
     );

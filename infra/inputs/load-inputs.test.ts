@@ -39,6 +39,7 @@ test('it gives a managed cluster the backup webhook URL as a secret', async () =
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
     GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+    GRAFANA_MCP_AGENTS_TOKEN: 'caller-token-for-tests',
     ALERT_BACKUP_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
   });
 
@@ -57,6 +58,7 @@ test('it throws when a managed cluster has no backup webhook URL', () => {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
       GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+      GRAFANA_MCP_AGENTS_TOKEN: 'caller-token-for-tests',
     }),
   ).toThrowWithMessage(Error, /ALERT_BACKUP_WEBHOOK_URL/u);
 });

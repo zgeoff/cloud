@@ -102,6 +102,15 @@ in
         STICKYBEAK_TOKEN = "broker-placeholder";
       };
     };
+    # The Grafana MCP server for boxxy's bug builds, which runs on geoffcloud-ovh and only reads. The
+    # broker adds the token that the server asks each caller for, and the server alone holds
+    # Grafana's own token.
+    grafana = {
+      secret = "grafana-mcp-agents";
+      host = "grafana.imp.internal";
+      header = "authorization";
+      scheme = "bearer";
+    };
     # The log records of a session's agents to pepys ingest. For the telemetry item, atc sets Claude
     # Code's four OpenTelemetry variables and writes the log exporter into each Codex config.toml of
     # the session, both with the profile's host: a made-up host that the broker serves pepys ingest
@@ -168,6 +177,26 @@ in
         };
         settings = claudeSettings;
         env = claudeEnv;
+      };
+    };
+
+  # The agent of hq's bug build recipe: boxxy-build that also reads Grafana. It leaves out the imp
+  # vault, because it reads log text that outsiders can write, and the broker already adds the
+  # upload token that the vault holds.
+  buildBoxxyBugAgent =
+    boxxyBuild:
+    boxxyBuild
+    // {
+      auth = boxxyBuild.auth // {
+        mcpServers = boxxyBuild.auth.mcpServers // {
+          grafana = {
+            url = "https://grafana.imp.internal/mcp";
+            profile = "grafana";
+          };
+        };
+        profiles = builtins.filter (profile: profile != "op-connect") boxxyBuild.auth.profiles ++ [
+          "grafana"
+        ];
       };
     };
 }

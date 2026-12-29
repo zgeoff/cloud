@@ -192,6 +192,16 @@ let
             "codex"
             "files-upload"
           ];
+          boxxy-build-bug = [
+            "claude"
+            "github-build"
+            "linear"
+            "pepys-telemetry"
+            "stickybeak"
+            "codex"
+            "files-upload"
+            "grafana"
+          ];
           boxxy-read = [
             "claude"
             "github-read"
@@ -210,6 +220,7 @@ let
           github = "github-imp-agents";
           github-build = "gh-build";
           github-read = "gh-read";
+          grafana = "grafana-mcp-agents";
           linear = "linear-imp-agents";
           op-connect = "op-connect";
           pepys-telemetry = "pepys-telemetry";
@@ -217,17 +228,19 @@ let
         };
       };
     };
-    testRelaysConnectTelemetryAndStickybeakToGeoffcloudsRelays = {
+    testRelaysConnectTelemetryStickybeakAndGrafanaToGeoffcloudsRelays = {
       expr = {
         inherit (config.services.bridge-relays)
           onepassword-connect-relay
           pepys-ingest-relay
           stickybeak-relay
+          grafana-mcp-agents-relay
           ;
         inherit (geoffcloud.config.services.bridge-relays)
           onepassword-connect-home-relay
           pepys-ingest-home-relay
           stickybeak-home-relay
+          grafana-mcp-agents-home-relay
           ;
       };
       expected = {
@@ -278,6 +291,22 @@ let
           port = 18088;
           allowedSubnet = "100.77.108.100/32";
           target = "10.43.0.81:8417";
+        };
+        grafana-mcp-agents-relay = {
+          label = "the relay grafana-mcp-agents-relay";
+          interface = "podman0";
+          address = "10.88.0.1";
+          port = 18090;
+          allowedSubnet = "10.88.0.0/16";
+          target = "100.69.47.33:18091";
+        };
+        grafana-mcp-agents-home-relay = {
+          label = "the relay grafana-mcp-agents-home-relay";
+          interface = "tailscale0";
+          address = "100.69.47.33";
+          port = 18091;
+          allowedSubnet = "100.77.108.100/32";
+          target = "10.43.0.83:8000";
         };
       };
     };
@@ -336,6 +365,44 @@ let
           env.CLOUD_FILES_TOKEN = "broker-placeholder";
         };
       };
+    };
+    testLetsOnlyBoxxysBugBuildsReadGrafana = {
+      expr = {
+        servers = lib.mapAttrs (_: agent: agent.auth.mcpServers or { }) config.services.atc-daemon.agents;
+        inherit (config.services.atc-daemon.authProfiles) grafana;
+        sameBesideAuth =
+          removeAttrs config.services.atc-daemon.agents.boxxy-build-bug [ "auth" ]
+          == removeAttrs config.services.atc-daemon.agents.boxxy-build [ "auth" ];
+      };
+      expected =
+        let
+          linear = {
+            url = "https://mcp.linear.app/mcp";
+            profile = "linear";
+          };
+        in
+        {
+          servers = {
+            boxxy-build = { inherit linear; };
+            boxxy-build-bug = {
+              inherit linear;
+              grafana = {
+                url = "https://grafana.imp.internal/mcp";
+                profile = "grafana";
+              };
+            };
+            boxxy-read = { inherit linear; };
+            claude = { inherit linear; };
+            codex = { };
+          };
+          grafana = {
+            secret = "grafana-mcp-agents";
+            host = "grafana.imp.internal";
+            header = "authorization";
+            scheme = "bearer";
+          };
+          sameBesideAuth = true;
+        };
     };
     testMirrorsTheOwnersReposFromAStagedKey = {
       expr = {

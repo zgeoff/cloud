@@ -1,3 +1,4 @@
+import type { Output } from '@pulumi/pulumi';
 import type { ATCDaemonEndpoint } from '../inputs/index.ts';
 
 // the stack's services that the rules and their probes are built from
@@ -5,6 +6,13 @@ export interface AlertRuleInputs {
   readonly atcDaemons?: readonly ATCDaemonEndpoint[] | undefined;
 
   readonly nixieReadinessURL?: string | undefined;
+}
+
+// what the Grafana MCP server of boxxy's bug builds holds: the Viewer token it reads Grafana with,
+// and the token that each caller must send
+export interface GrafanaMCPAgentsTokens {
+  readonly viewer: Output<string>;
+  readonly caller: Output<string>;
 }
 
 // One alert rule that Grafana evaluates. Grafana's rule groups and the Prometheus rule file that

@@ -13,6 +13,9 @@ interface ClusterObservabilityInputs {
   // the Viewer token that Grafana's MCP server reads Grafana with
   readonly grafanaMCPToken: Output<string>;
 
+  // the token that boxxy's bug builds send to their Grafana MCP server, which impd's broker adds
+  readonly grafanaMCPAgentsToken: Output<string>;
+
   readonly atcDaemons: readonly ATCDaemonEndpoint[] | undefined;
 
   readonly nixieReadinessURL: string | undefined;
@@ -50,6 +53,7 @@ export function createObservability(inputs: ObservabilityInputs): ObservabilityO
     {
       backupWebhookURL: inputs.cluster.backupWebhookURL,
       grafanaMCPToken: inputs.cluster.grafanaMCPToken,
+      grafanaMCPAgentsToken: inputs.cluster.grafanaMCPAgentsToken,
     },
     {
       atcDaemons: inputs.cluster.atcDaemons,

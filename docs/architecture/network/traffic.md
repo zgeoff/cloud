@@ -100,6 +100,11 @@ tailnet member could use it. The server refuses a request whose Host header does
 and the relay's port, so a web page open on home-pc can't reach it by pointing a DNS name of its own
 at the host.
 
+boxxy's bug builds on the home server read Grafana at `grafana.imp.internal`, through a second
+Grafana MCP server that serves nothing else. The requests pass through a relay on each host, and
+geoffcloud-ovh's relay dials this server's own fixed ClusterIP. See
+[Owner and service access](./identity-and-credentials.md#owner-and-service-access) for its token.
+
 stickybeak serves its API and its preview links at `stickybeak.geoff.cloud`. The API checks a bearer
 token, and a preview link checks no credential, so keep the hostname off the tunnels. Its ingress
 policy admits Traefik's pods to the API's port, and the shared tunnel's cloudflared to the webhook's

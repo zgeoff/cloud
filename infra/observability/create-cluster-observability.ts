@@ -14,6 +14,7 @@ import { buildGrafanaProviderArgs } from './build-grafana-provider-args.ts';
 import { buildGrafanaRules } from './build-grafana-rules.ts';
 import { createDashboards } from './create-dashboards.ts';
 import { createGrafanaAlerting } from './create-grafana-alerting.ts';
+import { createGrafanaMCPAgents } from './create-grafana-mcp-agents.ts';
 import { createGrafanaMCP } from './create-grafana-mcp.ts';
 import { createMetrics } from './create-metrics.ts';
 import { createMonitors } from './create-monitors.ts';
@@ -31,6 +32,9 @@ interface ClusterObservabilityInputs {
 
   // the Viewer token that Grafana's MCP server reads Grafana with
   readonly grafanaMCPToken: Output<string>;
+
+  // the token that boxxy's bug builds send to their Grafana MCP server, which impd's broker adds
+  readonly grafanaMCPAgentsToken: Output<string>;
 }
 
 interface ClusterObservabilityOutputs {
@@ -65,6 +69,12 @@ export function createClusterObservability(
   createMonitors(ns, monitors, { provider: cluster, dependsOn: [metrics] });
   createDashboards(ns, cluster);
   createGrafanaMCP(ns, inputs.grafanaMCPToken, cluster);
+
+  createGrafanaMCPAgents(
+    ns,
+    { viewer: inputs.grafanaMCPToken, caller: inputs.grafanaMCPAgentsToken },
+    cluster,
+  );
 
   // the prod deploy's runner reaches the host by its tailnet address, with no MagicDNS name
   const grafanaProvider = new GrafanaProvider(

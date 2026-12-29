@@ -67,8 +67,8 @@ Grafana drops the old account's tokens.
    [Apply by hand](./prod-apply.md#apply-by-hand) before you change the vault, because the drift
    check reads the token from the vault. Expect zero changes at the deployed revision. When the
    vault item or its `credential` field is missing or empty, the drift check can't run, so do steps
-   2 to 4 before you record the baseline. Then expect the token's Secret and the server's Deployment
-   as the only changes.
+   2 to 4 before you record the baseline. Then expect the two Secrets that hold the token and the
+   Deployments of the two MCP servers as the only changes.
 2. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service account in the
    service accounts list.
 3. Add a token to the `mcp-viewer` service account, with no expiry or the expiry the owner approves.
@@ -77,9 +77,10 @@ Grafana drops the old account's tokens.
    and keep the item's other fields. Pipe the key on standard input so it never reaches a command
    line.
 5. Resume [Apply by hand](./prod-apply.md#apply-by-hand) at the preview step, because a new value in
-   1Password starts no release. Expect the preview to replace the `grafana-mcp-token` Secret and
-   update the `grafana-mcp` Deployment, which starts a new pod. Expect a clean final drift check and
-   a tag at the applied revision.
+   1Password starts no release. Expect the preview to replace the `grafana-mcp-token` and
+   `grafana-mcp-agents-tokens` Secrets and update the `grafana-mcp` and `grafana-mcp-agents`
+   Deployments, which start new pods. Expect a clean final drift check and a tag at the applied
+   revision.
 6. On home-pc, run a Grafana query from an agent that
    [connects to the server](#connect-an-agent-to-grafanas-mcp-server). Expect it to succeed. Then
    delete the old token from the service account.
@@ -98,6 +99,63 @@ The host admits home-pc alone to the server's port.
    `[mcp_servers.grafana]`.
 3. Start a new session in each client and run a Grafana query. Expect both to succeed, and
    `claude mcp get grafana` and `codex mcp get grafana` to show the URL.
+
+## Give boxxy's bug builds access to Grafana
+
+boxxy's bug builds read Grafana through the `grafana-mcp-agents` server, which asks for the token in
+`op://cloud-deploy/grafana-mcp-agents/credential`. impd on the home server holds a copy, and its
+broker adds the copy to each request. Get the owner's approval before you start. Change that impd by
+hand, because Pulumi doesn't manage it.
+
+1. When the vault item is missing, make it before any preview or apply, because both read it:
+
+   ```bash
+   (set -o pipefail
+     openssl rand -hex 32 |
+       jq -R '{title: "grafana-mcp-agents", category: "API_CREDENTIAL",
+         fields: [{id: "credential", label: "credential", type: "CONCEALED", value: .}]}' |
+       op item create --vault cloud-deploy - > /dev/null)
+   ```
+
+2. Check that the server is applied and both hosts are switched. On the home server, run the command
+   below. It runs in `imp-host`, because the firewall drops a request to the relay from the server
+   itself. Expect `401`, which shows that the relays reach the server and that it asks for a token.
+
+   ```bash
+   podman exec imp-host curl -s -m 10 -o /dev/null -w '%{http_code}\n' -X POST http://10.88.0.1:18090/mcp
+   ```
+
+3. On your machine, send the token to impd. To rotate the token, do steps 1 and 2 of
+   [Apply by hand](./prod-apply.md#apply-by-hand) before you change the vault item, because the
+   drift check reads the token from the vault. Change the item, do the rest of the apply, then run
+   this with `--replace` added to the `impz` command. Bug builds can't read Grafana between the
+   apply and this command.
+
+   ```bash
+   op read --no-newline op://cloud-deploy/grafana-mcp-agents/credential |
+     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
+       impz secrets add grafana-mcp-agents --kind static --hosts grafana.imp.internal \
+       --header authorization --scheme bearer --upstream http://10.88.0.1:18090
+   ```
+
+4. On the home server, let the atc daemon grant the secret. The command replaces the token's whole
+   list, and a secret that you leave off loses its grants. Run
+   `podman exec imp-host impz tokens list --human` first, and add any secret that `atc-home` has and
+   this list lacks. Skip this step when you rotate the token.
+
+   ```bash
+   podman exec imp-host impz tokens update atc-home \
+     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build,grafana-mcp-agents,op-connect,pepys-telemetry,stickybeak
+   ```
+
+5. After step 4, deploy the hq version whose bug build recipe names the `boxxy-build-bug` agent. In
+   the other order, bug builds fail to start. Then have one boxxy bug build read a metric, a log
+   line and an alert's history. Expect all three to succeed. A session of any other agent gets no
+   grant, so its request to `grafana.imp.internal` fails.
+
+To take the access away, first point hq's bug build recipe back at `boxxy-build`, because a bug
+build can't start without the grant. Then run the command in step 4 without `grafana-mcp-agents`,
+and run `podman exec imp-host impz secrets remove grafana-mcp-agents` on the home server.
 
 ## Mint, rotate or recover the stu watcher's Grafana token
 

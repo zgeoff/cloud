@@ -127,6 +127,7 @@ const observability = createObservability({
           provider: k3s.provider,
           backupWebhookURL: k3s.inputs.backupWebhookURL,
           grafanaMCPToken: k3s.inputs.grafanaMCPToken,
+          grafanaMCPAgentsToken: k3s.inputs.grafanaMCPAgentsToken,
           atcDaemons: buildATCDaemonEndpoints(k3s.inputs.atcGateway?.config),
           nixieReadinessURL: workloads?.nixieReadinessURL,
         },

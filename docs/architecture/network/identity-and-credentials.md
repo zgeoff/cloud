@@ -80,6 +80,13 @@ therefore read Grafana's dashboards, metrics and logs, and the owner accepts thi
 token, see
 [Rotate or recover Grafana's MCP token](../../runbooks/observe.md#rotate-or-recover-grafanas-mcp-token).
 
+boxxy's bug builds read Grafana through an MCP server of their own, which holds the same Viewer
+token. This server asks each caller for a second token, which opens nothing but this server. impd's
+broker on the home server adds that token, so neither token enters an imp. The logs and labels that
+a build reads can hold text that an outsider wrote, and a build can push code and reach the web.
+Only the build's prompt forbids it to act on that text or to publish what it read, and the owner
+accepts this. Keep secrets out of the logs, because every bug build can read them.
+
 stickybeak takes API calls with the owner's or the agents' bearer token, and its config holds only
 the SHA-256 of each. Each token can call every procedure. An agent session on geoffcloud-ovh or the
 home server calls the API at `stickybeak.imp.internal` with no token of its own, and impd's broker
@@ -186,17 +193,19 @@ with the repository's own secrets. Keep each deploy and release secret in an env
 On the atc daemons of geoffcloud-ovh and the home server, the `boxxy-read` agent selects the
 `github-read` profile, which grants `gh-read` on every repository of the session repo's owner that
 the App's installation covers. The `boxxy-build` agent selects the `github-build` profile, which
-grants `gh-build` on the session's own repository alone. Keep both secrets on the grantable list of
-each daemon's impd token, so that atc's check before a session passes.
-[`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list of
-geoffcloud-ovh's token, `atc-cloud`. For the home server's token, follow
+grants `gh-build` on the session's own repository alone. The home server also has the
+`boxxy-build-bug` agent for bug builds, which adds the `grafana` profile and leaves out the vault
+that 1Password Connect serves. Keep `gh-read` and `gh-build` on the grantable list of each daemon's
+impd token, and `grafana-mcp-agents` on the home server's, so that atc's check before a session
+passes. [`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list
+of geoffcloud-ovh's token, `atc-cloud`. For the home server's token, follow
 [Set up its atc daemon](../../runbooks/home-server.md#set-up-its-atc-daemon).
 
 A session on the home server reads 1Password Connect, sends its logs to pepys ingest and calls the
-stickybeak API, and all three run on geoffcloud-ovh. The requests to each pass through two relays,
-one on each server. The home server's relay takes them from its broker, and geoffcloud-ovh's takes
-them only from the home server's tailnet address, on a port that serves only that service. While
-geoffcloud-ovh is down, a session there can't use any of them.
+stickybeak API, and a bug build reads Grafana. All four services run on geoffcloud-ovh. The requests
+to each pass through two relays, one on each server. The home server's relay takes them from its
+broker, and geoffcloud-ovh's takes them only from the home server's tailnet address, on a port that
+serves only that service. While geoffcloud-ovh is down, a session there can't use any of them.
 
 Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.
 Pulumi declares only geoffcloud-ovh's impd, so change the home server's copies of both secrets by
