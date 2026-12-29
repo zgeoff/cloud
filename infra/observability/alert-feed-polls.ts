@@ -5,9 +5,7 @@ export const alertFeedPolls = {
   // the message's start, which no other line of the feed shares
   linePrefix: 'alert feed: read Grafana, ',
 
-  // the name the counter is given in Alloy's config
+  // the counter's name in Alloy's config; loki.process names the metric with the prefix
+  // loki_process_custom_
   counter: 'boxxy_alert_feed_polls_total',
-
-  // loki.process gives every metric it makes this prefix
-  metric: 'loki_process_custom_boxxy_alert_feed_polls_total',
 } as const;

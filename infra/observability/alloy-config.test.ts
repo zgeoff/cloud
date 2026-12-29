@@ -5,7 +5,7 @@ import { buildATCSecurityPipeline } from './build-atc-security-pipeline.ts';
 import { buildPodLogsPipeline } from './build-pod-logs-pipeline.ts';
 
 test("it tails every pod's log files from the node and the host journal into Loki, and counts the atc gateway's security events and the alert feed's polls for Prometheus", () => {
-  expect(alloyConfig).toBe(`
+  expect(alloyConfig).toStrictEqual(`
 discovery.kubernetes "pods" {
   role = "pod"
 }

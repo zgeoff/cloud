@@ -1,17 +1,8 @@
 import { alertFeedPolls } from './alert-feed-polls.ts';
 
-interface AlertFeedPipelineTimings {
-  readonly syncPeriod?: string;
-}
-
-// Counts the hq alert feed's poll lines from boxxy's container log files, for AlertFeedStale. The
-// server writes each log entry to stderr as one JSON object, so the line filter matches the
-// message's start inside it.
-export function buildAlertFeedPipeline(
-  logPath: string,
-  timings: AlertFeedPipelineTimings = {},
-): string {
-  const syncPeriod = timings.syncPeriod ?? '10s';
+// Counts the hq alert feed's poll lines from boxxy's container log files. The server writes each
+// log entry to stderr as one JSON object, so the line filter matches the message's start inside it.
+export function buildAlertFeedPipeline(logPath: string): string {
   const message = `"message":"${alertFeedPolls.linePrefix}`;
 
   return `
@@ -21,7 +12,7 @@ loki.source.file "alert_feed" {
   targets = [{__path__ = ${toAlloyString(logPath)}}]
   file_match {
     enabled     = true
-    sync_period = ${toAlloyString(syncPeriod)}
+    sync_period = "10s"
   }
   forward_to = [loki.process.alert_feed.receiver]
 }
@@ -32,19 +23,24 @@ loki.process "alert_feed" {
 
   stage.cri {}
 
-  // a poll older than the time Alloy takes to find a new file is one that a start without saved
-  // positions reads again, and counting it would hide a feed that has stopped
-  stage.drop {
-    older_than          = "2m"
-    drop_counter_reason = "alert feed poll before the cutoff"
-  }
-
   stage.match {
     selector      = ${toAlloyString(`{stream="stderr"} |= ${JSON.stringify(message)}`)}
     pipeline_name = "alert_feed_poll"
 
-    // the series lives as long as the counter is read, so a feed that stops leaves it in place
-    // for the rule to see its count stand still
+    // a poll older than the time Alloy takes to find a new file is one that a start without saved
+    // positions reads again, and counting it would hide a feed that has stopped
+    stage.drop {
+      older_than          = "2m"
+      drop_counter_reason = "alert feed poll before the cutoff"
+    }
+
+    // one series for every log file, so a new pod or a rotated file adds to the same count
+    stage.label_drop {
+      values = ["filename"]
+    }
+
+    // Alloy drops the series after 720h with no poll, and on a reload of its config, so a rule
+    // over the count reads a missing series as no poll
     stage.metrics {
       metric.counter {
         name              = ${toAlloyString(alertFeedPolls.counter)}

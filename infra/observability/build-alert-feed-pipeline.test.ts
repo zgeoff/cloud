@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildAlertFeedPipeline } from './build-alert-feed-pipeline.ts';
 
-test("it counts the alert feed's stderr poll lines from the start of boxxy's log files after a cutoff for history, and forwards no line", () => {
+test("it counts the alert feed's stderr poll lines from the start of boxxy's log files after a cutoff for history, as one series across log files, and forwards no line", () => {
   expect(buildAlertFeedPipeline('/var/log/pods/boxxy_boxxy-*/boxxy/*.log')).toStrictEqual(`
 // the hq alert feed's poll lines, from boxxy's container log files, read from the start of each
 // file, so the first poll of a new pod counts
@@ -20,19 +20,24 @@ loki.process "alert_feed" {
 
   stage.cri {}
 
-  // a poll older than the time Alloy takes to find a new file is one that a start without saved
-  // positions reads again, and counting it would hide a feed that has stopped
-  stage.drop {
-    older_than          = "2m"
-    drop_counter_reason = "alert feed poll before the cutoff"
-  }
-
   stage.match {
     selector      = "{stream=\\"stderr\\"} |= \\"\\\\\\"message\\\\\\":\\\\\\"alert feed: read Grafana, \\""
     pipeline_name = "alert_feed_poll"
 
-    // the series lives as long as the counter is read, so a feed that stops leaves it in place
-    // for the rule to see its count stand still
+    // a poll older than the time Alloy takes to find a new file is one that a start without saved
+    // positions reads again, and counting it would hide a feed that has stopped
+    stage.drop {
+      older_than          = "2m"
+      drop_counter_reason = "alert feed poll before the cutoff"
+    }
+
+    // one series for every log file, so a new pod or a rotated file adds to the same count
+    stage.label_drop {
+      values = ["filename"]
+    }
+
+    // Alloy drops the series after 720h with no poll, and on a reload of its config, so a rule
+    // over the count reads a missing series as no poll
     stage.metrics {
       metric.counter {
         name              = "boxxy_alert_feed_polls_total"
@@ -45,10 +50,4 @@ loki.process "alert_feed" {
   }
 }
 `);
-});
-
-test('it looks for new log files at the given sync period', () => {
-  expect(
-    buildAlertFeedPipeline('/var/log/pods/boxxy_boxxy-*/boxxy/*.log', { syncPeriod: '1s' }),
-  ).toInclude('  file_match {\n    enabled     = true\n    sync_period = "1s"\n  }\n');
 });
