@@ -40,6 +40,29 @@ let
   databaseCopy = pkgs.writeShellScript "home-copy-database" ''
     exec ${lib.escapeShellArgs cfg.databaseCopyCommand}
   '';
+
+  environment = {
+    HOME = "/root";
+    ENCRYPTION_ROOT = cfg.encryptionRoot;
+    DATASETS = toString cfg.datasets;
+    POOLS = toString cfg.pools;
+    RECEIVER_ADDRESS = cfg.receiver.address;
+    RECEIVER_PORT = toString cfg.receiver.port;
+    KNOWN_HOSTS = pkgs.writeText "home-copy-known-hosts" "home-copy ${cfg.receiver.hostPublicKey}\n";
+    SSH_KEY = cfg.sshKeyFile;
+    TEXTFILE_DIR = cfg.textfileDir;
+    DATABASE_COPY_COMMAND = lib.optionalString (cfg.databaseCopyCommand != null) "${databaseCopy}";
+    DATABASE_COPY_DIRECTORY = "/root/imp-db-backups";
+    QUERY_TIMEOUT = "2m";
+    TRANSFER_TIMEOUT = "3h";
+    DATABASE_TIMEOUT = "30m";
+    FILL_TIMEOUT = "20m";
+    FILL_COMMAND = lib.getExe fill;
+    VOLUMES_MOUNTPOINT = "/var/lib/home-copy/cluster-volumes";
+    VOLUMES_QUOTA = cfg.clusterVolumesQuota;
+    EXCLUDED_VOLUMES = toString cfg.excludedVolumes;
+    MAX_SEND_GIB = toString cfg.maxSendGiB;
+  };
 in
 {
   options.services.home-copy-sender = {
@@ -154,28 +177,7 @@ in
         pkgs.util-linux
       ]
       ++ lib.optional config.virtualisation.podman.enable config.virtualisation.podman.package;
-      environment = {
-        HOME = "/root";
-        ENCRYPTION_ROOT = cfg.encryptionRoot;
-        DATASETS = toString cfg.datasets;
-        POOLS = toString cfg.pools;
-        RECEIVER_ADDRESS = cfg.receiver.address;
-        RECEIVER_PORT = toString cfg.receiver.port;
-        KNOWN_HOSTS = pkgs.writeText "home-copy-known-hosts" "home-copy ${cfg.receiver.hostPublicKey}\n";
-        SSH_KEY = cfg.sshKeyFile;
-        TEXTFILE_DIR = cfg.textfileDir;
-        DATABASE_COPY_COMMAND = lib.optionalString (cfg.databaseCopyCommand != null) "${databaseCopy}";
-        DATABASE_COPY_DIRECTORY = "/root/imp-db-backups";
-        QUERY_TIMEOUT = "2m";
-        TRANSFER_TIMEOUT = "3h";
-        DATABASE_TIMEOUT = "30m";
-        FILL_TIMEOUT = "20m";
-        FILL_COMMAND = lib.getExe fill;
-        VOLUMES_MOUNTPOINT = "/var/lib/home-copy/cluster-volumes";
-        VOLUMES_QUOTA = cfg.clusterVolumesQuota;
-        EXCLUDED_VOLUMES = toString cfg.excludedVolumes;
-        MAX_SEND_GIB = toString cfg.maxSendGiB;
-      };
+      inherit environment;
       # root, to snapshot and send
       serviceConfig = {
         Type = "oneshot";
@@ -184,6 +186,25 @@ in
         TimeoutStartSec = "10h";
         StateDirectory = "home-copy";
         StateDirectoryMode = "0700";
+      };
+    };
+
+    # A host that stops in mid-copy leaves the frozen snapshot of k3s's volume, which takes the room
+    # that the cluster's writes need. No unit has failed then, so nothing would tell of it, and the
+    # next copy can be a day away.
+    systemd.services.home-copy-clear = {
+      description = "removal of the volume snapshot that an interrupted home copy left";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "zfs-import.target" ];
+      before = [ "home-copy-sender.service" ];
+      # a switch must not take the snapshot from under a running copy
+      restartIfChanged = false;
+      unitConfig.RequiresMountsFor = [ (dirOf cfg.sshKeyFile) ];
+      inherit environment;
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${lib.getExe send} clear";
       };
     };
 

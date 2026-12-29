@@ -119,6 +119,26 @@ rm /run/systemd/system/home-copy-sender.service.d/one-run-send-limit.conf && sys
 
 Each dataset's send still stops after 3 hours.
 
+## Make room to copy the cluster volume
+
+Do this when a run fails for `cluster-volumes` because the reservation of `tank/cloud/rancher` has
+less than a third of the volume's size left. During the copy, a snapshot holds the volume's old
+data, and the cluster writes into the rest of the reservation.
+
+1. On `geoffcloud-ovh`, run
+   `zfs get volsize,reservation,refreservation,used,usedbysnapshots tank/cloud/rancher`.
+2. If `refreservation` isn't `none` or `reservation` is smaller than `volsize`, read
+   `journalctl -b -u grow-cluster-storage` and fix what stopped it. Then run
+   `systemctl restart grow-cluster-storage`. Expect `refreservation` to be `none`.
+3. If `usedbysnapshots` isn't zero, list the snapshots with
+   `zfs list -t snapshot tank/cloud/rancher`. The run removes its own `home-copy-*` snapshots. Get
+   the owner's approval before you destroy any other.
+4. If the volume's own data fills the reservation, run `fstrim -v /var/lib/rancher` to return the
+   blocks of deleted files. If that frees too little,
+   [grow the volume](./tank-cloud.md#grow-the-rancher-zvol).
+5. Run `systemctl start --no-block home-copy-sender.service`. Expect a new snapshot of
+   `cluster-volumes` on the home server.
+
 ## Set an incompatible copy aside
 
 Do this when a run fails for one dataset because:

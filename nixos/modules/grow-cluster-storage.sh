@@ -42,7 +42,9 @@ check_capacity() {
   ((threshold >= reserve + 20 * gib)) || refuse "image eviction starts too late for a builder"
 }
 
-read -r size reserved block copies < <(zfs list -Hp -o volsize,refreservation,volblocksize,copies "$volume")
+read -r size reserved refreserved used block copies < <(
+  zfs list -Hp -o volsize,reservation,refreservation,used,volblocksize,copies "$volume"
+)
 check_device "$size"
 filesystem=$(filesystem_bytes)
 ((filesystem <= size)) || refuse "filesystem exceeds the device"
@@ -50,21 +52,31 @@ filesystem=$(filesystem_bytes)
 target=$((MINIMUM_GIB * gib))
 if ((size > target)); then target=$size; fi
 
-# Ask ZFS for the full reservation, including metadata, without creating a volume.
+# Ask ZFS for the space a full volume needs, including metadata, without creating a volume.
 required=$(zfs create -nP -V "$target" -b "$block" -o "copies=$copies" "$volume-size-probe" |
   awk '$1 == "property" && $2 == "refreservation" { print $3 }')
 [[ "$required" =~ ^[0-9]+$ ]] || refuse "invalid reservation preview"
 ((required >= target)) || refuse "reservation preview is smaller than the volume"
 
-if ((size == target && reserved >= required && filesystem == size)); then
+if ((size == target && reserved >= required && refreserved == 0 && filesystem == size)); then
   echo "$volume already meets the minimum of $MINIMUM_GIB GiB"
   exit 0
 fi
 
 [[ $(zpool list -Ho health tank) == ONLINE ]] || refuse "tank is not online"
-extra=$((required - reserved))
-if ((extra < 0)); then extra=0; fi
-check_capacity "$extra"
+# The volume's used space includes what a refreservation holds.
+held=$((used > reserved ? used : reserved))
+extra=$((required > held ? required - held : 0))
+# A change of the reservation's kind alone takes no space from guests, so it needs no check.
+growing=$((extra > 0 || filesystem < target))
+if ((growing)); then check_capacity "$extra"; fi
+
+# A reservation counts the volume's snapshots, so the nightly copy can take one however little space
+# the pool has free. A refreservation leaves them out, and ZFS then refuses a snapshot unless the
+# pool can hold the volume's data a second time. The reservation comes first, so the cluster's
+# space is held throughout, and before the size, so a larger volume never outgrows it.
+if ((reserved < required)); then zfs set "reservation=$required" "$volume"; fi
+if ((refreserved > 0)); then zfs set refreservation=none "$volume"; fi
 
 if ((size < target)); then
   # Refuse if the device changed during the capacity check.
@@ -72,14 +84,9 @@ if ((size < target)); then
   zfs set "volsize=$target" "$volume"
 fi
 
-# A previous switch may have stopped between the volume, reservation and filesystem changes.
-reserved=$(zfs get -Hp -o value refreservation "$volume")
-if ((reserved < required)); then
-  zfs set refreservation=auto "$volume"
-fi
-read -r size reserved < <(zfs list -Hp -o volsize,refreservation "$volume")
-((size == target && reserved >= required)) || refuse "unexpected volume size or reservation"
-check_capacity 0
+read -r size reserved refreserved < <(zfs list -Hp -o volsize,reservation,refreservation "$volume")
+((size == target && reserved >= required && refreserved == 0)) || refuse "unexpected volume size or reservation"
+if ((growing)); then check_capacity 0; fi
 check_device "$target"
 if ((filesystem < target)); then
   resize2fs "$device"

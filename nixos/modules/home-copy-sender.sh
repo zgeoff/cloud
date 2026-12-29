@@ -1,10 +1,12 @@
 # shellcheck shell=bash
 # The sending half of the nightly copy of the encrypted datasets to the home server
 # (docs/runbooks/home-copy.md), run as root by home-copy-sender.service (home-copy-sender.nix).
-# It fills the dataset cluster-volumes from a frozen view of k3s's volume, takes one snapshot of the
-# encryption root and its children, sends each dataset raw, so the receiver never holds a key, and
-# keeps a bookmark of each copied snapshot as the base of the next incremental send. The volume
-# itself is never sent. It touches no snapshot or bookmark outside its own home-copy- prefix.
+# It fills the dataset cluster-volumes from a frozen view of k3s's volume, takes a snapshot of each
+# dataset it sends, sends each one raw, so the receiver never holds a key, and keeps a bookmark of
+# each copied snapshot as the base of the next incremental send. The volume itself is never sent. It
+# touches no snapshot or bookmark outside its own home-copy- prefix.
+#
+# With the argument clear, it only removes the frozen view that an interrupted run left.
 #
 # Inputs: ENCRYPTION_ROOT, DATASETS and POOLS (space-separated), RECEIVER_ADDRESS, RECEIVER_PORT,
 # KNOWN_HOSTS (the pinned host key under the name home-copy), SSH_KEY, TEXTFILE_DIR,
@@ -52,9 +54,9 @@ database_success=""
 declare -A dataset_success=()
 declare -A pool_healthy=()
 
-# the last success timestamps of the earlier runs, which a failure leaves as they are
+# the last success timestamps and pool readings of the earlier runs, which a failure leaves as they are
 read_previous_metrics() {
-  local name value dataset
+  local name value dataset pool
   [ -f "$metrics" ] || return 0
   while read -r name value; do
     case $name in
@@ -62,6 +64,10 @@ read_previous_metrics() {
       'home_copy_last_success_timestamp_seconds{dataset="'*)
         dataset=${name#*'"'}
         dataset_success[${dataset%'"}'}]=$value
+        ;;
+      'home_pool_healthy{pool="'*)
+        pool=${name#*'"'}
+        pool_healthy[${pool%'"}'}]=$value
         ;;
     esac
   done < "$metrics"
@@ -85,10 +91,13 @@ write_metrics() {
     if [ -n "$database_success" ]; then
       echo "home_copy_database_last_success_timestamp_seconds $database_success"
     fi
-    echo "# HELP home_pool_healthy 1 when the home server's pool was healthy at the last run, 0 when it was not, was missing or could not be asked."
+    echo "# HELP home_pool_healthy 1 when the home server's pool was healthy when a run last asked, 0 when it was not or was missing."
     echo "# TYPE home_pool_healthy gauge"
     for pool in "${pools[@]}"; do
-      echo "home_pool_healthy{pool=\"$pool\"} ${pool_healthy[$pool]:-0}"
+      # a pool that no run has read has no sample, because nothing is known of it
+      if [ -n "${pool_healthy[$pool]:-}" ]; then
+        echo "home_pool_healthy{pool=\"$pool\"} ${pool_healthy[$pool]}"
+      fi
     done
     echo "# HELP home_copy_last_run_timestamp_seconds When the last run ended."
     echo "# TYPE home_copy_last_run_timestamp_seconds gauge"
@@ -125,13 +134,8 @@ destroy_when_free() {
 
 # the clone first: a snapshot with a clone cannot be destroyed
 clear_frozen_volume() {
-  local status=0 listed name
+  local status=0
   if zfs list -H -o name "$clone" > /dev/null 2>&1; then
-    # a run's snapshot can land on the clone; one that no run made stays, and so does the clone
-    listed=$(zfs list -H -o name -t snapshot -d 1 "$clone") || status=1
-    while IFS= read -r name; do
-      [[ ${name#*@} != "$prefix"* ]] || destroy_when_free "$name" || status=1
-    done <<< "$listed"
     destroy_when_free "$clone" || {
       echo "home-copy: could not destroy $clone; if it has a snapshot that no run made, destroy that snapshot, and the next run clears the clone" >&2
       status=1
@@ -141,6 +145,22 @@ clear_frozen_volume() {
     destroy_when_free "$frozen" || status=1
   fi
   return "$status"
+}
+
+# While the frozen snapshot is there, every block the cluster overwrites takes new space. Only the
+# rest of the volume's reservation is sure to be there for it, because guests can fill the pool, and
+# ext4 loses data on a pool with no space. So no snapshot is taken with under a third of the volume's
+# size left. That is 47 GB of a 140 GiB volume, and the most the volume wrote in any 20 minutes, the
+# fill's limit, was 37 GB in the two weeks to 28 December 2026.
+check_volume_room() {
+  local volume=$ENCRYPTION_ROOT/$source_volume listed size reserved used room
+  listed=$(zfs list -Hp -o volsize,reservation,used "$volume") || return 1
+  read -r size reserved used <<< "$listed"
+  room=$((reserved > used ? reserved - used : 0))
+  if ((room < size / 3)); then
+    echo "home-copy: the reservation of $volume has $(numfmt --to=iec-i --suffix=B "$room") left for the cluster's writes during a copy, under a third of the volume, so no snapshot of it is taken; see docs/runbooks/home-copy.md#make-room-to-copy-the-cluster-volume" >&2
+    return 1
+  fi
 }
 
 # Makes the cluster-volumes dataset when it is missing, and brings it up to date from a clone of a
@@ -161,6 +181,7 @@ fill_cluster_volumes() {
   fi
   zfs set quota="$VOLUMES_QUOTA" "$volumes" || return 1
 
+  check_volume_room || return 1
   zfs snapshot "$frozen" || return 1
   zfs clone -o refreservation=none "$frozen" "$clone" || return 1
   # udev links the clone's device a moment after the clone is made
@@ -269,7 +290,7 @@ copy_dataset() {
 }
 
 query_pools() {
-  local answer pool
+  local answer pool status=0
   answer=$(timeout -s KILL "$QUERY_TIMEOUT" "${ssh_command[@]}" pools) || {
     echo "home-copy: could not ask the receiver about its pools" >&2
     return 1
@@ -277,8 +298,14 @@ query_pools() {
   for pool in "${pools[@]}"; do
     if grep -qxF "$pool healthy" <<< "$answer"; then
       pool_healthy[$pool]=1
+    elif grep -qxF "$pool unhealthy" <<< "$answer"; then
+      pool_healthy[$pool]=0
+    else
+      echo "home-copy: the receiver's answer leaves out its pool $pool" >&2
+      status=1
     fi
   done
+  return "$status"
 }
 
 remove_old_bookmarks() {
@@ -291,6 +318,11 @@ remove_old_bookmarks() {
   done
   return "$status"
 }
+
+if [ "${1-}" = clear ]; then
+  clear_frozen_volume
+  exit
+fi
 
 read_previous_metrics
 trap finish EXIT
@@ -334,13 +366,17 @@ for name in "${datasets[@]}"; do
 done
 
 snapshot=$prefix$(date -u +%Y%m%dT%H%M%SZ)
-zfs snapshot -r "$ENCRYPTION_ROOT@$snapshot"
-made_snapshot=$snapshot
 
-# bookmarks first, so every copy the receiver gets has its base here, however the run ends. A
-# dataset with no bookmark is not sent: its copy could never be followed by another.
+# each dataset on its own, so one that takes no snapshot stops no other. Bookmarks before any send, so
+# every copy the receiver gets has its base here, however the run ends. A dataset with no bookmark is
+# not sent: its copy could never be followed by another.
 bookmarked=()
 for name in "${wanted[@]}"; do
+  if ! zfs snapshot "$ENCRYPTION_ROOT/$name@$snapshot"; then
+    failed=1
+    continue
+  fi
+  made_snapshot=$snapshot
   if zfs bookmark "$ENCRYPTION_ROOT/$name@$snapshot" "$ENCRYPTION_ROOT/$name#$snapshot"; then
     bookmarked+=("$name")
   else

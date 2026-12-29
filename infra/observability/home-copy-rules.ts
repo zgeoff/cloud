@@ -1,7 +1,6 @@
 import { topology } from '@zgeoff/cloud-topology';
 import { defineRule } from './define-rule.ts';
 import { toAgeSeconds } from './to-age-seconds.ts';
-import { toMissingAsZero } from './to-missing-as-zero.ts';
 import type { WatchedRule } from './types.ts';
 
 // a daily run at 03:30, and 12 hours for it to finish
@@ -38,16 +37,17 @@ export const homeCopyRules: readonly WatchedRule[] = [
   defineRule({
     name: 'HomePoolUnhealthy',
     folder: 'host',
-    query: topology.homeCopy.pools
-      .map((pool) => toMissingAsZero(`home_pool_healthy{pool="${pool}"}`))
-      .join(' or '),
+    query: topology.homeCopy.pools.map((pool) => `home_pool_healthy{pool="${pool}"}`).join(' or '),
     threshold: { op: '<', value: 1 },
     for: '5m',
-    noData: 'alerting',
+
+    // no run has read the pool: a run that can't ask fails its unit, and a dead exporter raises the
+    // rule on the last run
+    noData: 'ok',
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target: "each of the home server's pools stays online and healthy",
-    summary: "the home server's pool {{ $labels.pool }} is unhealthy, missing or not reported",
+    summary: "the home server's pool {{ $labels.pool }} is unhealthy or missing",
     impact: 'The copies on the home server may be lost or unreadable.',
     firstStep: 'Read zpool status for the pool on the home server.',
     dashboard: 'General / Node Exporter / Nodes / Disk I/O',

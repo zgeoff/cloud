@@ -27,7 +27,8 @@ Run the host commands as root on `geoffcloud-ovh`. See
 
    Expect `zfs get -r encryptionroot tank/cloud` to show `tank/cloud` for all four datasets. If
    creation stops before all four datasets exist, check which ones exist and create only the missing
-   ones.
+   ones. `zfs create -V` holds the volume's space with a `refreservation`. The service
+   `grow-cluster-storage` changes it to a `reservation` once the volume is mounted.
 
 3. Formatting erases the named device. After `udevadm settle`, resolve
    `/dev/zvol/tank/cloud/rancher` with `readlink -f`. Verify that the resolved `/dev/zdN` points to
@@ -55,9 +56,9 @@ Run the host commands as root on `geoffcloud-ovh`. See
    lower minimum leaves the disk at its current size.
 
 2. Check `journalctl -b -u grow-cluster-storage`,
-   `zfs get volsize,refreservation tank/cloud/rancher` and `df -h /var/lib/rancher`. Expect a
-   successful run, a fully reserved volume at least as large as the minimum and a filesystem that
-   fills the device.
+   `zfs get volsize,reservation,refreservation tank/cloud/rancher` and `df -h /var/lib/rancher`.
+   Expect a successful run, a volume at least as large as the minimum, a `reservation` larger than
+   the volume, a `refreservation` of `none` and a filesystem that fills the device.
 
 3. If the service reports too little space, estimate guest capacity with
    `zfs list -Hp -o used,avail tank/imp`. Subtract the added reservation, including metadata, from
