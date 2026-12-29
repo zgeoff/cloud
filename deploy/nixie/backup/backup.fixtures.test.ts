@@ -282,3 +282,21 @@ test('it removes its own copy, and no other, when the upload fails', async () =>
   expect(upload.exitCode).not.toBe(0);
   expect(left.stdout).toBe('second\n');
 });
+
+// Three, because restic also keeps the oldest backup of a young repository. Without the two days,
+// the hourly rule would drop the middle one, which may be the last one before a bad update.
+test('it keeps every backup taken within the same hour', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
+  await ctx.runCopy('first');
+  await ctx.runUpload('first');
+  await ctx.runCopy('second');
+  await ctx.runUpload('second');
+  await ctx.runCopy('first');
+  await ctx.runUpload('first');
+
+  const listed = await ctx.runRestic('snapshots', '--json');
+
+  expect(JSON.parse(listed.stdout)).toHaveLength(3);
+});

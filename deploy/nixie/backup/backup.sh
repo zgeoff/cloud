@@ -35,7 +35,7 @@ case "${1:-}" in
     # an overlapping run holds the repository's lock while it prunes
     (cd "$run/nixie" && restic --retry-lock 5m backup --host "$host" .)
     restic --retry-lock 5m forget --host "$host" --group-by host --prune \
-      --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+      --keep-within 2d --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
     ;;
   *)
     echo "usage: nixie-store-backup copy|upload" >&2
