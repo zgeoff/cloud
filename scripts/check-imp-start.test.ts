@@ -91,8 +91,9 @@ test('it fails and removes the imp when its command never ends', async () => {
   // ends the command only once impz has started.
   createStubBin(ctx.stubDirectory, 'timeout', {
     script: `#!/bin/bash
-if [[ "$1" == -k ]]; then shift 2; fi
-shift
+if [[ "$1" != -k ]]; then shift; exec "$@"; fi
+if [[ "$1 $2 $3" != '-k 5 30' ]]; then echo "timeout stand-in: expected -k 5 30, got $1 $2 $3" >&2; exit 125; fi
+shift 3
 if [[ "$1 $2" != 'impz exec' ]]; then exec "$@"; fi
 mkfifo '${started}'
 "$@" &
