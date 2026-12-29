@@ -148,9 +148,10 @@ hand, because Pulumi doesn't manage it.
      --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build,grafana-mcp-agents,op-connect,pepys-telemetry,stickybeak
    ```
 
-5. Check that hq's bug build recipe names the `boxxy-build-bug` agent. Then have one boxxy bug build
-   read a metric, a log line and an alert's history. Expect all three to succeed. A session of any
-   other agent gets no grant, so its request to `grafana.imp.internal` fails.
+5. After step 4, deploy the hq version whose bug build recipe names the `boxxy-build-bug` agent. In
+   the other order, bug builds fail to start. Then have one boxxy bug build read a metric, a log
+   line and an alert's history. Expect all three to succeed. A session of any other agent gets no
+   grant, so its request to `grafana.imp.internal` fails.
 
 To take the access away, first point hq's bug build recipe back at `boxxy-build`, because a bug
 build can't start without the grant. Then run the command in step 4 without `grafana-mcp-agents`,
