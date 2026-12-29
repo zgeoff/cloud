@@ -234,14 +234,16 @@ and two notification policies route to it:
 | Policy matches               | Waits before the first post | Why                                                                   |
 | ---------------------------- | --------------------------- | --------------------------------------------------------------------- |
 | `acts="owner"`               | 30 minutes                  | Stu hears it within a minute through the watcher, and tells the owner |
-| `alertname="AlertUnclaimed"` | none                        | the rule already waited for an agent                                  |
+| `alertname="AlertUnclaimed"` | none                        | the rule already waited 30 minutes for the PC                         |
 
-`AlertUnclaimed` fires, in the `alert-path` folder, for an `agent` alert that has fired for 30
-minutes with no agent holding it. Until step 5, an agent holds it once the watcher has delivered it
-to Stu, so the rule fires while the PC's atc daemon has been unreachable for those 30 minutes. From
-step 5, an agent holds it once the hq feed has logged an item for its alert name since it started.
-It also fires for an `alert-path` alert other than `Heartbeat` that fires while the PC's atc daemon
-is unreachable. No `agent`, `none` or `Heartbeat` alert posts to the channel on its own.
+`AlertUnclaimed` fires, in the `alert-path` folder, when an `alert-path` alert fires and the PC's
+atc daemon has been unreachable for 30 minutes. It leaves out `Heartbeat`, which always fires, and
+`PrometheusUnreachable`, because a Prometheus rule can't run while Prometheus is down.
+
+`AlertUnclaimed` doesn't cover an `agent` alert that has no boxxy item. When the hq feed stops,
+`AlertFeedStale` fires, and it is an `alert-path` alert. When the feed runs but an alert gets no
+item, the watcher's `agent-backstop` check sends the alert to Stu after 6 hours. No `agent`, `none`
+or `Heartbeat` alert posts to the channel on its own.
 
 ## Constraints
 
@@ -276,8 +278,7 @@ is unreachable. No `agent`, `none` or `Heartbeat` alert posts to the channel on 
   serves.
 - The Discord webhook URL comes from the 1Password `cloud-deploy` vault as a Pulumi secret, and
   never appears in the repo or a log.
-- The hq feed logs one line for each item it files, with the alert name, and the cluster's Alloy
-  counts it, so `AlertUnclaimed` can tell a held alert from an unheld one.
+- The hq feed logs one line for each item it files, with the alert name.
 - Every rule sets the execution error state to `KeepLast`, except `PrometheusUnreachable`, which
   alerts on its error. One dead datasource raises one alert.
 - Prometheus sets a sample limit on every scrape target, at twice the peak series count the builder
@@ -352,11 +353,6 @@ the review reads from Grafana's sent-notification counter for the Discord integr
   step 5. When it doesn't, the builder files the gap in boxxy as a general ability for a source to
   end and message its own items, and until then the feed logs the cleared alert and leaves the item
   open.
-- **Assumes Grafana 13 writes alert state to Prometheus.** `AlertUnclaimed` reads each `agent`
-  alert's state there, as `GRAFANA_ALERTS`. The builder checks the state history's Prometheus
-  backend before step 4. When it is missing, `AlertUnclaimed` covers only alert-path alerts while
-  the PC's atc daemon is unreachable, and the watcher's `agent-backstop` check sends Stu each
-  `agent` alert that has fired for over 6 hours.
 - **Assumes `@pulumiverse/grafana` 2.46.0 manages Grafana 13 rule groups, folders, contact points
   and notification policies.** The infra program already uses it for its provider. Before step 2,
   the builder applies one rule group to a local Grafana 13.2.3 and checks that a second preview
@@ -381,6 +377,8 @@ the review reads from Grafana's sent-notification counter for the Discord integr
   on the VM, so its state history holds nothing for the gap. It reaches nobody while it lasts, and
   the cloud has recovered by the time anyone could act. The monthly review sees it as a gap in
   Prometheus's `up` series and in boxxy's restart counts.
+- **While the PC is off, nobody hears that an `agent` alert got no boxxy item.** The watcher's
+  `agent-backstop` check sends it to Stu once the PC is on and the alert has fired for over 6 hours.
 - **A stopped watcher timer is silent.** The fault reaches Stu, who checks the timer's last run when
   a session starts and starts the timer again.
 

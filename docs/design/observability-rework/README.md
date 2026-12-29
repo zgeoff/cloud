@@ -32,7 +32,7 @@ flowchart LR
   watcher -->|"atc message"| stu[Stu]
   boxxy -->|"item waits on the owner"| stu
   stu --> owner[the owner]
-  grafana -->|"backup channel: owner and unclaimed alerts"| owner
+  grafana -->|"backup channel: owner alerts and AlertUnclaimed"| owner
 ```
 
 ## Parts
@@ -100,7 +100,7 @@ target, because an auto-mode rule blocks the action until he does.
   Only what needs his decision, authority or hands reaches him, and the count of those stays near
   zero on a normal day.
 - **One Discord channel is the owner's backup for when Stu is offline.** It carries only `owner`
-  alerts and escalations of alerts that no agent picked up in time, as
+  alerts, and alert-path alerts while the owner's PC is unreachable, as
   [The owner's backup channel](./alerting.md#the-owners-backup-channel) says. Its posts count in the
   owner's budget.
 - **vers moves all of its telemetry now.** Its errors go to the cluster's Bugsink, and its traces,
