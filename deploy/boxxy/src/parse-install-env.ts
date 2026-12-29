@@ -35,6 +35,12 @@ const variables = [
 // The public door's variables, which are both set or both left out.
 const doorVariables = ['BOXXY_DOOR_PUBLIC_URL', 'BOXXY_DOOR_PORT'] as const;
 
+const alertFeedVariables = [
+  'BOXXY_ALERT_FEED_GRAFANA_URL',
+  'BOXXY_ALERT_FEED_GRAFANA_TOKEN',
+  'BOXXY_ALERT_FEED_TOKEN',
+] as const;
+
 type Variable = (typeof variables)[number];
 
 export type ParsedInstallEnv =
@@ -55,7 +61,14 @@ export function parseInstallEnv(
   const doorMissing =
     doorVariablesSet.length === 1 ? doorVariables.filter((name) => (env[name] ?? '') === '') : [];
 
-  const missing = [...variables.filter((name) => (env[name] ?? '') === ''), ...doorMissing];
+  const alertFeedMissing = alertFeedVariables.filter((name) => (env[name] ?? '') === '');
+  const alertFeedEnabled = alertFeedMissing.length !== alertFeedVariables.length;
+
+  const missing = [
+    ...variables.filter((name) => (env[name] ?? '') === ''),
+    ...doorMissing,
+    ...(alertFeedEnabled ? alertFeedMissing : []),
+  ];
 
   if (missing.length > 0) {
     return {
@@ -64,7 +77,10 @@ export function parseInstallEnv(
     };
   }
 
-  const valueOf = (name: Variable | (typeof doorVariables)[number]): string => env[name] ?? '';
+  const valueOf = (
+    name: Variable | (typeof doorVariables)[number] | (typeof alertFeedVariables)[number],
+  ): string => env[name] ?? '';
+
   const port = Number(valueOf('BOXXY_PORT'));
   const githubAppID = Number(valueOf('BOXXY_GITHUB_APP_ID'));
   const repos = valueOf('BOXXY_REPOS').split(',');
@@ -99,6 +115,16 @@ export function parseInstallEnv(
     };
   }
 
+  const grafanaURL = valueOf('BOXXY_ALERT_FEED_GRAFANA_URL');
+
+  if (alertFeedEnabled && (port === 0 || !isHTTPOrigin(grafanaURL))) {
+    return {
+      kind: 'refused',
+      message:
+        "the boxxy alert feed needs BOXXY_PORT set to a fixed port and BOXXY_ALERT_FEED_GRAFANA_URL set to Grafana's HTTP or HTTPS origin",
+    };
+  }
+
   return {
     kind: 'ok',
     config: {
@@ -122,6 +148,17 @@ export function parseInstallEnv(
         apiURL: valueOf('BOXXY_PEPYS_API_URL'),
         token: valueOf('PEPYS_BOXXY_TOKEN'),
       },
+      ...(alertFeedEnabled
+        ? {
+            alertFeed: {
+              grafana: {
+                url: grafanaURL.replace(/\/$/u, ''),
+                token: valueOf('BOXXY_ALERT_FEED_GRAFANA_TOKEN'),
+              },
+              boxxyToken: valueOf('BOXXY_ALERT_FEED_TOKEN'),
+            },
+          }
+        : {}),
       atc: {
         url: valueOf('BOXXY_ATC_URL'),
         token: valueOf('BOXXY_ATC_TOKEN'),
@@ -181,4 +218,14 @@ function isHTTPSOrigin(value: string): boolean {
   const url = new URL(value);
 
   return url.protocol === 'https:' && (value === url.origin || value === `${url.origin}/`);
+}
+
+function isHTTPOrigin(value: string): boolean {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+
+  const url = new URL(value);
+
+  return (url.protocol === 'http:' || url.protocol === 'https:') && url.href === `${url.origin}/`;
 }

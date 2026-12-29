@@ -5,6 +5,7 @@ import type { ServerParts } from '@boxxy/server';
 import { createBunBundler, tokenAuth } from '@boxxy/server/adapters';
 import { sinkJsonl } from '@boxxy/sink-jsonl/server';
 import type { startSpawn } from '@boxxy/spawn-subprocess';
+import { alertFeed } from '@zgeoff/boxxy-alert-feed/server';
 import { atc } from '@zgeoff/boxxy-atc/server';
 import { makeImpAuthMiddleware } from '@zgeoff/boxxy-imp-auth/server';
 import { noslop } from '@zgeoff/boxxy-noslop/server';
@@ -16,7 +17,9 @@ import type { Clock } from '@zgeoff/std';
 import { buildAlertFeedOff } from './build-alert-feed-off.ts';
 import type { InstallPaths } from './build-install-paths.ts';
 import { buildNoslopImpConfig } from './build-noslop-imp-config.ts';
+import { alertFeedCaller } from './constants.ts';
 import { makeLivePutKeeper } from './make-live-put-keeper.ts';
+import { refuseAlertFeedBeyondItemWork } from './refuse-alert-feed-beyond-item-work.ts';
 import { refuseDeployBeyondPut } from './refuse-deploy-beyond-put.ts';
 import type { InstallConfig } from './types.ts';
 
@@ -67,10 +70,18 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
     // OAuth tokens. The imp door skips a call that tokenAuth named, so a caller token wins.
     ...(inputs.door ? { authDoor: inputs.door } : {}),
     middleware: [
-      tokenAuth({ tokens: config.callerTokens }),
+      tokenAuth({
+        tokens: {
+          ...config.callerTokens,
+          ...(config.alertFeed === undefined
+            ? {}
+            : { [alertFeedCaller]: config.alertFeed.boxxyToken }),
+        },
+      }),
       makeImpAuthMiddleware(config.impDoor, inputs.clock),
       ...(inputs.door ? [makePasskeyMiddleware(inputs.door), inputs.door.middleware] : []),
       refuseDeployBeyondPut,
+      refuseAlertFeedBeyondItemWork,
       makeLivePutKeeper(inputs.paths.livePut),
     ],
     plugins: [
@@ -103,7 +114,17 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
           return inputs.readToken();
         },
       }),
-      buildAlertFeedOff(),
+      config.alertFeed === undefined
+        ? buildAlertFeedOff()
+        : alertFeed({
+            grafana: config.alertFeed.grafana,
+            boxxy: { url: `http://127.0.0.1:${config.port}`, token: config.alertFeed.boxxyToken },
+            fetch: inputs.fetch,
+            clock: inputs.clock,
+            log: (line) => {
+              inputs.writeLog({ level: 'info', message: line });
+            },
+          }),
       reporterJsonl({ path: inputs.paths.reports }),
       sinkJsonl({ path: inputs.paths.record }),
       ...(config.pepys.url === 'disabled'

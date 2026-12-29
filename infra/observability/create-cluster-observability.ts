@@ -7,6 +7,7 @@ import { RandomPassword } from '@pulumi/random';
 import { Provider as GrafanaProvider } from '@pulumiverse/grafana';
 import { topology } from '@zgeoff/cloud-topology';
 import { createNamespace } from '../shared/create-namespace.ts';
+import type { BoxxyAlertFeedGrafana } from '../shared/types.ts';
 import { alloyChart } from './alloy-chart.ts';
 import { buildAlloyConfigMapArgs } from './build-alloy-config-map-args.ts';
 import { buildAlloyValues } from './build-alloy-values.ts';
@@ -19,6 +20,7 @@ import { createGrafanaMCP } from './create-grafana-mcp.ts';
 import { createMetrics } from './create-metrics.ts';
 import { createMonitors } from './create-monitors.ts';
 import { createViewerServiceAccounts } from './create-viewer-service-accounts.ts';
+import { grafanaServiceURL } from './grafana-service-url.ts';
 import { grafanaTailnetURL } from './grafana-tailnet-url.ts';
 import { lokiValues } from './loki-values.ts';
 import { observabilityNamespace } from './observability-namespace.ts';
@@ -40,6 +42,7 @@ interface ClusterObservabilityInputs {
 interface ClusterObservabilityOutputs {
   readonly grafanaURL: string;
   readonly grafanaAdminPassword: Output<string>;
+  readonly alertFeedGrafana: BoxxyAlertFeedGrafana;
 }
 
 export function createClusterObservability(
@@ -85,7 +88,10 @@ export function createClusterObservability(
     ),
   );
 
-  createViewerServiceAccounts({ provider: grafanaProvider, grafana: metrics });
+  const alertFeedToken = createViewerServiceAccounts({
+    provider: grafanaProvider,
+    grafana: metrics,
+  });
 
   createGrafanaAlerting({
     provider: grafanaProvider,
@@ -97,6 +103,7 @@ export function createClusterObservability(
   return {
     grafanaURL: grafanaTailnetURL,
     grafanaAdminPassword: adminPassword.result,
+    alertFeedGrafana: { url: grafanaServiceURL, token: alertFeedToken },
   };
 }
 

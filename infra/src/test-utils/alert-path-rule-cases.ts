@@ -1,8 +1,10 @@
+import { alertFeedPollMetric } from '../../observability/alert-feed-polls.ts';
 import { boxxyNames } from '../../shared/boxxy-names.ts';
 import type { GrafanaRuleCase } from './types.ts';
 
 const prometheusSeries = 'job="kube-prometheus-stack-prometheus", instance="10.42.0.9:9090"';
 const kubeStateMetricsUp = 'up{job="kube-state-metrics", instance="10.42.0.7:8080"}';
+const alertFeedPolls = `${alertFeedPollMetric}{job="alloy", instance="10.42.0.11:12345"}`;
 const boxxyReady = `kube_statefulset_status_replicas_ready{namespace="${boxxyNames.namespace}", statefulset="${boxxyNames.statefulSet}"}`;
 
 // The promtool cases of the alert-path rules. Heartbeat never clears, and PrometheusUnreachable
@@ -195,10 +197,90 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
   },
 
   {
+    rule: 'AlertFeedStale',
+    outcome: 'fires',
+    behaviour: 'fires ten minutes after the last poll on the scrape grid',
+    series: [{ series: alertFeedPolls, values: '0+1x10 10x20' }],
+    evalTime: '20m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary:
+            "boxxy's alert feed has not recorded a successful Grafana poll for about 10 minutes",
+        },
+      },
+    ],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'clears',
+    behaviour: 'stays quiet while the poll count has stood still for nine minutes',
+    series: [{ series: alertFeedPolls, values: '0+1x10 10x20' }],
+    evalTime: '19m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'fires',
+    behaviour: 'fires when a reload removes the series and polling does not resume',
+    series: [{ series: alertFeedPolls, values: '0+1x10 stale _x20' }],
+    evalTime: '20m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary:
+            "boxxy's alert feed has not recorded a successful Grafana poll for about 10 minutes",
+        },
+      },
+    ],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'clears',
+    behaviour: 'stays quiet while polls resume after a boxxy restart',
+    series: [{ series: alertFeedPolls, values: '0+1x10 10x3 11+1x10' }],
+    evalTime: '21m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'clears',
+    behaviour: 'stays quiet while counters return after an Alloy restart',
+    series: [
+      { series: alertFeedPolls, values: '0+1x10 stale _x10' },
+      {
+        series: `${alertFeedPollMetric}{job="alloy", instance="10.42.0.12:12345"}`,
+        values: '_x14 1+1x10',
+      },
+    ],
+    evalTime: '19m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'clears',
+    behaviour: 'stays quiet when the counter starts over after an Alloy config reload',
+    series: [{ series: alertFeedPolls, values: '0+1x10 stale _x2 1+1x10' }],
+    evalTime: '19m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'clears',
+    behaviour: 'clears after a successful poll increments the counter again',
+    series: [{ series: alertFeedPolls, values: '0+1x10 10x15 11+1x10' }],
+    evalTime: '27m',
+    alerts: [],
+  },
+
+  {
     rule: 'AlertUnclaimed',
     outcome: 'fires',
     behaviour: "fires when an alert path condition holds while the PC's atc daemon is unreachable",
     series: [
+      { series: alertFeedPolls, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0+1x60',
@@ -224,6 +306,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'clears',
     behaviour: "stays quiet while the PC's atc daemon answers its probe",
     series: [
+      { series: alertFeedPolls, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0+1x60',
@@ -242,6 +325,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'clears',
     behaviour: "stays quiet until 30 minutes pass since the PC's atc daemon last answered",
     series: [
+      { series: alertFeedPolls, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0+1x60',
@@ -260,6 +344,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'fires',
     behaviour: "fires once 30 minutes pass since the PC's atc daemon last answered",
     series: [
+      { series: alertFeedPolls, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0+1x60',
@@ -286,6 +371,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'clears',
     behaviour: 'stays quiet while an alert path condition holds for less than its rule waits',
     series: [
+      { series: alertFeedPolls, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0x30 1x30',
@@ -304,6 +390,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     behaviour:
       'stays quiet while a series that appeared failing has failed for less than its rule waits',
     series: [
+      { series: alertFeedPolls, values: '0+1x60' },
       { series: boxxyReady, values: '_x37 0x22' },
       {
         series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
@@ -318,6 +405,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'fires',
     behaviour: 'fires once a series that appeared failing has failed for as long as its rule waits',
     series: [
+      { series: alertFeedPolls, values: '0+1x60' },
       { series: boxxyReady, values: '_x37 0x22' },
       {
         series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
@@ -331,6 +419,31 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
         annotations: {
           summary:
             "1 alert path conditions hold while the PC's atc daemon is unreachable, so Stu can't hear of them",
+        },
+      },
+    ],
+  },
+
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'fires',
+    behaviour:
+      'counts boxxy being down and missing polls independently while the PC is unreachable',
+    series: [
+      { series: boxxyReady, values: '0x60' },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+      { series: 'probe_success{target="atc-daemon-home-pc"}', values: '0x60' },
+    ],
+    evalTime: '40m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary:
+            "2 alert path conditions hold while the PC's atc daemon is unreachable, so Stu can't hear of them",
         },
       },
     ],

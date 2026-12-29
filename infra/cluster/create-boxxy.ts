@@ -4,11 +4,13 @@ import { StatefulSet } from '@pulumi/kubernetes/apps/v1';
 import { Secret, Service } from '@pulumi/kubernetes/core/v1';
 import { NetworkPolicy } from '@pulumi/kubernetes/networking/v1';
 import type { Output } from '@pulumi/pulumi';
+import { RandomPassword } from '@pulumi/random';
 import type { BoxxyInputs } from '../inputs/index.ts';
 import { boxxyNames } from '../shared/boxxy-names.ts';
 import { createEgressAllow } from '../shared/create-egress-allow.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
 import { egressAllows } from '../shared/egress-allows.ts';
+import type { BoxxyAlertFeedGrafana } from '../shared/types.ts';
 import { buildBoxxyDoorServiceSpec } from './build-boxxy-door-service-spec.ts';
 import { buildBoxxyEnv } from './build-boxxy-env.ts';
 import { buildBoxxyImpServiceSpec } from './build-boxxy-imp-service-spec.ts';
@@ -52,6 +54,8 @@ interface BoxxyPeers {
 
   // the impd token that the server runs its review imps with
   readonly impdToken: Output<string>;
+
+  readonly alertFeedGrafana: BoxxyAlertFeedGrafana | undefined;
 }
 
 export function createBoxxy(
@@ -72,13 +76,21 @@ export function createBoxxy(
     credential: inputs.pullCredential,
   });
 
+  const alertFeed =
+    peers.alertFeedGrafana === undefined
+      ? undefined
+      : {
+          grafana: peers.alertFeedGrafana,
+          boxxyToken: new RandomPassword('boxxy-alert-feed', { length: 32, special: false }).result,
+        };
+
   // Pulumi names the Secret and replaces it when its data changes, so a new token rolls the pod,
   // which reads each secret once at start
   const env = new Secret(
     'boxxy-env',
     {
       metadata: { namespace },
-      stringData: buildBoxxyEnv(inputs, ingest !== undefined, peers.impdToken),
+      stringData: buildBoxxyEnv(inputs, ingest !== undefined, peers.impdToken, alertFeed),
     },
     { provider: cluster },
   );

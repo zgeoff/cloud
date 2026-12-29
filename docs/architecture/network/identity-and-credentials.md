@@ -72,7 +72,9 @@ forwarded client gets an execution target only if the daemon finds that client i
 The boxxy server takes calls on the tailnet from the owner, the owner's lead agent and hq's deploy
 job, each with a bearer token of its own. The server refuses a call that no token and no imp
 identity names, and refuses the deploy job's token every procedure but `versions.put`. Pulumi
-refuses two callers with the same token.
+refuses two callers with the same token. The alert feed calls the server from inside its own pod as
+`service:alert-feed`, with a token that Pulumi mints. The server lets that token call only
+`item.list`, `item.why`, `history.pull`, `item.close` and `item.send`.
 
 The owner's Claude Code reaches the server's MCP tools on the public door at
 `boxxy.geoff.cloud/mcp`, with a scoped OAuth token that the door issued after the owner approved the

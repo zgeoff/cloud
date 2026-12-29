@@ -11,6 +11,7 @@ import type {
 import { createK3sNamespaceEgressDenies } from '../shared/create-k3s-namespace-egress-denies.ts';
 import { createK3sNamespacePatches } from '../shared/create-k3s-namespace-patches.ts';
 import { pepysWorkloads } from '../shared/pepys-workloads.ts';
+import type { BoxxyAlertFeedGrafana } from '../shared/types.ts';
 import type { ATCGatewayRoute } from './build-atc-gateway-route-outputs.ts';
 import { buildATCGatewayRouteOutputs } from './build-atc-gateway-route-outputs.ts';
 import { buildNixieRoutesNamespaces } from './build-nixie-routes-namespaces.ts';
@@ -28,7 +29,6 @@ import { createPepysTailnetRoute } from './create-pepys-tailnet-route.ts';
 import type { PepysAPIRoute, PepysRoute } from './create-pepys.ts';
 import { createPepys } from './create-pepys.ts';
 import { createStickybeak } from './create-stickybeak.ts';
-import { nixieReadinessURL } from './nixie-readiness-url.ts';
 import type { BoxxyImpd } from './require-boxxy-impd.ts';
 import { requireBoxxyImpd } from './require-boxxy-impd.ts';
 import { requireImpdTrustDocument } from './require-impd-trust-document.ts';
@@ -36,6 +36,7 @@ import type { StickybeakImpd } from './require-stickybeak-impd.ts';
 import { requireStickybeakImpd } from './require-stickybeak-impd.ts';
 
 export { createClusterProvider } from './create-cluster-provider.ts';
+export { nixieReadinessURL } from './nixie-readiness-url.ts';
 
 interface ClusterInputs {
   // set only after the owner approves the deploy, with the token of the atc tunnel that the
@@ -54,6 +55,7 @@ interface ClusterInputs {
   // set only after the owner approves the deploy
   readonly pepys?: PepysInputs;
   readonly boxxy?: BoxxyInputs;
+  readonly alertFeedGrafana?: BoxxyAlertFeedGrafana;
   readonly stickybeak?: StickybeakInputs;
 
   // the image and token for previews: required while stickybeak deploys
@@ -76,8 +78,6 @@ interface ClusterOutputs {
   readonly onePasswordConnectServiceURL: Output<string>;
   readonly nixieURL?: Output<string>;
 
-  // the in-cluster URL of nixie's readiness report, for the probe of its advisory parts
-  readonly nixieReadinessURL?: string;
   readonly filesRoute?: FilesRoute;
   readonly pepysRoute?: PepysRoute;
   readonly pepysAPIRoute?: PepysAPIRoute;
@@ -205,6 +205,7 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
           ingest: receiver,
           impdTrustDocument: boxxyTrust,
           impdToken: boxxyImpd.token,
+          alertFeedGrafana: inputs.alertFeedGrafana,
         });
 
   const stickybeak =
@@ -227,7 +228,7 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
           stickybeakTailnetURL: stickybeak.tailnetURL,
           stickybeakWebhookServiceURL: stickybeak.webhookServiceURL,
         }),
-    ...(nixie === undefined ? {} : { nixieURL: nixie.url, nixieReadinessURL }),
+    ...(nixie === undefined ? {} : { nixieURL: nixie.url }),
     ...(gateway === undefined ? {} : buildATCGatewayRouteOutputs(gateway)),
   };
 }
