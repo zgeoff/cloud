@@ -67,8 +67,8 @@ Grafana drops the old account's tokens.
    [Apply by hand](./prod-apply.md#apply-by-hand) before you change the vault, because the drift
    check reads the token from the vault. Expect zero changes at the deployed revision. When the
    vault item or its `credential` field is missing or empty, the drift check can't run, so do steps
-   2 to 4 before you record the baseline. Then expect the token's Secret and the server's Deployment
-   as the only changes.
+   2 to 4 before you record the baseline. Then expect the two Secrets that hold the token and the
+   Deployments of the two MCP servers as the only changes.
 2. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service account in the
    service accounts list.
 3. Add a token to the `mcp-viewer` service account, with no expiry or the expiry the owner approves.
@@ -104,8 +104,8 @@ The host admits home-pc alone to the server's port.
 
 boxxy's bug builds read Grafana through the `grafana-mcp-agents` server, which asks for the token in
 `op://cloud-deploy/grafana-mcp-agents/credential`. impd on the home server holds a copy, and its
-broker adds the copy to each request. Pulumi doesn't manage that impd, so get the owner's approval,
-then change it by hand.
+broker adds the copy to each request. Get the owner's approval before you start. Change that impd by
+hand, because Pulumi doesn't manage it.
 
 1. Check that the server is applied and both hosts are switched. On the home server, run the command
    below. Expect `401`, which shows that the relays reach the server and that it asks for a token.
@@ -114,9 +114,11 @@ then change it by hand.
    curl -s -o /dev/null -w '%{http_code}\n' -X POST http://10.88.0.1:18090/mcp
    ```
 
-2. On your machine, send the token to impd. To rotate the token, change the vault item,
-   [apply by hand](./prod-apply.md#apply-by-hand), then run this with `--replace` added to the
-   `impz` command. Bug builds can't read Grafana between the apply and this command.
+2. On your machine, send the token to impd. To rotate the token, do steps 1 and 2 of
+   [Apply by hand](./prod-apply.md#apply-by-hand) before you change the vault item, because the
+   drift check reads the token from the vault. Change the item, do the rest of the apply, then run
+   this with `--replace` added to the `impz` command. Bug builds can't read Grafana between the
+   apply and this command.
 
    ```bash
    op read --no-newline op://cloud-deploy/grafana-mcp-agents/credential |

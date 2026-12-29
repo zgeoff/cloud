@@ -195,10 +195,10 @@ On the atc daemons of geoffcloud-ovh and the home server, the `boxxy-read` agent
 the App's installation covers. The `boxxy-build` agent selects the `github-build` profile, which
 grants `gh-build` on the session's own repository alone. The home server also has the
 `boxxy-build-bug` agent for bug builds, which adds the `grafana` profile and leaves out the vault
-that 1Password Connect serves. Keep both secrets on the grantable list of each daemon's impd token,
-so that atc's check before a session passes.
-[`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list of
-geoffcloud-ovh's token, `atc-cloud`. For the home server's token, follow
+that 1Password Connect serves. Keep `gh-read` and `gh-build` on the grantable list of each daemon's
+impd token, and `grafana-mcp-agents` on the home server's, so that atc's check before a session
+passes. [`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list
+of geoffcloud-ovh's token, `atc-cloud`. For the home server's token, follow
 [Set up its atc daemon](../../runbooks/home-server.md#set-up-its-atc-daemon).
 
 A session on the home server reads 1Password Connect, sends its logs to pepys ingest and calls the
