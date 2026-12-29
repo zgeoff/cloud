@@ -205,7 +205,7 @@ delete either repository, or the vault items that the commands below read.
 
 3. In a new folder that only you can open, fetch it. Unlike a backup in `nixie-store`, it comes with
    the newest keys, so an item that the owner forgot before nixie copied those keys stays forgotten.
-   Those keys are from the old job's last run, so an item forgotten since then comes back.
+   An item that the owner forgot after the newest keys were copied comes back.
 
    ```bash
    old_nixie_backup fetch --to /old/nixie --data-snapshot <snapshot_id>
