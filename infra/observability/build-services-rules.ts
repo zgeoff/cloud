@@ -58,7 +58,7 @@ function buildNixieRules(readinessURL: string): readonly WatchedRule[] {
     defineRule({
       name: 'NixieUnavailable',
       folder: 'services',
-      query: toMissingAsZero(availability),
+      query: `max by (target) (${toMissingAsZero(availability)})`,
       threshold: { op: '<', value: 1 },
       for: '5m',
       noData: 'alerting',

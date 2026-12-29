@@ -1,7 +1,7 @@
 import { alertPathRules } from './alert-path-rules.ts';
 import { buildAlertUnclaimedRule } from './build-alert-unclaimed-rule.ts';
+import { buildClusterRules } from './build-cluster-rules.ts';
 import { buildServicesRules } from './build-services-rules.ts';
-import { clusterRules } from './cluster-rules.ts';
 import { driveRules } from './drive-rules.ts';
 import { homeCopyRules } from './home-copy-rules.ts';
 import { hostOutcomeRules } from './host-outcome-rules.ts';
@@ -14,7 +14,7 @@ import type { AlertRuleInputs, GrafanaRule } from './types.ts';
 // so it needs the daemons.
 export function buildGrafanaRules(inputs: AlertRuleInputs = {}): readonly GrafanaRule[] {
   const rules = [
-    ...clusterRules,
+    ...buildClusterRules(inputs.nixieReadinessURL !== undefined),
     ...hostRules,
     ...hostOutcomeRules,
     ...homeCopyRules,

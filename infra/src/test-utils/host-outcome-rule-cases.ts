@@ -226,15 +226,45 @@ export const hostOutcomeRuleCases: readonly GrafanaRuleCase[] = [
 
   {
     rule: 'NodeSystemdServiceFailed',
+    outcome: 'fires',
+    behaviour:
+      'reports a unit still failed a day after the last verdict even without a visible retry',
+    series: [
+      {
+        series:
+          'node_systemd_unit_state{job="node-exporter", name="drift-check.service", state="failed"}',
+        values: '0 1x29',
+      },
+      { series: 'drift_check_drift_found', values: '1x30' },
+      { series: 'drift_check_last_run_timestamp_seconds', values: '60x30' },
+    ],
+    interval: '1h',
+    evaluationInterval: '1h',
+    evalTime: '26h',
+    alerts: [
+      {
+        labels: { job: 'node-exporter', name: 'drift-check.service', state: 'failed', ...cloud },
+        annotations: { summary: 'the unit drift-check.service on geoffcloud-ovh has failed' },
+      },
+    ],
+  },
+  {
+    rule: 'NodeSystemdServiceFailed',
     outcome: 'clears',
     behaviour: 'leaves a recorded drift verdict to HostDriftFound',
     series: [
       {
         series:
           'node_systemd_unit_state{job="node-exporter", name="drift-check.service", state="failed"}',
-        values: '1x10',
+        values: '0 1x10',
       },
       { series: 'drift_check_drift_found', values: '1x10' },
+      { series: 'drift_check_last_run_timestamp_seconds', values: '60x10' },
+      {
+        series:
+          'node_systemd_unit_state{job="node-exporter", name="home-copy-sender.service", state="failed"}',
+        values: '1x10',
+      },
     ],
     evalTime: '7m',
     alerts: [],
@@ -242,15 +272,15 @@ export const hostOutcomeRuleCases: readonly GrafanaRuleCase[] = [
   {
     rule: 'NodeSystemdServiceFailed',
     outcome: 'fires',
-    behaviour: 'reports a failed drift unit without a recorded fault',
+    behaviour: 'reports a failed drift unit when a previous verdict predates the retry',
     series: [
       {
         series:
           'node_systemd_unit_state{job="node-exporter", name="drift-check.service", state="failed"}',
-        values: '1x10',
+        values: '0 1x10',
       },
-      { series: 'drift_check_drift_found', values: '0x10' },
-      { series: 'drift_check_failed', values: '0x10' },
+      { series: 'drift_check_drift_found', values: '1x10' },
+      { series: 'drift_check_last_run_timestamp_seconds', values: '-60x10' },
     ],
     evalTime: '7m',
     alerts: [

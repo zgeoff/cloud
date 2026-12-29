@@ -3,10 +3,19 @@ import { toAgeSeconds } from './to-age-seconds.ts';
 import type { WatchedRule } from './types.ts';
 
 // a daily run, and half a day of room, so one missed run fires
-const dailyStaleSeconds = 36 * 60 * 60;
+const daySeconds = 24 * 60 * 60;
+const dailyStaleSeconds = 1.5 * daySeconds;
 const driftLogQuery = '{job="journal", unit="drift-check.service"}';
 const driftRunbook = 'docs/runbooks/prod-apply.md';
 const prodLagLogQuery = '{job="journal", unit="prod-behind-main.service"}';
+
+// Only a verdict written after the unit was last seen outside the failed state can
+// explain its failure. A previous run's verdict survives a broken outcome recorder.
+const driftUnit =
+  'node_systemd_unit_state{job="node-exporter", name="drift-check.service", state="failed"}';
+
+// Take the scrape timestamp before filtering. Otherwise timestamp returns the subquery step.
+const lastNotFailed = `max by (instance) (max_over_time((timestamp(${driftUnit}) and ${driftUnit} == 0)[36h:1m]))`;
 
 // The outcomes the host writes to node-exporter's textfile folder in place of Discord posts: the
 // drift check, a failed switch, the prod apply's lag behind main, the agent image build and the
@@ -191,12 +200,16 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     name: 'NodeSystemdServiceFailed',
     folder: 'host',
     query: [
-      'node_systemd_unit_state{job="node-exporter", state="failed"}',
+      'node_systemd_unit_state{job="node-exporter", state="failed", name!="home-copy-sender.service"}',
 
       // The drift check exits nonzero on drift too. Keep the unit alert if it died before
       // recording either outcome.
       'unless on (instance, name) label_replace(',
-      'drift_check_drift_found == 1 or drift_check_failed == 1,',
+      '(drift_check_drift_found == 1 or drift_check_failed == 1)',
+
+      // A new run can start and fail between scrapes. Yesterday's verdict cannot cover it.
+      `and on (instance) (drift_check_last_run_timestamp_seconds > time() - ${daySeconds})`,
+      `and on (instance) (drift_check_last_run_timestamp_seconds >= on (instance) ${lastNotFailed}),`,
       '"name", "drift-check.service", "", "")',
     ].join(' '),
     threshold: { op: '>', value: 0 },

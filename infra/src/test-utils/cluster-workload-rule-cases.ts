@@ -137,6 +137,32 @@ export const clusterWorkloadRuleCases: readonly GrafanaRuleCase[] = [
 
   {
     rule: 'WorkloadUnavailable',
+    outcome: 'fires',
+    behaviour: 'reports a sustained replica shortage when a nixie replica still serves',
+    series: [
+      {
+        series: 'kube_statefulset_replicas{namespace="nixie", statefulset="nixie"}',
+        values: '2x30',
+      },
+      {
+        series: 'kube_statefulset_status_replicas_ready{namespace="nixie", statefulset="nixie"}',
+        values: '1x30',
+      },
+      {
+        series: 'probe_success{target="nixie-availability"}',
+        values: '1 stale _ _ _ _ 1 stale _ _ _ _ 1 stale _ _ _ _ 1 stale _ _ _ _',
+      },
+    ],
+    evalTime: '20m',
+    alerts: [
+      {
+        labels: { namespace: 'nixie', statefulset: 'nixie', workload: 'nixie', ...cloud },
+        annotations: { summary: 'nixie/nixie has 1 fewer ready replica(s) than it wants' },
+      },
+    ],
+  },
+  {
+    rule: 'WorkloadUnavailable',
     outcome: 'clears',
     behaviour: 'leaves an outage of the nixie StatefulSet to its failing readiness probe',
     series: [
@@ -155,8 +181,8 @@ export const clusterWorkloadRuleCases: readonly GrafanaRuleCase[] = [
   },
   {
     rule: 'WorkloadUnavailable',
-    outcome: 'fires',
-    behaviour: 'still reports missing nixie replicas without a readiness probe',
+    outcome: 'clears',
+    behaviour: 'leaves a missing probe to NixieUnavailable too',
     series: [
       {
         series: 'kube_statefulset_replicas{namespace="nixie", statefulset="nixie"}',
@@ -168,12 +194,7 @@ export const clusterWorkloadRuleCases: readonly GrafanaRuleCase[] = [
       },
     ],
     evalTime: '20m',
-    alerts: [
-      {
-        labels: { namespace: 'nixie', statefulset: 'nixie', workload: 'nixie', ...cloud },
-        annotations: { summary: 'nixie/nixie has 1 fewer ready replica(s) than it wants' },
-      },
-    ],
+    alerts: [],
   },
   {
     rule: 'WorkloadUnavailable',
