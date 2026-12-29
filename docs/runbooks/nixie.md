@@ -205,6 +205,7 @@ delete either repository, or the vault items that the commands below read.
 
 3. In a new folder that only you can open, fetch it. Unlike a backup in `nixie-store`, it comes with
    the newest keys, so an item that the owner forgot before nixie copied those keys stays forgotten.
+   Those keys are from the old job's last run, so an item forgotten since then comes back.
 
    ```bash
    old_nixie_backup fetch --to /old/nixie --data-snapshot <snapshot_id>
@@ -235,8 +236,9 @@ delete either repository, or the vault items that the commands below read.
    paused, stop before merging. A v1 health report fails the v2 switch checks. If checks fail before
    and after activation, the host can keep the new generation without advancing `deployed/host`.
 2. Stop v2 writes and scheduled backups. Wait for active Jobs to finish. Keep `nixie-data`, the v2
-   root key and both v2 repositories intact. Prepare a forward commit on current `main` with the
-   Nixie deployment, configuration, pins and restore files from the
+   root key and all three v2 repositories intact: `nixie-store`, `nixie-v2` and `nixie-v2-keys`.
+   Prepare a forward commit on current `main` with the Nixie deployment, configuration, pins and
+   restore files from the
    [stopped v1 revision](https://github.com/zgeoff/cloud/tree/cbeccf4ee8d9d20353c1d5ac4ba0b6f03e1eba98).
    Keep current production guards and unrelated resources. Never apply or tag the historical
    checkout.

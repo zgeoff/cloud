@@ -70,7 +70,11 @@ test('it passes the imported claim and no backup job to a future runtime', async
   });
 
   expect(args.origin).toBe('https://chat.example.test');
-  expect(args).not.toContainKey('backup');
+
+  expect([...Object.keys(args), ...Object.keys(args.settings)]).not.toIncludeAnyMembers([
+    'backup',
+    'backup_every',
+  ]);
 });
 
 test.each(['', 'different'])(

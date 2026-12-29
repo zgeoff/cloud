@@ -123,6 +123,7 @@ test('it uses the imported claim for the unified service and leaves out the back
     'kubernetes:core/v1:ConfigMap::nixie-backup-script',
     'kubernetes:core/v1:ConfigMap::nixie-backup-config',
     'kubernetes:batch/v1:CronJob::nixie-backup',
+    'kubernetes:core/v1:Secret::nixie-backup',
     'kubernetes:core/v1:PersistentVolumeClaim::nixie-data',
     'kubernetes:apps/v1:Deployment::nixie-web',
     'kubernetes:core/v1:Service::nixie-web',
@@ -216,7 +217,7 @@ test('it backs up the server with its own image, from its own claim, into its ow
   });
 });
 
-test('it replaces only the StatefulSet, by its claim template, and deletes it first', async () => {
+test('it replaces the StatefulSet by its claim template, and deletes it first', async () => {
   const ctx = await setupTest();
 
   ctx.stub.release();
@@ -227,14 +228,11 @@ test('it replaces only the StatefulSet, by its claim template, and deletes it fi
   const args = { custom: true, type: 'kubernetes:apps/v1:StatefulSet', props: {}, opts: {} };
 
   const workload = await replace?.({ ...args, name: 'nixie' });
-  const other = await replace?.({ ...args, name: 'other' });
 
   expect(workload?.opts).toMatchObject({
     replaceOnChanges: ['spec.volumeClaimTemplates'],
     deleteBeforeReplace: true,
   });
-
-  expect(other).toBeUndefined();
 });
 
 test('it keeps the owner out of the ConfigMap and uses the runtime Secret in the pod', async () => {

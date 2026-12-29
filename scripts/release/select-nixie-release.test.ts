@@ -32,10 +32,6 @@ test('it stages the Pulumi kit with all four images and the upgrade details', ()
     settings: { asset: 'config.schema.json' as const, added: ['new'], removed: [] },
   };
 
-  expect(
-    selectNixieRelease(release, { ...expected, modelGuestImage: 'oven/bun:latest' }),
-  ).toBeInstanceOf(Error);
-
   expect(selectNixieRelease(release, expected)).toStrictEqual({
     ...release,
     seed: { version: '0.7.2', digest: `sha256:${'1'.repeat(64)}`, commit: identity.commit },
@@ -48,6 +44,19 @@ test('it stages the Pulumi kit with all four images and the upgrade details', ()
     },
     packages: { '@heynixie/pulumi-k8s': '0.7.2' },
   });
+});
+
+test('it refuses a guest image with no digest before it reads the release', () => {
+  const expected = {
+    tag: 'v0.7.2',
+    commit: 'a'.repeat(40),
+    modelGuestImage: 'oven/bun:latest',
+    digests: { nixie: '', code: '', computer: '', draw: '' },
+  };
+
+  expect(selectNixieRelease({}, expected)).toStrictEqual(
+    new Error('invalid pinned Bun model guest image'),
+  );
 });
 
 test.each([
