@@ -267,8 +267,12 @@ moving `deployed/prod`. See
 ### Rotate stack credentials
 
 1. Keep the stack passphrase until you migrate state and stack config, because rotating it before
-   then can make both unreadable. For other credentials read by `.env`, update the matching items in
-   `cloud-deploy`. Expect manual and automated runs to use the same replacement.
+   then can make both unreadable. For any [home impd secret](./home-server.md#rotate-a-home-secret),
+   including the GitHub and Linear agent tokens, prepare its first rotation before changing the
+   vault item. For either impd provider token,
+   [rotate with overlapping tokens](./home-server.md#give-pulumi-access). For other credentials read
+   by `.env`, update the matching items in `cloud-deploy`. Expect manual and automated runs to use
+   the same replacement.
 2. Preview with replacement provider or state credentials. If the replacement changes a deployed
    resource, follow [Apply by hand](#apply-by-hand). If it changes an input to the host drift check,
    reinstall and verify the [host credentials](#set-up-host-drift-credentials). Expect each affected

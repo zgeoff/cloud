@@ -36,6 +36,24 @@ staged public key and its retirement information before the signer switches keys
 `IMP_IDENTITY_ISSUER` stable because services use the issuer and imp ID together to identify the
 sender.
 
+## How Pulumi adopts the home server
+
+The release and scheduled drift check use one prod stack. Each impd has its own provider and
+[apply token](../../runbooks/home-server.md#give-pulumi-access). Both tokens need manage access to
+every imp because a narrower token hides some resources. On home the provider uses the server's
+tailnet proxy. An unreachable server fails the run.
+
+The [home declarations](../../../infra/impd/create-home-impd.ts) prefix logical names with `home-`
+and import by the names impd already knows. The two servers share seven bindings. Only home grants
+the Grafana secret to its atc daemon. Each session controls its own guest grants.
+
+An import can include an update. Since impd never returns a credential, Pulumi would send the vault
+copy even when the live binding matches. During
+[adoption](../../runbooks/home-server.md#manage-home-impd), Pulumi ignores those values and refuses
+creates and updates before the provider can write. The first PR to change a resource must explicitly
+allow the write. A reinstall must preserve the token files because importing a token cannot recover
+its bearer credential.
+
 ## Owner and service access
 
 Cloudflare Access checks the owner's email through a one-time PIN on the browser sign-in routes for
@@ -198,8 +216,8 @@ grants `gh-build` on the session's own repository alone. The home server also ha
 that 1Password Connect serves. Keep `gh-read` and `gh-build` on the grantable list of each daemon's
 impd token, and `grafana-mcp-agents` on the home server's, so that atc's check before a session
 passes. [`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list
-of geoffcloud-ovh's token, `atc-cloud`. For the home server's token, follow
-[Set up its atc daemon](../../runbooks/home-server.md#set-up-its-atc-daemon).
+of geoffcloud-ovh's token, `atc-cloud`. For the home server, see
+[home impd](../../../infra/impd/create-home-impd.ts).
 
 A session on the home server reads 1Password Connect, sends its logs to pepys ingest and calls the
 stickybeak API, and a bug build reads Grafana. All four services run on geoffcloud-ovh. The requests
@@ -208,9 +226,10 @@ broker, and geoffcloud-ovh's takes them only from the home server's tailnet addr
 serves only that service. While geoffcloud-ovh is down, a session there can't use any of them.
 
 Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.
-Pulumi declares only geoffcloud-ovh's impd, so change the home server's copies of both secrets by
-hand. Both roles take their key from the `zgeoff-agents-github-app` 1Password item, and Pulumi
-passes the same item to the boxxy server. To replace the key, update that item in `cloud-deploy`, as
+Pulumi declares both servers' copies. Before rotating either key,
+[prepare the home rotation](../../runbooks/home-server.md#rotate-a-home-secret). Both roles take
+their key from the `zgeoff-agents-github-app` 1Password item, and Pulumi passes the same item to the
+boxxy server. To replace the key, update that item in `cloud-deploy`, as
 [Rotate stack credentials](../../runbooks/prod-apply.md#rotate-stack-credentials) says.
 
 Rotate a secret's value under the same binding to preserve existing grants. If you change where or

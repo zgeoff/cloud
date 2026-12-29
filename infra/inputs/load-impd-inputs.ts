@@ -1,7 +1,7 @@
 import type { Output } from '@pulumi/pulumi';
 import { secret } from '@pulumi/pulumi';
 import { requireVariable } from './require-variable.ts';
-import type { Environment, ImpdInputs, ImpdSecretName, StackConfig } from './types.ts';
+import type { Environment, HomeImpdInputs, ImpdSecretName, StackConfig } from './types.ts';
 
 const need = 'the impd group needs it while stack config "impd" is true';
 
@@ -10,7 +10,7 @@ const need = 'the impd group needs it while stack config "impd" is true';
 export function loadImpdInputs(
   stackConfig: Pick<StackConfig, 'getBoolean'>,
   env: Environment,
-): { readonly impd?: ImpdInputs } {
+): { readonly impd?: HomeImpdInputs } {
   if (stackConfig.getBoolean('impd') !== true) {
     return {};
   }
@@ -18,6 +18,8 @@ export function loadImpdInputs(
   return {
     impd: {
       token: secret(requireVariable(env, 'IMPD_TOKEN', need).trim()),
+      homeToken: secret(requireVariable(env, 'IMPD_HOME_TOKEN', need).trim()),
+      grafanaToken: secret(requireVariable(env, 'GRAFANA_MCP_AGENTS_TOKEN', need).trim()),
       secretValues: {
         'boxxy-imp-door': requireSecretValue(env, 'boxxy-imp-door'),
         stickybeak: requireSecretValue(env, 'stickybeak'),

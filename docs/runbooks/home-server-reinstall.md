@@ -4,6 +4,11 @@ Reinstall the system of `geoffcloud-home`, the server at the owner's home. A rei
 `rpool` and keeps `fast` and `bulk`. To update the server instead, follow
 [Run the home server](./home-server.md).
 
+Before you format `rpool`, save the root-only files in `/var/lib/atc-daemon-secrets` and
+`/var/lib/agent-image-build-secrets` in encrypted storage off the server. Verify you can restore
+them. Stop if you cannot recover the credentials. impd retains the tokens on `fast` but cannot
+return their values.
+
 1. Start the server from a NixOS installer that has ZFS and your SSH key. Check the drives' serial
    numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
 2. In the shell of step 3 of
@@ -58,23 +63,13 @@ Reinstall the system of `geoffcloud-home`, the server at the owner's home. A rei
    systemctl start imp-zfs-dataset imp-host
    ```
 
-10. Make the token that builds the agent image, then start the build. A token of that name outlives
-    the reinstall in impd's database on `fast`, so remove it first.
-
-    ```bash
-    umask 077
-    mkdir -p /var/lib/agent-image-build-secrets
-    podman exec imp-host impz tokens remove agent-image-build || true
-    podman exec imp-host impz tokens create agent-image-build --scope manage --human \
-      > /var/lib/agent-image-build-secrets/imp-token
-    systemctl start agent-image-build
-    ```
-
+10. Restore both directories as root with mode `0700` and the files with mode `0600`. Check
+    [home impd](./home-server.md#manage-home-impd), then run `systemctl start agent-image-build`.
     Expect the `agent` alias in `podman exec imp-host impz images list` after the build passes.
 
 11. [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) again, its last step included,
-    because the atc gateway refuses the new daemon until it has its ID. Copy the new bearer token to
-    each machine that uses it.
+    because the atc gateway refuses the new daemon until it has its ID. If the bearer token changed,
+    copy it to each machine that uses it.
 12. [Hand the mirrors on `bulk` to the GitHub mirror's user and stage its key](./github-mirror.md#stage-the-apps-key).
 13. [Hand the PC's backups on `bulk` to their user](./pc-backup.md#after-a-reinstall).
 14. Record the commit you installed, because the reinstall lost the record, and a switch refuses a
@@ -86,3 +81,54 @@ Reinstall the system of `geoffcloud-home`, the server at the owner's home. A rei
     ssh root@geoffcloud-home 'mkdir -p /var/lib/host-build-lag &&
       echo "<commit> $(readlink -f /run/current-system)" >> /var/lib/host-build-lag/switches'
     ```
+
+## Recover lost credentials
+
+Use this only after losing the database or a credential file. Stop releases. Get the owner's
+approval before restoring a database or revoking a token. A restore discards later changes. Prefer
+the last good copy from before the switch and its matching secret files. Check which records
+survived with [the home inventory](./home-server.md#manage-home-impd). Keep every working token.
+Never remove one to change its grants.
+
+If you cannot recover the database, first
+[restore Pulumi access](./home-server.md#give-pulumi-access) with a fresh item. Restore the
+[files token](./files.md#replace-the-copies-in-impd), the
+[Claude token](./home-server.md#rotate-a-home-secret) without `--replace` and the
+[ChatGPT login](./home-server.md#sign-codex-in). For each missing shared secret, use the vault item
+from `.env` and the binding in the
+[secret declarations](../../infra/impd/build-impd-secret-specs.ts). Run this on your machine,
+substituting the name, reference and binding flags.
+
+```bash
+set -o pipefail
+op read --no-newline '<reference>' |
+  ssh root@geoffcloud-home podman exec -i imp-host impz secrets add <name> <binding_flags>
+```
+
+For GitHub use `--preset github` for the agent token. For each App key use
+`--kind github-app --client-id <public_id> --permissions <permissions>` with the exact role's
+comma-separated `key=value` permissions. Omitting permissions gives the role every App permission.
+For static secrets use `--kind static --hosts <host>` and include `--upstream <url>` for a relay and
+`--identity` for telemetry. Include the [Grafana binding](../../infra/impd/create-home-impd.ts).
+Check the new [issuer keys](./pepys.md#trust-an-imp-host).
+
+On the server, run only the commands for missing credentials. If a token record survived but you
+lost the file, get approval to revoke that specific token before making its replacement. Set
+`grants` to the complete comma-separated list of secrets in the home daemon declaration. Check it
+against the inventory before continuing.
+
+```bash
+umask 077
+mkdir -p /var/lib/agent-image-build-secrets /var/lib/atc-daemon-secrets
+podman exec imp-host impz tokens create agent-image-build --scope manage --human \
+  > /var/lib/agent-image-build-secrets/imp-token
+cd /var/lib/atc-daemon-secrets
+head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > gateway-token
+podman exec imp-host impz tokens create atc-home --scope manage --imps 'harness-*' \
+  --grantable "${grants:?set the full list first}" --human > imp-token
+```
+
+If you lost `cli-home-pc`, restore that machine's login with a new manage token of the same name for
+all imps. Resume [daemon setup](./home-server.md#set-up-its-atc-daemon) at step 3. Check the daemon,
+image build and CLI before resuming releases. Stop if a refreshed preview would replace a credential
+or rebind a secret.

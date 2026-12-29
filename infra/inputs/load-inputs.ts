@@ -1,7 +1,7 @@
 import { loadClusterInputs } from './load-cluster-inputs.ts';
 import { loadImpdInputs } from './load-impd-inputs.ts';
 import { requireCloudflareAccountID } from './require-cloudflare-account-id.ts';
-import type { Environment, ImpdInputs, StackConfig } from './types.ts';
+import type { Environment, HomeImpdInputs, StackConfig } from './types.ts';
 
 type ClusterInputs = NonNullable<ReturnType<typeof loadClusterInputs>>;
 
@@ -12,7 +12,7 @@ interface Inputs {
 
   readonly cluster?: ClusterInputs;
 
-  readonly impd?: ImpdInputs;
+  readonly impd?: HomeImpdInputs;
 }
 
 export function loadInputs(config: StackConfig, env: Environment): Inputs {

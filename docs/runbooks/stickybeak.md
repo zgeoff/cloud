@@ -123,12 +123,10 @@ holds no real token, because impd's broker adds the agents' token. Run `stickybe
 it. The agent can't open a preview's link, because an imp can't reach the tailnet.
 
 Each server's atc daemon checks the profile's secret before it starts a session, so impd must hold
-`stickybeak` and the daemon's token must list it as grantable. For the home server, follow
-[Set up its atc daemon](./home-server.md#set-up-its-atc-daemon). On geoffcloud-ovh, the
-[apply](./prod-apply.md) creates the secret and lists it on the `atc-cloud` token, so apply before
-you switch the host to a build that adds the profile. The `Main` run applies and the `Host` run
-switches, in no set order, so merge the change that creates the secret first, and merge the profile
-once the apply has run.
+`stickybeak` and the daemon's token must list it as grantable. The [apply](./prod-apply.md) manages
+the secret and the grants on `atc-home` and `atc-cloud`, so apply before you switch the host to a
+build that adds the profile. The `Main` run applies and the `Host` run switches, in no set order, so
+merge the change that creates the secret first, and merge the profile once the apply has run.
 
 To let another imp on geoffcloud-ovh call the API:
 
@@ -148,12 +146,11 @@ To let another imp on geoffcloud-ovh call the API:
 
 An apply replaces the config Secret and restarts the pod, so the API is down for a moment.
 
-- For an API token, put a fresh value in its item, then
-  [apply by hand](./prod-apply.md#apply-by-hand). The apply changes the hash in the server's config,
-  and for the agents' token impd's secret too. Imps keep their grants. Expect the old token to get
-  HTTP `401`. For the agents' token, also replace the home server's copy, because Pulumi manages
-  only geoffcloud-ovh's impd. Run the `stickybeak` command in
-  [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) with `--replace`.
+- For the agents' API token, [prepare the home rotation](./home-server.md#rotate-a-home-secret)
+  before changing the vault item. For any API token, put a fresh value in its item, then
+  [apply by hand](./prod-apply.md#apply-by-hand). The apply changes the hash in the server's config.
+  For the agents' token, it also updates impd's secret. Imps keep their grants. Expect the old token
+  to get HTTP `401`.
 - To rotate the impd token, change `token` in
   [stickybeak-names.ts](../../infra/shared/stickybeak-names.ts) to a new name. After the apply,
   [check the deploy](#check-a-deploy) and open a preview. Pulumi retains the old token. Remove it

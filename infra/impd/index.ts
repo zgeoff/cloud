@@ -12,6 +12,8 @@ import { buildImpdSecretSpecs } from './build-impd-secret-specs.ts';
 import { buildImpdTokenSpecs } from './build-impd-token-specs.ts';
 import { requireTokenSecret } from './require-token-secret.ts';
 
+export { createHomeImpd } from './create-home-impd.ts';
+
 interface ImpdResources {
   readonly secrets: readonly Secret[];
   readonly tokens: readonly Token[];

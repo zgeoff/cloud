@@ -77,19 +77,18 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    instead.
 4. Rebinding the secret drops its existing grants. If the grantable list or binding differs from the
    declared configuration, restore what differs with the
-   [manual apply procedure](./prod-apply.md#apply-by-hand). The apply covers only geoffcloud-ovh, so
-   on the home server follow [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon). Expect
-   a fresh session to receive the grant.
+   [manual apply procedure](./prod-apply.md#apply-by-hand). Expect a fresh session to receive the
+   grant.
 5. Check ingest logs for the export time. Expect no dropped records for the test turn. If ingest
    logs `the source telemetry dropped log records`, act on the reason in the log before changing
    credentials. For a `401`, match the broker host to `impIdentityAudience`. If impd's signing keys
    changed, [apply by hand](./prod-apply.md#apply-by-hand) to refresh ingest trust, or
    [replace the host's trust file](#trust-an-imp-host) for another host.
-6. If the broker and ingest tokens differ, exports can fail. Put the replacement in
-   `pepys-telemetry` in `cloud-deploy`. [Apply by hand](./prod-apply.md#apply-by-hand) after the
-   item holds it, and add the secret on the home server again with `--replace`, as
-   [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) shows. Expect ingest to roll out
-   and a fresh session's model request to appear.
+6. If the broker and ingest tokens differ, exports can fail.
+   [Prepare the home rotation](./home-server.md#rotate-a-home-secret) before changing the token. Put
+   the replacement in `pepys-telemetry` in `cloud-deploy`. Then
+   [apply by hand](./prod-apply.md#apply-by-hand). Expect ingest to roll out and a fresh session's
+   model request to appear.
 
 ## Trust an imp host
 

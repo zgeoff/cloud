@@ -7,10 +7,10 @@ pod and host probes before investigating the guest. See
 
 ## Set up or rotate
 
-1. Before you change either vault, follow
-   [the manual apply procedure](./prod-apply.md#apply-by-hand) through the baseline drift check.
-   Expect zero drift on a running stack. Keep merges and other applies paused until the guest read
-   succeeds so a release cannot pick up a partial rotation.
+1. [Prepare the home rotation](./home-server.md#rotate-a-home-secret). Before you change either
+   vault, follow [the manual apply procedure](./prod-apply.md#apply-by-hand) through the baseline
+   drift check. Expect zero drift on a running stack. Keep merges and other applies paused until the
+   guest read succeeds so a release cannot pick up a partial rotation.
 
 2. For setup or server replacement, have the owner
    [create a Connect server](https://www.1password.dev/connect/get-started) for `imp`. Name it
@@ -44,17 +44,13 @@ pod and host probes before investigating the guest. See
    that can revoke grants. If the apply or guest read fails, keep the old pair valid. Preview
    against live state before retrying because a partial apply can leave the server and token
    mismatched. To roll back a rotation, restore the old values in `cloud-deploy`. Reconcile partial
-   changes through the manual apply procedure. If you already replaced the home server's copy of the
-   token, repeat step 7 with the old value. Then repeat the guest read on both servers.
+   changes through the manual apply procedure. Then repeat the guest read on both servers.
 
 6. Use an imp that has the `op-connect` grant. If you need a test imp, get the owner's approval
    before running `impz grants add <imp_name> op-connect` in `imp-host` because the grant gives the
    imp read access to the vault. Expect [the guest read](#check-access) to exit with status `0`.
 
-7. When you rotate the token, replace the home server's copy too, because Pulumi manages only
-   geoffcloud-ovh's impd. Run the `op-connect` command in
-   [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) with `--replace`. Expect
-   [the guest read](#check-access) to exit with status `0` in a session on the home server.
+7. Expect [the guest read](#check-access) to exit with status `0` in a session on the home server.
 
 8. Revoking a token cannot be undone. After you verify a guest read during rotation, get the owner's
    approval to
