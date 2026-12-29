@@ -218,9 +218,11 @@ test('it adds the pepys feed with the private API address, and the sink with the
 
   const feeds = install.parts.plugins.flatMap((plugin) => Object.entries(plugin.feeds ?? {}));
 
-  expect(feeds.map(([name]) => name)).toStrictEqual(['workflow-failing']);
+  expect(feeds.map(([name]) => name)).toStrictEqual(['alert-firing', 'workflow-failing']);
 
-  const running = feeds[0]?.[1].start(() => Promise.reject(new Error('no event')));
+  const running = feeds
+    .find(([name]) => name === 'workflow-failing')?.[1]
+    .start(() => Promise.reject(new Error('no event')));
 
   invariant(running !== undefined, 'the feed starts');
   onTestFinished(() => running.stop());
@@ -260,8 +262,9 @@ test("it logs the pepys feed's lines through the install's log writer", async ()
   });
 
   const running = install.parts.plugins
-    .flatMap((plugin) => Object.values(plugin.feeds ?? {}))[0]
-    ?.start(() => Promise.reject(new Error('no event')));
+    .flatMap((plugin) => Object.entries(plugin.feeds ?? {}))
+    .find(([name]) => name === 'workflow-failing')?.[1]
+    .start(() => Promise.reject(new Error('no event')));
 
   invariant(running !== undefined, 'the feed starts');
   onTestFinished(() => running.stop());
@@ -283,9 +286,9 @@ test("it leaves the pepys feed out when the private API's address is disabled", 
 
   const install = await ctx.startParts({ env: { BOXXY_PEPYS_API_URL: 'disabled' } });
 
-  expect(install.parts.plugins.flatMap((plugin) => Object.keys(plugin.feeds ?? {}))).toStrictEqual(
-    [],
-  );
+  expect(install.parts.plugins.flatMap((plugin) => Object.keys(plugin.feeds ?? {}))).toStrictEqual([
+    'alert-firing',
+  ]);
 });
 
 test('it keeps the pepys sink while the feed is left out, and the feed while the sink is left out', async () => {

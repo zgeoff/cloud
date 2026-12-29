@@ -15,6 +15,7 @@ import { buildInstallPaths } from './build-install-paths.ts';
 import type { LivePutReplay } from './run-live-put-replay.ts';
 import { startInstall } from './start-install.ts';
 import { buildImpdListHandler } from './test-utils/build-impd-list-handler.ts';
+import { buildMockAlertFeedDeploymentFiles } from './test-utils/build-mock-alert-feed-deployment-files.ts';
 import { buildMockAtcDeploymentFiles } from './test-utils/build-mock-atc-deployment-files.ts';
 import { buildMockDeploymentFiles } from './test-utils/build-mock-deployment-files.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
@@ -191,6 +192,24 @@ test("it puts a version whose source runs on the pepys feed plug-in's workflow-f
   const answer = await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
     commit: 'c0ffee',
     files: buildMockPepysFeedDeploymentFiles(),
+  });
+
+  expect(answer).toStrictEqual({
+    status: 200,
+    body: { json: { hash: expect.any(String), manifest: expect.any(Object) } },
+  });
+});
+
+test("it puts a version whose source runs on the alert feed plug-in's alert-firing event, with the feed off", async () => {
+  const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+
+  const answer = await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
+    commit: 'c0ffee',
+    files: buildMockAlertFeedDeploymentFiles(),
   });
 
   expect(answer).toStrictEqual({

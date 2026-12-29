@@ -1,6 +1,7 @@
 import type { input } from '@pulumi/kubernetes/types';
 import type { Output } from '@pulumi/pulumi';
 import { topology } from '@zgeoff/cloud-topology';
+import { boxxyNames } from '../shared/boxxy-names.ts';
 import { podLabels } from '../shared/pod-labels.ts';
 
 export const boxxyLabels = podLabels.boxxyServer;
@@ -90,7 +91,7 @@ export const boxxyDoorPort = topology.boxxy.doorPort;
 
 function buildBoxxyContainer(inputs: BoxxySpecInputs): input.core.v1.Container {
   return {
-    name: 'boxxy',
+    name: boxxyNames.container,
     image: inputs.image,
     ports: [
       { name: 'rpc', containerPort: boxxyPort },

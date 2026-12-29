@@ -13,6 +13,7 @@
     "@boxxy/server": "0.16.1",
     "@boxxy/sink-jsonl": "0.16.1",
     "@boxxy/spawn-subprocess": "0.16.1",
+    "@zgeoff/boxxy-alert-feed": "0.1.0",
     "@zgeoff/boxxy-atc": "6.0.0",
     "@zgeoff/boxxy-imp-auth": "1.0.0",
     "@zgeoff/boxxy-noslop": "3.0.0",
