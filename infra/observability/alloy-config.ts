@@ -1,9 +1,14 @@
+import { boxxyNames } from '../shared/boxxy-names.ts';
 import { alloyPaths } from './alloy-paths.ts';
+import { buildAlertFeedPipeline } from './build-alert-feed-pipeline.ts';
 import { buildATCSecurityPipeline } from './build-atc-security-pipeline.ts';
 import { buildPodLogsPipeline } from './build-pod-logs-pipeline.ts';
 import { lokiURL } from './loki-url.ts';
 
 const atcGatewayLogPath = `${alloyPaths.podLogs}/atc_atc-gateway-*/atc-gateway/*.log`;
+
+// a StatefulSet's pods are named after it
+const boxxyServerLogPath = `${alloyPaths.podLogs}/${boxxyNames.namespace}_${boxxyNames.statefulSet}-*/${boxxyNames.container}/*.log`;
 
 export const alloyConfig = `
 discovery.kubernetes "pods" {
@@ -14,7 +19,7 @@ ${buildPodLogsPipeline({
   podLogRoot: alloyPaths.podLogs,
   positionsSeedFile: alloyPaths.podLogPositionsSeed,
   forwardTo: 'loki.write.default.receiver',
-})}${buildATCSecurityPipeline(atcGatewayLogPath)}
+})}${buildATCSecurityPipeline(atcGatewayLogPath)}${buildAlertFeedPipeline(boxxyServerLogPath)}
 // the host's journal: impd (imp-host logs to journald), k3s, tailscaled and the rest
 // of the host, which no pod log covers
 loki.source.journal "host" {

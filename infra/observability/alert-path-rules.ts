@@ -1,4 +1,5 @@
 import { boxxyNames } from '../shared/boxxy-names.ts';
+import { alertFeedPolls } from './alert-feed-polls.ts';
 import { defineRule } from './define-rule.ts';
 import { prometheusJob } from './prometheus-job.ts';
 import type { AlertPathRule } from './types.ts';
@@ -95,6 +96,26 @@ export const alertPathRules: readonly AlertPathRule[] = [
     dashboard: 'General / Kubernetes / Compute Resources / Workload / CPU Usage',
     logQuery: '{namespace="boxxy"}',
     clears: 'boxxy has a ready replica.',
+    runbook: 'docs/runbooks/boxxy.md',
+  }),
+
+  // The feed polls each minute, so 9 minutes with no counted poll and the rule's minute make the
+  // 10. A counter that Alloy never made, or lost with its pod, counts as no poll.
+  defineRule({
+    name: 'AlertFeedStale',
+    folder: 'alert-path',
+    query: `sum(increase(${alertFeedPolls.metric}[9m])) or vector(0)`,
+    threshold: { op: '<', value: 1 },
+    for: '1m',
+    noData: 'ok',
+    target: "the hq alert feed in boxxy's server reads Grafana's alert list every minute",
+    summary: "the hq alert feed has logged no read of Grafana's alert list for 10 minutes",
+    impact: 'Firing agent alerts file no boxxy item, and cleared alerts leave their items open.',
+    firstStep:
+      "Read boxxy's logs for the alert feed's outage lines, then check that the cluster's Alloy runs.",
+    dashboard: 'General / Kubernetes / Compute Resources / Workload / CPU Usage',
+    logQuery: '{namespace="boxxy"} |= "alert feed:"',
+    clears: "The hq alert feed logs a read of Grafana's alert list again.",
     runbook: 'docs/runbooks/boxxy.md',
   }),
 ];

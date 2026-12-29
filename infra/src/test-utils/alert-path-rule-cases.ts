@@ -1,11 +1,14 @@
+import { alertFeedPolls } from '../../observability/alert-feed-polls.ts';
 import { boxxyNames } from '../../shared/boxxy-names.ts';
 import type { GrafanaRuleCase } from './types.ts';
 
 const prometheusSeries = 'job="kube-prometheus-stack-prometheus", instance="10.42.0.9:9090"';
 const kubeStateMetricsUp = 'up{job="kube-state-metrics", instance="10.42.0.7:8080"}';
+const alertFeedPollCount = `${alertFeedPolls.metric}{job="alloy", instance="10.42.0.11:12345"}`;
 const boxxyReady = `kube_statefulset_status_replicas_ready{namespace="${boxxyNames.namespace}", statefulset="${boxxyNames.statefulSet}"}`;
 
-// The promtool cases of the alert-path rules. Heartbeat never clears, and PrometheusUnreachable
+// The promtool cases of the alert-path rules. AlertUnclaimed's cases keep the alert feed polling, so
+// only the condition each case names holds. Heartbeat never clears, and PrometheusUnreachable
 // fires on a failed query, which promtool can't make, so it has none.
 export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
   {
@@ -195,10 +198,66 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
   },
 
   {
+    rule: 'AlertFeedStale',
+    outcome: 'fires',
+    behaviour: "fires once the alert feed's poll count has stood still for 10 minutes",
+    series: [{ series: alertFeedPollCount, values: '0+1x10 10x20' }],
+    evalTime: '21m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary: "the hq alert feed has logged no read of Grafana's alert list for 10 minutes",
+        },
+      },
+    ],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'clears',
+    behaviour: 'stays quiet while the poll count has stood still for under 10 minutes',
+    series: [{ series: alertFeedPollCount, values: '0+1x10 10x20' }],
+    evalTime: '18m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'fires',
+    behaviour: 'fires when Alloy has counted no poll at all',
+    series: [{ series: kubeStateMetricsUp, values: '1x20' }],
+    evalTime: '2m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary: "the hq alert feed has logged no read of Grafana's alert list for 10 minutes",
+        },
+      },
+    ],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'clears',
+    behaviour: 'clears once the alert feed polls again',
+    series: [{ series: alertFeedPollCount, values: '0+1x10 10x15 11+1x10' }],
+    evalTime: '27m',
+    alerts: [],
+  },
+  {
+    rule: 'AlertFeedStale',
+    outcome: 'clears',
+    behaviour: 'stays quiet while the alert feed polls each minute',
+    series: [{ series: alertFeedPollCount, values: '0+1x30' }],
+    evalTime: '25m',
+    alerts: [],
+  },
+
+  {
     rule: 'AlertUnclaimed',
     outcome: 'fires',
     behaviour: "fires when an alert path condition holds while the PC's atc daemon is unreachable",
     series: [
+      { series: alertFeedPollCount, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0+1x60',
@@ -224,6 +283,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'clears',
     behaviour: "stays quiet while the PC's atc daemon answers its probe",
     series: [
+      { series: alertFeedPollCount, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0+1x60',
@@ -242,6 +302,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'clears',
     behaviour: "stays quiet until 30 minutes pass since the PC's atc daemon last answered",
     series: [
+      { series: alertFeedPollCount, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0+1x60',
@@ -260,6 +321,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'fires',
     behaviour: "fires once 30 minutes pass since the PC's atc daemon last answered",
     series: [
+      { series: alertFeedPollCount, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0+1x60',
@@ -286,6 +348,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'clears',
     behaviour: 'stays quiet while an alert path condition holds for less than its rule waits',
     series: [
+      { series: alertFeedPollCount, values: '0+1x60' },
       {
         series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
         values: '0x30 1x30',
@@ -304,6 +367,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     behaviour:
       'stays quiet while a series that appeared failing has failed for less than its rule waits',
     series: [
+      { series: alertFeedPollCount, values: '0+1x60' },
       { series: boxxyReady, values: '_x37 0x22' },
       {
         series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
@@ -318,6 +382,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'fires',
     behaviour: 'fires once a series that appeared failing has failed for as long as its rule waits',
     series: [
+      { series: alertFeedPollCount, values: '0+1x60' },
       { series: boxxyReady, values: '_x37 0x22' },
       {
         series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,

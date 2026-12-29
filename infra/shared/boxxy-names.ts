@@ -4,6 +4,9 @@ export const boxxyNames = {
   namespace: 'boxxy',
   statefulSet: 'boxxy',
 
+  // the server's container, whose log files the cluster's Alloy reads the alert feed's polls from
+  container: 'boxxy',
+
   // the one impd project the token manages, which holds the review imps and nothing else
   reviewsProject: 'reviews',
 
