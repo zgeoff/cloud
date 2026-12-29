@@ -168,8 +168,9 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
    ```
 
 7. nixie starts held, with every device signed out. Check the restore point, the files and the
-   pending work with the owner before you resume it. Then set `suspend` back to `false` on both
-   backup CronJobs, and let releases run again.
+   pending work with the owner before you resume it. Then set `suspend` back to `false` on
+   `nixie-store-backup`, and let releases run again. Leave `nixie-backup` suspended, because it can
+   still upload a copy of the store you replaced.
 
 ## Restore from the old repositories
 
