@@ -54,10 +54,6 @@ function renderMergeLines(input: BumpBodyInput) {
     ];
   }
 
-  if (input.labels.includes('unverified-history')) {
-    return ['It waits for review because the release history is incomplete or inconsistent.'];
-  }
-
   const reasons = input.labels.flatMap((label) => renderReason(label, input.version));
 
   return ['It waits for a review, because:', '', ...reasons];

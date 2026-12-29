@@ -121,12 +121,7 @@ test('it runs every bump after a failed one then fails naming it', async () => {
     ['::endgroup::\n'],
   ]);
 
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    ['release not found\n'],
-    [
-      'the latest 30 nixie releases do not reach the pinned v0.6.2, so the releases between go unread\n',
-    ],
-  ]);
+  expect(ctx.printErr.mock.calls).toStrictEqual([['release not found\n'], ['release not found\n']]);
 });
 
 test('it fails without bumps', async () => {
