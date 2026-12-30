@@ -164,7 +164,7 @@ export const alertFiringSource = defineSource({
 ```
 
 ```http
-GET /api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false&filter=acts%3D%22agent%22
+GET /api/alertmanager/grafana/api/v2/alerts?active=true&silenced=true&inhibited=true&filter=acts%3D%22agent%22
 Authorization: Bearer <boxxy's Grafana token>
 
 200 [{ "labels": { "alertname": "CronJobStale", "acts": "agent", "repo": "zgeoff/cloud", ... },
@@ -192,8 +192,12 @@ Needs the owner only if: <ownerIf>
 The renderer leaves out a line whose field is empty, and the Changed recently line when the alert
 has no `service` label. It quotes every rendered label value as data.
 
-When an alert that filed an open item stops firing, the feed ends or tells the item through boxxy's
-own procedures, which name no alert:
+The list includes silenced and inhibited alerts. The feed files none of them, and it keeps the open
+item of an alert that is later silenced, so a silence never reads as a clear.
+
+The feed acts on a clear once the alert has been missing from Grafana's list for 5 minutes of good
+reads, because a restarting Grafana answers an empty list for a moment. It then ends or tells the
+item through boxxy's own procedures, which name no alert:
 
 - When no run of the item has started, the feed calls `item.close` on it.
 - When a run has started, the feed calls `item.send` with an `alert-cleared` message, which hq's bug
@@ -341,9 +345,8 @@ the review reads from Grafana's sent-notification counter for the Discord integr
   Alloy's counters. A Loki rule waits for a test harness that can fire it.
 - **Assumes Grafana 13.2.3's alert list API takes the `active`, `silenced`, `inhibited` and `filter`
   parameters of the Alertmanager v2 API.** Grafana documents its alert list as Alertmanager
-  compatible. Before building the feed, the builder silences a test alert and checks that the
-  filtered call leaves it out. When it doesn't, the feed reads the silences too and drops each alert
-  they match.
+  compatible. Before building the feed, the builder silences a test alert and checks that the list
+  still holds it, with the state `suppressed`.
 - **Assumes Grafana keeps alert state history.** The `missed` check and the monthly review read it.
   The builder checks that `[unified_alerting.state_history]` is on with the annotations backend, and
   turns it on in the chart values when it isn't.

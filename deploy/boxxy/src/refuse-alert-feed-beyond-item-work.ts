@@ -1,5 +1,5 @@
 import type { Answer, Call } from '@boxxy/server';
-import { alertFeedCaller } from './constants.ts';
+import { alertFeedCaller } from '@zgeoff/boxxy-alert-feed';
 
 const procedures = new Set(['item.list', 'item.why', 'history.pull', 'item.close', 'item.send']);
 

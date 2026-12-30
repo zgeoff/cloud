@@ -115,6 +115,7 @@ unshare -rn true
 Boxxy polls Grafana's cluster Service about once a minute with the `boxxy-alert-feed` Viewer token.
 The feed hands firing agent alerts to hq's `alert-firing` source, which files bugs. The feed calls
 boxxy over loopback as `service:alert-feed` to find, close or notify items when their alerts clear.
+Expect that about 5 minutes after the alert leaves Grafana's list. A silenced alert keeps its item.
 Pulumi mints both tokens and supplies them in the pod's Secret.
 
 To turn polling off, remove `BOXXY_ALERT_FEED_GRAFANA_URL`, `BOXXY_ALERT_FEED_GRAFANA_TOKEN` and
