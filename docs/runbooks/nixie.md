@@ -238,9 +238,11 @@ delete either repository, or the vault items that the commands below read.
    Prepare a forward commit on current `main` with the Nixie deployment, configuration, pins and
    restore files from the
    [stopped v1 revision](https://github.com/zgeoff/cloud/tree/cbeccf4ee8d9d20353c1d5ac4ba0b6f03e1eba98).
-   Take from it the host service that v1 sends its model requests through too, and switch the host
-   to it before v1 starts. Keep current production guards and unrelated resources. Never apply or
-   tag the historical checkout.
+   v1 sends its model requests through a gateway on the host, so also take from that revision the
+   gateway's module and packages, its firewall and exposure entries, the egress rule for its control
+   port and the `grantable` secrets of nixie's impd token. Switch the host and check that the
+   gateway runs before v1 starts. Keep current production guards and unrelated resources. Never
+   apply or tag the historical checkout.
 3. For each recovery commit, [preview the PR](./prod-apply.md#preview-a-change-before-merging) and
    get the owner's review. If a guard rejects the plan, stop. Stop if the plan would delete or
    replace either claim, a backup store or recovery credentials. After the controlled merge, follow
