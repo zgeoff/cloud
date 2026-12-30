@@ -261,7 +261,7 @@ steps has been rehearsed on the server.
    [atc gateway](./atc-gateway.md#restore-gateway-state), [Boxxy](./boxxy.md#restore-from-a-backup),
    and [files](./files.md#restore-the-live-claim) restore procedures. If you already restored Nixie
    during the cluster rebuild, verify that store without restoring it again. Otherwise
-   [recover v2](./nixie.md#recover-v2). Reapply any access revocations made after the selected
+   [recover nixie](./nixie.md#recover-nixie). Reapply any access revocations made after the selected
    backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified nixie
    records while nixie is paused. Get the owner's approval before resuming nixie.
 2. [Restore the host state](./host-state-backup.md#restore-after-you-lose-the-host), such as the atc

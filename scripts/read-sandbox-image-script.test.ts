@@ -25,6 +25,6 @@ test('it bundles a script that runs with no node_modules beside it', async () =>
   }).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: 'run-sandbox-image-add: IMPD_URL and NIXIE_SECRETS_FILE must be set\n',
+    stderr: 'run-sandbox-image-add: invalid sandbox Job environment\n',
   });
 });

@@ -117,9 +117,6 @@ survives the loss of R2. nixie's older backups keep data and keys in two reposit
 passwords, which only
 [nixie's old backup program](../../runbooks/nixie.md#restore-from-the-old-repositories) can pair.
 
-The retained v1 claim, deployment key and repositories belong together. Check the destinations of
-v1's backup before a [rollback](../../runbooks/nixie.md#roll-back-to-v1).
-
 ## Cluster databases and uploaded files
 
 Use the atc gateway backup to recover stored client state and the boxxy backup to recover its server

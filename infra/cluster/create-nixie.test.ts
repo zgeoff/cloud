@@ -244,24 +244,6 @@ test('it backs up the server with its own image, from its own claim, into its ow
   });
 });
 
-test('it replaces the StatefulSet by its claim template, and deletes it first', async () => {
-  const ctx = await setupTest();
-
-  ctx.stub.release();
-
-  await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
-
-  const [replace] = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
-  const args = { custom: true, type: 'kubernetes:apps/v1:StatefulSet', props: {}, opts: {} };
-
-  const workload = await replace?.({ ...args, name: 'nixie' });
-
-  expect(workload?.opts).toMatchObject({
-    replaceOnChanges: ['spec.volumeClaimTemplates'],
-    deleteBeforeReplace: true,
-  });
-});
-
 test('it keeps the owner out of the ConfigMap and uses the runtime Secret in the pod', async () => {
   const ctx = await setupTest();
 

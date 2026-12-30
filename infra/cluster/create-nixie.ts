@@ -20,7 +20,6 @@ import { createNixieIngress } from './create-nixie-ingress.ts';
 import { createNixieStoreBackupJob } from './create-nixie-store-backup-job.ts';
 import { createNixieV2Target } from './create-nixie-v2-target.ts';
 import { makeNixieOwnerTransform } from './make-nixie-owner-transform.ts';
-import { replaceNixieResources } from './replace-nixie-resources.ts';
 
 interface NixieClusterShape {
   readonly modelGuest: Resource;
@@ -103,7 +102,6 @@ export function createNixie(
     { ...args, namespace: backedUpNamespace, dependsOn: [sandboxImages] },
     {
       provider: cluster,
-      transforms: [replaceNixieResources],
       transformations: [makeNixieOwnerTransform(inputs.secrets.ownerName)],
     },
   );
