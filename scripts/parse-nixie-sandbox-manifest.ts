@@ -11,45 +11,15 @@ export type SandboxManifest =
   | { readonly ok: true; readonly images: readonly SandboxImage[] }
   | { readonly ok: false; readonly error: string };
 
-// nixie's impd token adds images only from refs under this path, pinned by digest, and under names
-// with nixie's prefix
-const refPattern = /^ghcr\.io\/zgeoff\/nixie-[a-z0-9-]+@(?<digest>sha256:[0-9a-f]{64})$/u;
-
-const imageSchema = z
-  .strictObject({
-    name: z.string().regex(/^nixie-[a-z0-9-]+$/u),
-    ref: z.string().regex(refPattern),
-  })
-  .transform((image) => ({
-    ...image,
-    digest: image.ref.slice(image.ref.lastIndexOf('@') + 1),
-  }));
-
-const manifestSchema = z.record(z.string(), imageSchema);
-
-// the output of `nixie sandbox-manifest`: each sandbox kind with the name and ref of its image
-export function parseNixieSandboxManifest(text: string, expected?: string): SandboxManifest {
+// the output of `nixie sandbox-manifest`, checked against the images that the release pins
+export function parseNixieSandboxManifest(text: string, expected: string): SandboxManifest {
   const json = parseJSON(text);
 
   if (json === undefined) {
     return { ok: false, error: 'nixie printed a sandbox manifest that is not JSON' };
   }
 
-  if (expected !== undefined) {
-    return parseV2Manifest(json, expected);
-  }
-
-  const result = manifestSchema.safeParse(json);
-
-  if (!result.success) {
-    return { ok: false, error: `nixie's sandbox manifest: ${z.prettifyError(result.error)}` };
-  }
-
-  const images = Object.values(result.data);
-
-  return images.length === 0
-    ? { ok: false, error: "nixie's sandbox manifest lists no image" }
-    : { ok: true, images };
+  return parsePinnedManifest(json, expected);
 }
 
 function parseJSON(text: string): unknown {
@@ -60,7 +30,7 @@ function parseJSON(text: string): unknown {
   }
 }
 
-const v2Manifest = z.strictObject({
+const sandboxManifest = z.strictObject({
   model: modelGuestImage,
   code: z.string().regex(/^ghcr\.io\/zgeoff\/nixie-code@sha256:[a-f0-9]{64}$/u),
   computer: z.string().regex(/^ghcr\.io\/zgeoff\/nixie-computer@sha256:[a-f0-9]{64}$/u),
@@ -76,8 +46,8 @@ const names = {
 
 // The service image embeds digest-only references. The release adds its version tag to the
 // three images it builds. Keep the Bun tag because it is part of the model guest's own pin.
-function parseV2Manifest(json: unknown, expected: string): SandboxManifest {
-  const manifest = v2Manifest.safeParse(json);
+function parsePinnedManifest(json: unknown, expected: string): SandboxManifest {
+  const manifest = sandboxManifest.safeParse(json);
 
   const pins = z
     .strictObject({
@@ -89,7 +59,7 @@ function parseV2Manifest(json: unknown, expected: string): SandboxManifest {
     .safeParse(parseJSON(expected));
 
   if (!manifest.success || !pins.success) {
-    return { ok: false, error: 'invalid v2 sandbox manifest or image pins' };
+    return { ok: false, error: 'invalid sandbox manifest or image pins' };
   }
 
   const images: SandboxImage[] = [];
@@ -100,7 +70,7 @@ function parseV2Manifest(json: unknown, expected: string): SandboxManifest {
     const wanted = key === 'model' ? pin : pin.replace(/:\d+\.\d+\.\d+@/u, '@');
 
     if (ref !== wanted) {
-      return { ok: false, error: `v2 sandbox image differs from the ${key} pin` };
+      return { ok: false, error: `sandbox image differs from the ${key} pin` };
     }
 
     const digest = ref.slice(ref.indexOf('@') + 1);

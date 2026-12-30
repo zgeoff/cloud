@@ -21,11 +21,10 @@ with a single-use key and keeps its own identity state for later connections.
 
 The owner commits references to deployment credentials kept in 1Password. The deploy command
 resolves the references with `op run`, and Pulumi passes cluster workload secrets through Kubernetes
-Secrets. To decrypt Nixie's SOPS-encrypted inputs from the public checkout, supply the age key
-separately at deploy time. systemd reads the atc daemon's root-only source files from encrypted host
-storage and passes runtime copies to the daemon. Restart the daemon after changing a source
-credential so systemd stages a fresh copy. See [Host storage](../data/host-storage.md) for the
-mounts that make these copies available.
+Secrets. systemd reads the atc daemon's root-only source files from encrypted host storage and
+passes runtime copies to the daemon. Restart the daemon after changing a source credential so
+systemd stages a fresh copy. See [Host storage](../data/host-storage.md) for the mounts that make
+these copies available.
 
 impd keeps broker secret values in private files and stores their bindings and grants in its
 database. An upstream such as GitHub or ChatGPT issues its own credentials. impd can refresh an

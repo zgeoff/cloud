@@ -102,18 +102,12 @@ test.each([
   'NIXIE_R2_ACCESS_KEY_ID',
   'NIXIE_R2_SECRET_ACCESS_KEY',
   'CLOUDFLARE_API_TOKEN',
-])('it refuses a blank %s even with v1 passwords available', (key) => {
+])('it refuses a blank %s', (key) => {
   const ctx = setupTest();
   const config = ctx.config;
   const env = ctx.env;
   const stack = buildStubConfig({ nixie: JSON.stringify(config) });
-
-  const incomplete = {
-    ...env,
-    NIXIE_RESTIC_PASSWORD: 'old',
-    NIXIE_KEY_RESTIC_PASSWORD: 'old-keys',
-    [key]: ' ',
-  };
+  const incomplete = { ...env, [key]: ' ' };
 
   expect(() => loadNixieInputs(stack, incomplete, ctx.backupImage)).toThrow(key);
 });

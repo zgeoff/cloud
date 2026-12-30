@@ -70,19 +70,21 @@ evict an image a target may boot.
 ## Nixie sandbox images
 
 The Job runs the nixie image that Pulumi is about to deploy. It reads `nixie sandbox-manifest` from
-that release, so the old pod can serve while impd prepares the new pod's images. The Job accepts a
-nonempty manifest of digest-pinned references under `ghcr.io/zgeoff/nixie-` and names with the
-`nixie-` prefix. Give the Job its own copy of the credentials because Pulumi waits for the Job
-before updating the workload, including its Secret. Pulumi updates the command's inputs because
-Kubernetes treats a Job's pod template as immutable.
+that release, so the old pod can serve while impd prepares the new pod's images. The Job accepts
+only a manifest of four images, `model`, `code`, `computer` and `draw`, each at the digest that the
+release pins. Pulumi adds the model image, a Bun image, to impd before the Job starts. The Job
+imports the other three, and stops when impd doesn't hold the model image. Give the Job its own copy
+of the credentials because Pulumi waits for the Job before updating the workload, including its
+Secret. Pulumi updates the command's inputs because Kubernetes treats a Job's pod template as
+immutable.
 
 The Job accepts a listed image when its digest or the digest in its stored reference matches the
 manifest. If a listed image uses the requested name and neither digest matches, the Job stops before
 importing any images. If an import fails after earlier imports succeeded, the Job reuses the
 matching images on retry. Pulumi stops the nixie update if the Job fails. Nixie checks and adds
 needed images at startup and reports image readiness as a dependency. Nixie uses a token that
-permits imports of digest-pinned references and names within their respective prefixes. The owner
-can use the same token to pin sandbox images after rollout.
+permits imports of digest-pinned references under `ghcr.io/zgeoff/nixie-` and names with the
+`nixie-` prefix. The owner can use the same token to pin sandbox images after rollout.
 
 ## stickybeak machine image
 

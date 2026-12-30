@@ -62,7 +62,6 @@ test('it waits for the image check and gives the Job only its own token Secret',
   expect(ctx.stub.registered).not.toIncludeAnyMembers([
     'heynixie:k8s:Nixie::nixie',
     'kubernetes:core/v1:ConfigMap::nixie-config',
-    'kubernetes:core/v1:Secret::nixie-definitions-key',
     'kubernetes:core/v1:Secret::nixie-secrets',
   ]);
 
@@ -152,9 +151,6 @@ test('it uses the imported claim for the unified service and leaves out the back
     'kubernetes:batch/v1:CronJob::nixie-backup',
     'kubernetes:core/v1:Secret::nixie-backup',
     'kubernetes:core/v1:PersistentVolumeClaim::nixie-data',
-    'kubernetes:apps/v1:Deployment::nixie-web',
-    'kubernetes:core/v1:Service::nixie-web',
-    'kubernetes:core/v1:Secret::nixie-definitions-key',
   ]);
 
   const target = 'kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data';
@@ -241,24 +237,6 @@ test('it backs up the server with its own image, from its own claim, into its ow
         },
       },
     },
-  });
-});
-
-test('it replaces the StatefulSet by its claim template, and deletes it first', async () => {
-  const ctx = await setupTest();
-
-  ctx.stub.release();
-
-  await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
-
-  const [replace] = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
-  const args = { custom: true, type: 'kubernetes:apps/v1:StatefulSet', props: {}, opts: {} };
-
-  const workload = await replace?.({ ...args, name: 'nixie' });
-
-  expect(workload?.opts).toMatchObject({
-    replaceOnChanges: ['spec.volumeClaimTemplates'],
-    deleteBeforeReplace: true,
   });
 });
 

@@ -3,7 +3,7 @@ import { modelGuestImage } from '../model-guest-image.ts';
 import { nixieReleaseImages } from '../release/nixie-release-images.ts';
 
 const nixieConfigSchema = z.looseObject({
-  phase: z.enum(['offline', 'stopped', 'v2']).optional(),
+  phase: z.literal('v2'),
   image: z.string(),
 });
 
@@ -24,8 +24,8 @@ export function findNixieVersion(stackConfigText: string): string | null {
   const config = parsed.data.config['geoff-cloud:nixie'];
   const version = imagePattern.exec(config.image)?.groups?.['version'] ?? null;
 
-  if (version === null || config.phase !== 'v2') {
-    return version;
+  if (version === null) {
+    return null;
   }
 
   // Only run the release's doctor when all service and sandbox pins describe one rollout.
@@ -36,11 +36,7 @@ export function findNixieVersion(stackConfigText: string): string | null {
     draw: config['drawImage'],
   });
 
-  if (
-    !images.success ||
-    'webImage' in config ||
-    !modelGuestImage.safeParse(config['modelGuestImage']).success
-  ) {
+  if (!images.success || !modelGuestImage.safeParse(config['modelGuestImage']).success) {
     return null;
   }
 
