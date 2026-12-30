@@ -478,6 +478,97 @@ test('it fails at once on a cloudflare api 4xx to a get', async () => {
   ]);
 });
 
+test('it runs a preview again after a get to grafana times out', async () => {
+  const ctx = await setupTest();
+
+  ctx.answers.push(
+    {
+      exitCode: 1,
+      stderr:
+        'preview error: error: [ERROR] Get "http://100.64.0.1:30300/api/serviceaccounts/2": context deadline exceeded: Error reading service account\n',
+    },
+    { stdout: '{"steps":[{"op":"same"}]}\n' },
+  );
+
+  const result = await ctx.run([
+    '--out',
+    ctx.plan,
+    'bun',
+    'run',
+    '--silent',
+    'preview',
+    '--',
+    '--refresh',
+    '--json',
+  ]);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr:
+      'preview error: error: [ERROR] Get "http://100.64.0.1:30300/api/serviceaccounts/2": context deadline exceeded: Error reading service account\nretry-transient-pulumi: try 1 of 3 failed (exit 1) on an error a later try can pass; trying again in 60s\n',
+  });
+
+  expect(ctx.sleep.mock.calls).toStrictEqual([[60_000]]);
+
+  const plan = await readFile(ctx.plan, 'utf8');
+
+  expect(plan).toBe('{"steps":[{"op":"same"}]}\n');
+});
+
+test('it runs a preview again after a get timeout that a json preview escapes in the out file', async () => {
+  const ctx = await setupTest();
+
+  ctx.answers.push(
+    {
+      exitCode: 1,
+      stdout:
+        '{"diagnostics":[{"message":"error: Get \\"http://100.64.0.1:30300/api/folders/geoff-cloud-host\\": context deadline exceeded","severity":"error"}]}\n',
+    },
+    { stdout: '{"steps":[{"op":"same"}]}\n' },
+  );
+
+  const result = await ctx.run([
+    '--out',
+    ctx.plan,
+    'bun',
+    'run',
+    '--silent',
+    'preview',
+    '--',
+    '--refresh',
+    '--json',
+  ]);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr:
+      'retry-transient-pulumi: try 1 of 3 failed (exit 1) on an error a later try can pass; trying again in 60s\n',
+  });
+
+  expect(ctx.sleep.mock.calls).toStrictEqual([[60_000]]);
+});
+
+test('it fails at once when a write times out', async () => {
+  const ctx = await setupTest();
+
+  ctx.answers.push({
+    exitCode: 1,
+    stderr: 'error: Post "http://100.64.0.1:30300/api/folders": context deadline exceeded\n',
+  });
+
+  const result = await ctx.run(['bun', 'run', 'drift', '--', '--suppress-outputs']);
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: 'error: Post "http://100.64.0.1:30300/api/folders": context deadline exceeded\n',
+    stderr: '',
+  });
+
+  expect(ctx.sleep.mock.calls).toStrictEqual([]);
+});
+
 test('it gives up with the last status after the attempts run out', async () => {
   const ctx = await setupTest();
 

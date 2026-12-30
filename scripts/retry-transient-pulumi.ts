@@ -134,7 +134,7 @@ async function runTry(
 // and so is a 429 from the ACME server, a rate limit that lasts hours. A JSON preview escapes the
 // quotes around the URL.
 const transient =
-  /acme: error: 5\d\d :: |GET \\?"https:\/\/api\.cloudflare\.com\/[^"\n]*\\?": 5\d\d |Could not automatically download and install resource plugin/u;
+  /acme: error: 5\d\d :: |GET \\?"https:\/\/api\.cloudflare\.com\/[^"\n]*\\?": 5\d\d |Get \\?"https?:\/\/[^"\n]*\\?": context deadline exceeded|Could not automatically download and install resource plugin/u;
 
 function isTransient(log: string): boolean {
   return transient.test(log);
