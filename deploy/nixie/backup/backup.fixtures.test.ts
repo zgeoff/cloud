@@ -127,7 +127,8 @@ const response = await fetch('http://127.0.0.1:8080/rpc/' + path, {
   ...init,
   headers: { 'x-nixie-client': 'backup-test', ...init.headers },
 });
-process.stdout.write(await response.text());
+const text = await response.text();
+process.stdout.write(text);
 process.exitCode = response.ok ? 0 : 1;`,
     ]);
 
@@ -145,7 +146,7 @@ process.exitCode = response.ok ? 0 : 1;`,
 
     const code = /^enrolment code (?<code>[^\s,]+)/mu.exec(printed.stdout)?.groups?.['code'];
 
-    invariant(code, 'nixie printed an enrolment code');
+    invariant(code !== undefined, 'nixie printed an enrolment code');
 
     const enrolled = await requestNixie(server, 'session/enrol', {
       method: 'POST',
@@ -349,6 +350,7 @@ test('it uploads two overlapping backups whole, each from a folder of its own', 
   const copies = await Promise.all([ctx.runCopy('first'), ctx.runCopy('second')]);
   const uploads = await Promise.all([ctx.runUpload('first'), ctx.runUpload('second')]);
   const left = await ctx.runInVolume('ls -A /data/outgoing');
+  const listed = await ctx.runRestic('snapshots', '--json');
   const restored = await ctx.runRestic('restore', 'latest', '--target', '/restore/nixie');
 
   await ctx.runRestore();
@@ -356,6 +358,7 @@ test('it uploads two overlapping backups whole, each from a folder of its own', 
 
   expect([...copies, ...uploads].map((result) => result.exitCode)).toStrictEqual([0, 0, 0, 0]);
   expect([left.stdout, restored.exitCode]).toStrictEqual(['', 0]);
+  expect(JSON.parse(listed.stdout)).toHaveLength(3);
 
   const restoredPhoto = await ctx.readRestoredPhoto(photo);
 
