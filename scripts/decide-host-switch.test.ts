@@ -52,7 +52,7 @@ test('it decides a switch of the commit when it changes a host input', async () 
   const recorded = await ctx.git(['rev-parse', 'HEAD']);
 
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/model-gateway.nix': 'content\n',
+    'nixos/modules/git-mirror.nix': 'content\n',
   });
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
@@ -165,7 +165,7 @@ test('it decides a switch of a merge whose resolution alone changes a host file'
 
   // the merge's resolution alone adds the file
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/model-gateway.nix': '{ }\n',
+    'nixos/modules/git-mirror.nix': '{ }\n',
   });
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
@@ -254,7 +254,7 @@ test('it decides no switch when deployed host already holds the revision', async
   const ctx = await setupTest();
 
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/model-gateway.nix': 'content\n',
+    'nixos/modules/git-mirror.nix': 'content\n',
   });
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
@@ -277,7 +277,7 @@ test('it decides no switch when deployed host is ahead of the revision', async (
   const ctx = await setupTest();
 
   const earlier = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/model-gateway.nix': 'content\n',
+    'nixos/modules/git-mirror.nix': 'content\n',
   });
 
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
@@ -305,7 +305,7 @@ test('it switches the revision the run tested, not the head of main', async () =
   const recorded = await ctx.git(['rev-parse', 'HEAD']);
 
   const tested = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/model-gateway.nix': 'content\n',
+    'nixos/modules/git-mirror.nix': 'content\n',
   });
 
   await createGitCommit(ctx.repo, ctx.gitEnv, { 'docs/notes.md': 'content\n' });
@@ -333,7 +333,7 @@ test("it records the tag's own value, so an annotated tag is the lease's expecte
   const tag = await ctx.git(['rev-parse', 'refs/tags/deployed/host']);
 
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/model-gateway.nix': 'content\n',
+    'nixos/modules/git-mirror.nix': 'content\n',
   });
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
@@ -351,7 +351,7 @@ test('it fails when the revision is not on main', async () => {
   const ctx = await setupTest();
 
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/model-gateway.nix': 'content\n',
+    'nixos/modules/git-mirror.nix': 'content\n',
   });
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'deployed/host']);
@@ -377,7 +377,7 @@ test('it fails when deployed host is no ancestor of the revision', async () => {
   await ctx.git(['checkout', '-q', 'main']);
 
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/model-gateway.nix': 'content\n',
+    'nixos/modules/git-mirror.nix': 'content\n',
   });
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
@@ -399,7 +399,7 @@ test("it fails with git's status when the tag is missing", async () => {
   const ctx = await setupTest();
 
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/model-gateway.nix': 'content\n',
+    'nixos/modules/git-mirror.nix': 'content\n',
   });
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
@@ -523,7 +523,7 @@ test.each([
   ["geoffcloud's disk layout", 'nixos/hosts/geoffcloud-ovh/disko.nix'],
   ['the drift check', 'scripts/hold-prod-lock.ts'],
   ['a module only geoffcloud imports', 'nixos/modules/git-mirror.nix'],
-  ['a package only geoffcloud builds', 'nixos/packages/model-gateway.nix'],
+  ['a package only geoffcloud builds', 'nixos/packages/git-mirror.nix'],
 ])('it decides no switch of the home server for a change to %s', async (_name, path) => {
   const ctx = await setupTest();
 

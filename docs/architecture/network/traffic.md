@@ -141,12 +141,11 @@ The standard namespace egress policy excludes the tailnet and Podman ranges whil
 traffic, CoreDNS and the Kubernetes API available. k3s uses separate upstream DNS resolvers because
 pods cannot use the host's MagicDNS resolver. When you add an exception, match the workload label,
 destination address and port together. The gateway can reach the daemons on the host, home-pc and
-the home server. nixie can reach impd's HTTPS listener and the model gateway's control relay.
-stickybeak can reach impd's HTTPS listener, which also serves each of its previews. The boxxy server
-can reach impd's HTTPS listener, where it creates and drives its review imps. A policy matches an
-address and a port, so that rule admits the previews too. The control relay receives pod traffic on
-the host's tailnet address and dials the control listener on host loopback. The host independently
-drops pod forwarding to the Podman subnet, even if a Kubernetes rule would allow the flow.
+the home server. nixie can reach impd's HTTPS listener. stickybeak can reach impd's HTTPS listener,
+which also serves each of its previews. The boxxy server can reach impd's HTTPS listener, where it
+creates and drives its review imps. A policy matches an address and a port, so that rule admits the
+previews too. The host independently drops pod forwarding to the Podman subnet, even if a Kubernetes
+rule would allow the flow.
 
 Deny egress by default in Pepys and allow each workload to reach only the peers and ports it needs.
 Select CoreDNS pods in DNS rules because the policy matches the destination after Service address
@@ -170,5 +169,3 @@ a session uses that path.
 The bridge firewall rules can match imp-host's source subnet. Guest traffic that imp-host
 masquerades can appear to come from the broker. impd's `public` egress policy blocks a guest's
 forwarding to the host's bridge address, so preserve that policy when you change a listener there.
-The broker runs outside the guest's egress boundary and can still reach the model gateway's
-listener.

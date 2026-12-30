@@ -41,7 +41,6 @@
         ./modules/cloud-host-firewall.nix
         ./modules/bridge-relays.nix
         ./modules/git-mirror.nix
-        ./modules/model-gateway.nix
         ./modules/host-state-backup.nix
         ./modules/public-front.nix
         ./modules/tank-cloud.nix
@@ -204,10 +203,6 @@
         inherit nixpkgs;
       };
       checks.x86_64-linux.home-copy-vm = import ./checks/home-copy-vm.nix { inherit nixpkgs; };
-      checks.x86_64-linux.model-gateway = import ./checks/model-gateway.nix {
-        inherit nixpkgs imp;
-        geoffcloud = self.nixosConfigurations.geoffcloud;
-      };
       checks.x86_64-linux.public-front = import ./checks/public-front.nix { inherit nixpkgs imp; };
       checks.x86_64-linux.public-front-vm = import ./checks/public-front-vm.nix { inherit nixpkgs; };
       checks.x86_64-linux.bridge-relays = import ./checks/bridge-relays.nix {

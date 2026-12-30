@@ -13,7 +13,6 @@ scripts:
   - deadcode
   - check:pulumi-pins
   - check:topology
-  - check:model-routes
   - check:release-pins
   - check:restore-job
   # the shell scripts with no .sh name, which the shared shell check skips
