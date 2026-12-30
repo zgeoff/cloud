@@ -105,6 +105,10 @@ log. The tailnet API route serves RPC. The public API exposes selected tools thr
 read-scoped bearer token. Keep `/rpc` off the public route because access depends on who can reach
 it over the network.
 
+- `pepys_search` finds pull requests by their words and by their meaning. The model ships in the
+  image and runs inside the pod, so no text leaves it. The API keeps its index in `search.db` on the
+  store volume. See
+  [how pepys searches](https://github.com/zgeoff/pepys/blob/main/docs/architecture/reads/search.md).
 - `github_pull_request_delivery` matches a merge to a published release by repository and commit
   time. When commit facts are missing, it uses merge and release creation times. To find a
   deployment, it follows a merged release-pin pull request into the repository that deployed to the

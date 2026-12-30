@@ -1,8 +1,8 @@
-// The image that ships, built from the real context, read through its filesystem and config; not
-// that the programs start (`bun run check:pepys-api-binary` covers the API) or k3s. Run it through
-// scripts/run-image-tests.ts.
+// The image that ships, built from the real context: its filesystem and config, and that its API
+// starts with the search model; not k3s. Run it through scripts/run-image-tests.ts.
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createRunID } from '../src/test-utils/create-run-id.ts';
 import { readRequiredEnv } from '../src/test-utils/read-required-env.ts';
@@ -45,7 +45,7 @@ function setupTest() {
       });
   };
 
-  return { image, readFilesystem };
+  return { image, name, readFilesystem };
 }
 
 test('it runs as the nonroot user', async () => {
@@ -62,6 +62,56 @@ test('it runs as the nonroot user', async () => {
 
   expect(result.stdout).toBe('nonroot\n');
 });
+
+test('it turns search by meaning on, with the telemetry of its runtime off', async () => {
+  const ctx = setupTest();
+
+  const result = await runChecked([
+    'docker',
+    'image',
+    'inspect',
+    '--format',
+    '{{json .Config.Env}}',
+    ctx.image,
+  ]);
+
+  const env: unknown = JSON.parse(result.stdout);
+
+  expect(env).toIncludeAllMembers([
+    'PEPYS_SEARCH_MODEL_DIR=/search-model',
+    'ORT_DISABLE_TELEMETRY=1',
+  ]);
+});
+
+test('it starts the API with the search model it holds', async () => {
+  const ctx = setupTest();
+
+  await runChecked([
+    'docker',
+    'run',
+    '--detach',
+    '--name',
+    ctx.name,
+    '--read-only',
+    '--tmpfs',
+    '/tmp:exec',
+    '--tmpfs',
+    '/store:mode=1777',
+    '--env',
+    'PEPYS_STORE_DIR=/store',
+    ctx.image,
+    'pepys-api',
+  ]);
+
+  await waitFor(
+    async () => {
+      const logs = await runChecked(['docker', 'logs', ctx.name]);
+
+      expect(`${logs.stdout}${logs.stderr}`).toContain('api listening');
+    },
+    { timeoutMs: 15_000 },
+  );
+}, 20_000);
 
 test('it holds each program as a read only executable that root owns', async () => {
   const ctx = setupTest();

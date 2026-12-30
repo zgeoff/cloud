@@ -70,6 +70,15 @@ async function setupTest() {
     return {};
   };
 
+  const runSearchModel = async (call: StubCall) => {
+    const out = call.argv[2] ?? '';
+
+    await mkdir(join(out, 'onnx'), { recursive: true });
+    await copyFile(binary, join(out, 'onnx', 'model_quantized.onnx'));
+
+    return {};
+  };
+
   // the build of the deployment, which writes its consumer modules
   const runPepys = async (call: StubCall) => {
     const out = call.argv[4] ?? '';
@@ -124,6 +133,10 @@ async function setupTest() {
           call.argv.slice(0, 4).join(' ') === `${pepysPath} build deployment.ts --out`
             ? runPepys(call)
             : undefined,
+        (call) =>
+          call.argv.slice(0, 2).join(' ') === `${pepysPath} search-model`
+            ? runSearchModel(call)
+            : undefined,
         runChecks,
         buildRealProgramHandler(['install', 'sha256sum']),
       );
@@ -151,7 +164,7 @@ async function setupTest() {
   };
 }
 
-test('it writes the binaries the modules and the dockerfile into the context', async () => {
+test('it writes the binaries the modules the search model and the dockerfile into the context', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -183,6 +196,7 @@ test('it writes the binaries the modules and the dockerfile into the context', a
     'pepys-api',
     'pepys-host',
     'pepys-ingest',
+    'search-model/onnx/model_quantized.onnx',
   ]);
 
   expect(result.calls).toStrictEqual([
@@ -209,6 +223,10 @@ test('it writes the binaries the modules and the dockerfile into the context', a
       cwd: 'pepys',
     },
     { argv: ['bun', 'deploy/pepys/compile-entries.ts', ctx.context], cwd: 'repo' },
+    {
+      argv: [ctx.pepysPath, 'search-model', `${ctx.context}/search-model`],
+      cwd: 'pepys',
+    },
   ]);
 });
 
