@@ -4,6 +4,8 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { run } from '@zgeoff/testing/process';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createRunID } from '../../../scripts/src/test-utils/create-run-id.ts';
 import { pullPinnedImage } from '../../../scripts/src/test-utils/pull-pinned-image.ts';
 import { readStackImage } from '../../../scripts/src/test-utils/read-stack-image.ts';
@@ -93,6 +95,8 @@ async function setupTest() {
       ...locked,
       ...key,
       ...files,
+      '-e',
+      'NIXIE_PORT=8080',
       ...data,
       nixieImage,
       'start',
@@ -106,6 +110,60 @@ async function setupTest() {
       },
       { timeoutMs: 60_000 },
     );
+  };
+
+  // One request to nixie's API, sent from inside its container because the container has no network.
+  const requestNixie = async (server: 'server' | 'restored', path: string, init: RequestInit) => {
+    const answer = await runChecked([
+      'docker',
+      'exec',
+      '-e',
+      `REQUEST=${JSON.stringify({ path, init })}`,
+      `${name}-${server}`,
+      'bun',
+      '-e',
+      `const { path, init } = JSON.parse(process.env.REQUEST);
+const response = await fetch('http://127.0.0.1:8080/rpc/' + path, {
+  ...init,
+  headers: { 'x-nixie-client': 'backup-test', ...init.headers },
+});
+process.stdout.write(await response.text());
+process.exitCode = response.ok ? 0 : 1;`,
+    ]);
+
+    return answer.stdout;
+  };
+
+  const signIn = async (server: 'server' | 'restored') => {
+    const printed = await runChecked([
+      'docker',
+      'exec',
+      `${name}-${server}`,
+      'nixie',
+      'enrol-code',
+    ]);
+
+    const code = /^enrolment code (?<code>[^\s,]+)/mu.exec(printed.stdout)?.groups?.['code'];
+
+    invariant(code, 'nixie printed an enrolment code');
+
+    const enrolled = await requestNixie(server, 'session/enrol', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        json: {
+          // the restored nixie remembers the ID that signed in to the first
+          clientActionID: `enrol-${server}`,
+          code,
+          deviceName: 'Backup test',
+          tokenDelivery: 'bearer',
+        },
+      }),
+    });
+
+    const session = z.object({ json: z.object({ token: z.string() }) }).parse(JSON.parse(enrolled));
+
+    return { authorization: `Bearer ${session.json.token}` };
   };
 
   await runChecked([
@@ -134,6 +192,36 @@ chown -R 10001:10001 /data /key /repo /restore`,
     name,
     startNixie,
 
+    // Uploads the photo and posts it in a message. nixie backs up a file only once a message holds it.
+    writePhoto: async (text: string) => {
+      const session = await signIn('server');
+
+      const uploaded = await requestNixie('server', 'files/?name=photo.txt', {
+        method: 'POST',
+        headers: { ...session, 'content-type': 'text/plain' },
+        body: text,
+      });
+
+      const fileID = z.object({ file: z.string() }).parse(JSON.parse(uploaded)).file;
+
+      const posted = await requestNixie('server', 'operations/act', {
+        method: 'POST',
+        headers: { ...session, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          json: { operation: 'conversation.post', input: { text: 'A photo.', files: [fileID] } },
+        }),
+      });
+
+      // nixie answers 200 for a refused action too
+      z.object({ json: z.object({ kind: z.literal('done') }) }).parse(JSON.parse(posted));
+
+      return fileID;
+    },
+    readRestoredPhoto: async (fileID: string) => {
+      const session = await signIn('restored');
+
+      return requestNixie('restored', `files/${fileID}`, { headers: session });
+    },
     runInVolume: (commands: string) =>
       runChecked([
         ...command,
@@ -201,8 +289,7 @@ chown -R 10001:10001 /data /key /repo /restore`,
         nixieImage,
         '-ec',
         `mkdir /restore/data
-nixie restore --from /restore/nixie --yes
-cat /restore/data/files/photo`,
+nixie restore --from /restore/nixie --yes`,
       ]),
     restored: [
       '-v',
@@ -220,9 +307,10 @@ test('it uploads a backup with the files, which a second nixie starts on once re
 
   await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
 
-  // a kept file, and what a pod killed two days ago left
-  await ctx.runInVolume(`echo 'a photo' > /data/files/photo
-mkdir -p /data/outgoing/killed
+  const photo = await ctx.writePhoto('a photo');
+
+  // what a pod killed two days ago left
+  await ctx.runInVolume(`mkdir -p /data/outgoing/killed
 touch -d '2 days ago' /data/outgoing/killed`);
 
   const copy = await ctx.runCopy('first');
@@ -232,12 +320,12 @@ touch -d '2 days ago' /data/outgoing/killed`);
   expect([copy.exitCode, upload.exitCode, left.stdout]).toStrictEqual([0, 0, '']);
 
   await ctx.runRestic('restore', 'latest', '--host', 'nixie', '--target', '/restore/nixie');
-
-  const restored = await ctx.runRestore();
-
-  expect(restored.stdout).toEndWith('\na photo\n');
-
+  await ctx.runRestore();
   await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
+
+  const restoredPhoto = await ctx.readRestoredPhoto(photo);
+
+  expect(restoredPhoto).toBe('a photo');
 });
 
 test('it makes no backup while nixie is stopped', async () => {
@@ -251,7 +339,9 @@ test('it uploads two overlapping backups whole, each from a folder of its own', 
   const ctx = await setupTest();
 
   await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
-  await ctx.runInVolume(`echo 'a photo' > /data/files/photo`);
+
+  const photo = await ctx.writePhoto('a photo');
+
   await ctx.runCopy('first');
   await ctx.runUpload('first');
 
@@ -260,11 +350,16 @@ test('it uploads two overlapping backups whole, each from a folder of its own', 
   const uploads = await Promise.all([ctx.runUpload('first'), ctx.runUpload('second')]);
   const left = await ctx.runInVolume('ls -A /data/outgoing');
   const restored = await ctx.runRestic('restore', 'latest', '--target', '/restore/nixie');
-  const check = await ctx.runRestore();
+
+  await ctx.runRestore();
+  await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
 
   expect([...copies, ...uploads].map((result) => result.exitCode)).toStrictEqual([0, 0, 0, 0]);
   expect([left.stdout, restored.exitCode]).toStrictEqual(['', 0]);
-  expect(check.stdout).toEndWith('\na photo\n');
+
+  const restoredPhoto = await ctx.readRestoredPhoto(photo);
+
+  expect(restoredPhoto).toBe('a photo');
 });
 
 test('it removes its own copy, and no other, when the upload fails', async () => {
