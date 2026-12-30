@@ -337,7 +337,7 @@ ${failure}install-ubuntu-packages: apt-get update exited 100, again in 160s
   expect(pauses.stdout).toBe('10\n20\n40\n80\n160\n');
 });
 
-test('it fetches a file again after a wait when the snapshot fails to serve it at first', async () => {
+test('it fetches a file again after six waits when the snapshot fails to serve it for minutes', async () => {
   const ctx = await setupTest();
 
   for (const suite of [ctx.codename, `${ctx.codename}-backports`, `${ctx.codename}-security`]) {
@@ -350,17 +350,24 @@ test('it fetches a file again after a wait when the snapshot fails to serve it a
   await createStubAptSuite(ctx.live, `${ctx.codename}-updates`, 'cloud-stub=1.0-2');
   await createStubAptSuite(ctx.frozen, `${ctx.codename}-updates`, 'cloud-stub=1.0-1');
 
-  await ctx.writeFaults(`503 1 ${deb}`);
+  await ctx.writeFaults(`503 6 ${deb}`);
   await ctx.startArchive();
 
   const result = await ctx.runStep('cloud-stub=1.0-1');
 
+  const failure = `E: Failed to fetch http://snapshot.ubuntu.com${deb}  503  Service Unavailable [IP: 127.0.0.1 80]
+E: Some files failed to download
+`;
+
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout: expect.toBeString(),
-    stderr: `E: Failed to fetch http://snapshot.ubuntu.com${deb}  503  Service Unavailable [IP: 127.0.0.1 80]
-E: Some files failed to download
-install-ubuntu-packages: apt-get install exited 100, again in 10s
+    stderr: `${failure}install-ubuntu-packages: apt-get install exited 100, again in 10s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 20s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 40s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 80s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 160s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 320s
 `,
   });
 
@@ -369,8 +376,12 @@ install-ubuntu-packages: apt-get install exited 100, again in 10s
   const pauses = await ctx.runInContainer('cat', '/run/clock/pauses');
 
   expect(installed.stdout).toBe('cloud-stub\t1.0-1\n');
-  expect(requests.stdout).toBe(`503 snapshot.ubuntu.com ${deb}\n200 snapshot.ubuntu.com ${deb}\n`);
-  expect(pauses.stdout).toBe('10\n');
+
+  expect(requests.stdout).toBe(
+    `${`503 snapshot.ubuntu.com ${deb}\n`.repeat(6)}200 snapshot.ubuntu.com ${deb}\n`,
+  );
+
+  expect(pauses.stdout).toBe('10\n20\n40\n80\n160\n320\n');
 });
 
 test('it fails with apt s error when the snapshot keeps failing a list', async () => {
