@@ -30,10 +30,10 @@ Expect the log to hold `backed up /data/nixie.db into /data/outgoing/<pod_name>/
 
 ## Get missing attachments back
 
-When a backup's log says `this backup is not whole`, nixie can't find some of its attachments. The
-job uploads the rest and succeeds. It deletes no older backup until a backup is whole again, because
-an older one can hold the only copy. `NixieDegraded` fires once files have been missing for 15
-minutes.
+When you see `this backup is not whole` in a backup's log, nixie can't find some of its attachments.
+The job uploads the rest and succeeds. It deletes no older backup until a backup is whole again,
+because an older one can hold the only copy. `NixieDegraded` fires once files have been missing for
+15 minutes.
 
 1. [Load the helpers](#set-up-the-commands), and [run a backup](#back-up-now). In its log, find each
    `missing <file_id>, <type>, uploaded <date>` line, and copy the file IDs.
