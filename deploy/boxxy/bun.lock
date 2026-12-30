@@ -11,7 +11,7 @@
         "@boxxy/server": "0.16.1",
         "@boxxy/sink-jsonl": "0.16.1",
         "@boxxy/spawn-subprocess": "0.16.1",
-        "@zgeoff/boxxy-alert-feed": "0.1.0",
+        "@zgeoff/boxxy-alert-feed": "0.2.0",
         "@zgeoff/boxxy-atc": "6.0.0",
         "@zgeoff/boxxy-imp-auth": "1.0.0",
         "@zgeoff/boxxy-noslop": "3.0.0",
@@ -284,7 +284,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
-    "@zgeoff/boxxy-alert-feed": ["@zgeoff/boxxy-alert-feed@0.1.0", "", { "dependencies": { "@boxxy/contract": "0.16.1", "@boxxy/kit": "0.16.1", "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@msw/data": "1.1.10", "@orpc/server": "2.0.0-beta.52", "msw": "3.0.7" }, "optionalPeers": ["@msw/data", "@orpc/server", "msw"] }, "sha512-C3Msm+WwdESFMsTjKIHVgoH4ac5gFdz9v0G0lxE37lbUIzaITVPCiINZL3Ps2cxFIfkTseJaWaRSlApoixLSNA=="],
+    "@zgeoff/boxxy-alert-feed": ["@zgeoff/boxxy-alert-feed@0.2.0", "", { "dependencies": { "@boxxy/contract": "0.16.1", "@boxxy/kit": "0.16.1", "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@msw/data": "1.1.10", "@orpc/server": "2.0.0-beta.52", "msw": "3.0.7" }, "optionalPeers": ["@msw/data", "@orpc/server", "msw"] }, "sha512-9pxYKl66Bw5rU++kMTv0ZWWW9lCrv6QOx00cq74r5eJVHAbpEDJvGH3Wo9n+bn5GldyUnM4Bd4m3XcWU8fwZzA=="],
 
     "@zgeoff/boxxy-atc": ["@zgeoff/boxxy-atc@6.0.0", "", { "dependencies": { "@atcx/client": "10.0.0-rc.9", "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@boxxy/prompt-template": "0.16.0", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@atcx/contract": "10.0.0-rc.9", "@orpc/server": "2.0.0-beta.52", "msw": "3.0.7" }, "optionalPeers": ["@atcx/contract", "@orpc/server", "msw"] }, "sha512-rNR1UIQMyi49AXP1h1fnUCvP+m6SSgxFzcKidaRpgyFjW3Oad1Unsikq7QRjUqNi9WTHtEptMNmjCR6GmUvp4Q=="],
 
