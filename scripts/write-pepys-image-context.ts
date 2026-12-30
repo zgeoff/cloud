@@ -29,7 +29,7 @@ console.log(JSON.stringify({ plugins: deployment.plugins.map((plugin) => ({
 `;
 
 // The context holds the pinned host binary, the deployment's consumer modules from `pepys build`,
-// ingest and the API compiled for linux-x64, and the image's Dockerfile.
+// ingest and the API compiled for linux-x64, the pinned search model, and the image's Dockerfile.
 export function writePepysImageContext(options: Readonly<ImageContextOptions>): Promise<number> {
   return withExitCode(options.printErr, async () => {
     const [directory = ''] = options.args;
@@ -76,6 +76,10 @@ export function writePepysImageContext(options: Readonly<ImageContextOptions>): 
 
     await runAttachedOrExit(options, ['bun', 'deploy/pepys/compile-entries.ts', context], {
       cwd: options.repo,
+    });
+
+    await runAttachedOrExit(options, [pepys, 'search-model', join(context, 'search-model')], {
+      cwd: deployment,
     });
 
     await copyFile(join(options.repo, 'images/pepys/Dockerfile'), join(context, 'Dockerfile'));

@@ -154,6 +154,8 @@ function buildAPIContainer(inputs: PepysHostSpecInputs): input.core.v1.Container
         : [{ name: 'service-tokens', mountPath: serviceTokensDirectory, readOnly: true }]),
     ],
     securityContext: buildPepysContainerSecurity(),
-    resources: { requests: { cpu: '50m', memory: '64Mi' }, limits: { memory: '256Mi' } },
+
+    // the API holds the search model, and peaks at about 310 MB while it builds the search index
+    resources: { requests: { cpu: '50m', memory: '256Mi' }, limits: { memory: '512Mi' } },
   };
 }

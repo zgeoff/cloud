@@ -56,6 +56,15 @@ test('it starts the API on every address, on the store the host writes, with no 
   expect(api?.envFrom).toBeUndefined();
 });
 
+test('it gives the API room for the search model', () => {
+  const fixture = setupTest();
+
+  expect(fixture.spec.template.spec?.containers[1]?.resources).toStrictEqual({
+    requests: { cpu: '50m', memory: '256Mi' },
+    limits: { memory: '512Mi' },
+  });
+});
+
 test('it keeps the store on a retained 10 GiB volume', () => {
   const fixture = setupTest();
 
