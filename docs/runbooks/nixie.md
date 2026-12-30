@@ -28,6 +28,55 @@ Expect the log to hold `backed up /data/nixie.db into /data/outgoing/<pod_name>/
 
 `CronJobStale` fires when no run has succeeded for a day and a half.
 
+## Get missing attachments back
+
+When a backup's log says `this backup is not whole`, nixie can't find some of its attachments. The
+job uploads the rest and succeeds. It deletes no older backup until a backup is whole again, because
+an older one can hold the only copy. `NixieDegraded` fires once files have been missing for 15
+minutes.
+
+1. [Load the helpers](#set-up-the-commands), and [run a backup](#back-up-now). In its log, find each
+   `missing <file_id>, <type>, uploaded <date>` line, and copy the file IDs.
+2. Find the backups that hold a file. Do steps 1 and 2 of
+   [the test](#test-a-backup-on-scratch-storage), with this value in step 1.
+
+   ```bash
+   fetch='[restic, find, --host, nixie, <file_id>]'
+   ```
+
+   Expect the log to name each snapshot that holds the file. Copy the ID of one, then delete the
+   pod.
+
+   ```bash
+   nixie_kube delete pod nixie-restore
+   ```
+
+3. Do steps 1 and 2 of the test again, with these two values in step 1. The pod then mounts the live
+   claim, so don't run the restore step of the test.
+
+   ```bash
+   snapshot=<snapshot_id>
+   data='persistentVolumeClaim: { claimName: nixie-data }'
+   ```
+
+4. Copy each file that the snapshot holds back into nixie's folder. nixie can keep running.
+
+   ```bash
+   nixie_kube exec nixie-restore -c restore -- cp /restore/nixie/files/<file_id> /data/files/<file_id>
+   ```
+
+5. Delete the pod, which holds a full copy of the store and its keys. Then check nixie.
+
+   ```bash
+   nixie_kube delete pod nixie-restore
+   nixie_kube exec nixie-0 -c nixie -- nixie health
+   ```
+
+   Expect status `ready`. When files are still missing, repeat from step 2 for each one.
+
+If no backup holds a file, ask nixie to forget it by its ID, with the owner's approval. The next
+whole backup deletes the older ones that the retention rules drop.
+
 ## Test a backup on scratch storage
 
 Restore the newest backup into a pod of its own. The live nixie keeps running, and the pod never
