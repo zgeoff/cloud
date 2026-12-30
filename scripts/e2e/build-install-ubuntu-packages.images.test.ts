@@ -297,7 +297,47 @@ ${failure}install-ubuntu-packages: apt-get update exited 100, again in 20s
   expect(pauses.stdout).toBe('10\n20\n');
 });
 
-test('it fetches a file again after a wait when the snapshot fails to serve it at first', async () => {
+test('it fetches a list again after five waits when the snapshot fails to serve it for minutes', async () => {
+  const ctx = await setupTest();
+
+  for (const suite of [ctx.codename, `${ctx.codename}-backports`, `${ctx.codename}-security`]) {
+    await createStubAptSuite(ctx.live, suite);
+    await createStubAptSuite(ctx.frozen, suite);
+  }
+
+  const list = `/ubuntu/20260101T000000Z/dists/${ctx.codename}-updates/main/binary-amd64/Packages`;
+
+  await createStubAptSuite(ctx.live, `${ctx.codename}-updates`);
+  await createStubAptSuite(ctx.frozen, `${ctx.codename}-updates`, 'cloud-stub=1.0-1');
+
+  await ctx.writeFaults(`503 5 ${list}`);
+  await ctx.startArchive();
+
+  const result = await ctx.runStep('cloud-stub=1.0-1');
+
+  const failure = `E: Failed to fetch http://snapshot.ubuntu.com${list}  503  Service Unavailable [IP: 127.0.0.1 80]
+E: Some index files failed to download. They have been ignored, or old ones used instead.
+`;
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.toBeString(),
+    stderr: `${failure}install-ubuntu-packages: apt-get update exited 100, again in 10s
+${failure}install-ubuntu-packages: apt-get update exited 100, again in 20s
+${failure}install-ubuntu-packages: apt-get update exited 100, again in 40s
+${failure}install-ubuntu-packages: apt-get update exited 100, again in 80s
+${failure}install-ubuntu-packages: apt-get update exited 100, again in 160s
+`,
+  });
+
+  const installed = await ctx.runInContainer('dpkg-query', '-W', 'cloud-stub');
+  const pauses = await ctx.runInContainer('cat', '/run/clock/pauses');
+
+  expect(installed.stdout).toBe('cloud-stub\t1.0-1\n');
+  expect(pauses.stdout).toBe('10\n20\n40\n80\n160\n');
+});
+
+test('it fetches a file again after six waits when the snapshot fails to serve it for minutes', async () => {
   const ctx = await setupTest();
 
   for (const suite of [ctx.codename, `${ctx.codename}-backports`, `${ctx.codename}-security`]) {
@@ -310,17 +350,24 @@ test('it fetches a file again after a wait when the snapshot fails to serve it a
   await createStubAptSuite(ctx.live, `${ctx.codename}-updates`, 'cloud-stub=1.0-2');
   await createStubAptSuite(ctx.frozen, `${ctx.codename}-updates`, 'cloud-stub=1.0-1');
 
-  await ctx.writeFaults(`503 1 ${deb}`);
+  await ctx.writeFaults(`503 6 ${deb}`);
   await ctx.startArchive();
 
   const result = await ctx.runStep('cloud-stub=1.0-1');
 
+  const failure = `E: Failed to fetch http://snapshot.ubuntu.com${deb}  503  Service Unavailable [IP: 127.0.0.1 80]
+E: Some files failed to download
+`;
+
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout: expect.toBeString(),
-    stderr: `E: Failed to fetch http://snapshot.ubuntu.com${deb}  503  Service Unavailable [IP: 127.0.0.1 80]
-E: Some files failed to download
-install-ubuntu-packages: apt-get install exited 100, again in 10s
+    stderr: `${failure}install-ubuntu-packages: apt-get install exited 100, again in 10s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 20s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 40s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 80s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 160s
+${failure}install-ubuntu-packages: apt-get install exited 100, again in 320s
 `,
   });
 
@@ -329,8 +376,12 @@ install-ubuntu-packages: apt-get install exited 100, again in 10s
   const pauses = await ctx.runInContainer('cat', '/run/clock/pauses');
 
   expect(installed.stdout).toBe('cloud-stub\t1.0-1\n');
-  expect(requests.stdout).toBe(`503 snapshot.ubuntu.com ${deb}\n200 snapshot.ubuntu.com ${deb}\n`);
-  expect(pauses.stdout).toBe('10\n');
+
+  expect(requests.stdout).toBe(
+    `${`503 snapshot.ubuntu.com ${deb}\n`.repeat(6)}200 snapshot.ubuntu.com ${deb}\n`,
+  );
+
+  expect(pauses.stdout).toBe('10\n20\n40\n80\n160\n320\n');
 });
 
 test('it fails with apt s error when the snapshot keeps failing a list', async () => {
@@ -358,7 +409,7 @@ E: Some index files failed to download. They have been ignored, or old ones used
   expect(result).toStrictEqual({
     exitCode: 100,
     stdout: expect.toBeString(),
-    stderr: `${[10, 20, 40, 80]
+    stderr: `${[10, 20, 40, 80, 160, 320]
       .map(
         (pause) =>
           `${failure}install-ubuntu-packages: apt-get update exited 100, again in ${pause}s\n`,
@@ -375,8 +426,8 @@ E: Some index files failed to download. They have been ignored, or old ones used
 
   const pauses = await ctx.runInContainer('cat', '/run/clock/pauses');
 
-  expect(requests.stdout).toBe('5\n');
-  expect(pauses.stdout).toBe('10\n20\n40\n80\n');
+  expect(requests.stdout).toBe('7\n');
+  expect(pauses.stdout).toBe('10\n20\n40\n80\n160\n320\n');
 });
 
 test('it leaves the image s own apt sources and no pin', async () => {
