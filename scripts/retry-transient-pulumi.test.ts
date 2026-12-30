@@ -516,7 +516,7 @@ test('it runs a preview again after a get to grafana times out', async () => {
   expect(plan).toBe('{"steps":[{"op":"same"}]}\n');
 });
 
-test('it matches a get timeout that a json preview escapes in the out file', async () => {
+test('it runs a preview again after a get timeout that a json preview escapes in the out file', async () => {
   const ctx = await setupTest();
 
   ctx.answers.push(
