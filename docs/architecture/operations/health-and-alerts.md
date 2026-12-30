@@ -47,15 +47,15 @@ Prometheus reads metrics from cluster targets and host files through node export
 loopback result and timestamp together so Prometheus can distinguish an unhealthy response from an
 old sample left by a stopped timer. The cluster's reachability rules can fire on failed or missing
 probe results. If a result is missing, you can't tell whether the target is reachable because the
-probe itself can be down. Prometheus fires `TargetDown` when scrapes of a target keep failing. For
-the shared tunnel, Prometheus checks connections across replicas because one replica can still serve
+probe itself can be down. Grafana fires `TargetDown` when scrapes of a target keep failing. For the
+shared tunnel, Prometheus checks connections across replicas because one replica can still serve
 traffic when another goes down.
 
 A host timer reads each drive's own health log, because node exporter reports whether a ZFS pool is
 online but not how worn a drive is. A dead drive leaves every service up on the other half of the
 mirror, so the drive rules ask for a replacement and none of them is critical.
 
-Keep rules for failures that readiness can hide. Prometheus alerts on host build lag and a stale lag
+Keep rules for failures that readiness can hide. Grafana alerts on host build lag and a stale lag
 check. It can alert on a recorded agent image build failure while the previous image stays in use.
 Container memory kills can alert without a sustained crash loop. Require a memory or I/O stall
 alongside major page faults before alerting because waking a guest can produce faults on its own.

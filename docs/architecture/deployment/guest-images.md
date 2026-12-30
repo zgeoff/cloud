@@ -83,8 +83,8 @@ manifest. If a listed image uses the requested name and neither digest matches, 
 importing any images. If an import fails after earlier imports succeeded, the Job reuses the
 matching images on retry. Pulumi stops the nixie update if the Job fails. Nixie checks and adds
 needed images at startup and reports image readiness as a dependency. Nixie uses a token that
-permits imports of digest-pinned references and names within their respective prefixes. The owner
-can use the same token to pin sandbox images after rollout.
+permits imports of digest-pinned references under `ghcr.io/zgeoff/nixie-` and names with the
+`nixie-` prefix. The owner can use the same token to pin sandbox images after rollout.
 
 ## stickybeak machine image
 
