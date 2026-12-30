@@ -72,6 +72,23 @@ async function setupTest() {
 
   const command = ['docker', 'run', '--rm', '--name', `${name}-command`];
 
+  // each file's checksum, size and path; the assignment fails the script when a checksum fails,
+  // where a pipe would report only sort's status
+  const listFiles = (volume: readonly string[], folder: string) =>
+    runChecked([
+      ...command,
+      ...locked,
+      ...volume,
+      '--entrypoint',
+      '/bin/sh',
+      nixieImage,
+      '-ec',
+      `cd ${folder}
+sums=$(find . -type f -exec cksum {} +)
+test -n "$sums"
+printf '%s\\n' "$sums" | sort -k 3`,
+    ]);
+
   // one of the two containers of a backup pod, which share the pod's name as their hostname
   const inPod = (pod: string) => [
     'docker',
@@ -184,18 +201,8 @@ chown -R 10001:10001 /data /key /repo /restore`,
         image,
         ...args,
       ]),
-    listRestored: () =>
-      runChecked([
-        ...command,
-        ...locked,
-        '-v',
-        `${name}-restore:/restore`,
-        '--entrypoint',
-        '/bin/sh',
-        nixieImage,
-        '-ec',
-        'cd /restore/nixie && find . -type f -exec cksum {} + | sort -k 3',
-      ]),
+    listCopy: (pod: string) => listFiles(live, `/data/outgoing/${pod}/nixie`),
+    listRestored: (folder: string) => listFiles(['-v', `${name}-restore:/restore`], folder),
     runRestore: () =>
       runChecked([
         ...command,
@@ -238,17 +245,16 @@ touch -d '2 days ago' /data/outgoing/killed`);
 
   // only nixie's web API saves an attachment, so a file in the copy's files folder stands for one;
   // nixie's restore leaves out a file that its store doesn't keep
-  const copied = await ctx.runInVolume(`cd /data/outgoing/first/nixie
-mkdir -p files
-echo 'a photo' > files/photo
-find . -type f -exec cksum {} + | sort -k 3`);
+  await ctx.runInVolume(`mkdir -p /data/outgoing/first/nixie/files
+echo 'a photo' > /data/outgoing/first/nixie/files/photo`);
 
+  const copied = await ctx.listCopy('first');
   const upload = await ctx.runUpload('first');
   const left = await ctx.runInVolume('ls -A /data/outgoing');
 
   await ctx.runRestic('restore', 'latest', '--host', 'nixie', '--target', '/restore/nixie');
 
-  const uploaded = await ctx.listRestored();
+  const uploaded = await ctx.listRestored('/restore/nixie');
   const restored = await ctx.runRestore();
 
   await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
@@ -285,24 +291,55 @@ test('it uploads two overlapping backups whole, each from a folder of its own', 
   // both copies exist at once, then both uploads prune the one repository at once
   const copies = await Promise.all([ctx.runCopy('first'), ctx.runCopy('second')]);
 
-  const first = await ctx.runInVolume(
-    'cd /data/outgoing/first/nixie && find . -type f -exec cksum {} + | sort -k 3',
-  );
+  // a file of its own in each copy, so each snapshot shows which copy it holds
+  await ctx.runInVolume(`mkdir -p /data/outgoing/first/nixie/files /data/outgoing/second/nixie/files
+echo first > /data/outgoing/first/nixie/files/first
+echo second > /data/outgoing/second/nixie/files/second`);
 
-  const second = await ctx.runInVolume(
-    'cd /data/outgoing/second/nixie && find . -type f -exec cksum {} + | sort -k 3',
-  );
-
+  const first = await ctx.listCopy('first');
+  const second = await ctx.listCopy('second');
   const uploads = await Promise.all([ctx.runUpload('first'), ctx.runUpload('second')]);
   const left = await ctx.runInVolume('ls -A /data/outgoing');
-  const restored = await ctx.runRestic('restore', 'latest', '--target', '/restore/nixie');
-  const uploaded = await ctx.listRestored();
+
+  // restic records the folder each pod backed up, so each pod's latest snapshot is its own upload
+  await ctx.runRestic(
+    'restore',
+    'latest',
+    '--path',
+    '/data/outgoing/first/nixie',
+    '--target',
+    '/restore/first',
+  );
+
+  await ctx.runRestic(
+    'restore',
+    'latest',
+    '--path',
+    '/data/outgoing/second/nixie',
+    '--target',
+    '/restore/nixie',
+  );
+
+  const firstUploaded = await ctx.listRestored('/restore/first');
+  const secondUploaded = await ctx.listRestored('/restore/nixie');
   const check = await ctx.runRestore();
 
-  expect([...copies, ...uploads].map((result) => result.exitCode)).toStrictEqual([0, 0, 0, 0]);
-  expect([left.stdout, restored.exitCode]).toStrictEqual(['', 0]);
-  expect(uploaded.stdout).toBeOneOf([first.stdout, second.stdout]);
-  expect(check.stdout).toContain('\nrestored /restore/data/nixie.db from /restore/nixie;');
+  expect([
+    ...[...copies, ...uploads].map((result) => result.exitCode),
+    left.stdout,
+    firstUploaded.stdout,
+    secondUploaded.stdout,
+    check.stdout,
+  ]).toStrictEqual([
+    0,
+    0,
+    0,
+    0,
+    '',
+    first.stdout,
+    second.stdout,
+    expect.toInclude('\nrestored /restore/data/nixie.db from /restore/nixie;'),
+  ]);
 });
 
 test('it removes its own copy, and no other, when the upload fails', async () => {
