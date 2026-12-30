@@ -226,8 +226,6 @@ nixie restore --from /restore/nixie --yes`,
   };
 }
 
-// No attachment: only nixie's web API saves one, and nixie backs up and restores only the files that
-// its store keeps, which its own tests cover.
 test('it uploads a backup, which a second nixie starts on once restored', async () => {
   const ctx = await setupTest();
 
@@ -236,11 +234,14 @@ test('it uploads a backup, which a second nixie starts on once restored', async 
   await ctx.runInVolume(`mkdir -p /data/outgoing/killed
 touch -d '2 days ago' /data/outgoing/killed`);
 
-  await ctx.runCopy('first');
+  const copy = await ctx.runCopy('first');
 
-  const copied = await ctx.runInVolume(
-    'cd /data/outgoing/first/nixie && find . -type f -exec cksum {} + | sort -k 3',
-  );
+  // only nixie's web API saves an attachment, so a file in the copy's files folder stands for one;
+  // nixie's restore leaves out a file that its store doesn't keep
+  const copied = await ctx.runInVolume(`cd /data/outgoing/first/nixie
+mkdir -p files
+echo 'a photo' > files/photo
+find . -type f -exec cksum {} + | sort -k 3`);
 
   const upload = await ctx.runUpload('first');
   const left = await ctx.runInVolume('ls -A /data/outgoing');
@@ -252,7 +253,14 @@ touch -d '2 days ago' /data/outgoing/killed`);
 
   await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
 
-  expect([upload.exitCode, left.stdout, uploaded.stdout, restored.stdout]).toStrictEqual([
+  expect([
+    copy.exitCode,
+    upload.exitCode,
+    left.stdout,
+    uploaded.stdout,
+    restored.stdout,
+  ]).toStrictEqual([
+    0,
     0,
     '',
     copied.stdout,
