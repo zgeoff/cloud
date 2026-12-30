@@ -6,7 +6,11 @@ test('it finds the release of the pinned nixie image', () => {
     'config:',
     '  geoff-cloud:nixie:',
     '    image: ghcr.io/zgeoff/nixie:0.74.0@sha256:456a48906e5ae0c444d84860057ad59e52a90ba485eceb64ea9437474372db6f',
-    '    webImage: ghcr.io/zgeoff/nixie-web:0.74.0@sha256:dff6aeb50936b80cc0e174e3078958c56087aed6e0c16c1df3c22a8555a50a50',
+    '    phase: v2',
+    '    codeImage: ghcr.io/zgeoff/nixie-code:0.74.0@sha256:dff6aeb50936b80cc0e174e3078958c56087aed6e0c16c1df3c22a8555a50a50',
+    '    computerImage: ghcr.io/zgeoff/nixie-computer:0.74.0@sha256:dff6aeb50936b80cc0e174e3078958c56087aed6e0c16c1df3c22a8555a50a50',
+    '    drawImage: ghcr.io/zgeoff/nixie-render:0.74.0@sha256:dff6aeb50936b80cc0e174e3078958c56087aed6e0c16c1df3c22a8555a50a50',
+    '    modelGuestImage: oven/bun:1.5.0-slim@sha256:dff6aeb50936b80cc0e174e3078958c56087aed6e0c16c1df3c22a8555a50a50',
     '',
   ].join('\n');
 
@@ -14,23 +18,14 @@ test('it finds the release of the pinned nixie image', () => {
 });
 
 test.each([
-  ['an image with no digest', '    image: ghcr.io/zgeoff/nixie:0.74.0'],
-  [
-    'an image from another repository',
-    '    image: ghcr.io/zgeoff/nixie-web:0.74.0@sha256:dff6aeb50936b80cc0e174e3078958c56087aed6e0c16c1df3c22a8555a50a50',
-  ],
-  ['no image', '    hostname: chat.example.test'],
-])('it finds no release in a stack config with %s', (_title, line) => {
-  expect(findNixieVersion(['config:', '  geoff-cloud:nixie:', line, ''].join('\n'))).toBeNull();
-});
-
-test.each([
   { phase: 'unknown' },
-  { webImage: 'retired' },
+  { image: undefined },
+  { image: 'ghcr.io/zgeoff/nixie:0.74.0' },
+  { image: `ghcr.io/zgeoff/nixie-code:0.74.0@sha256:${'1'.repeat(64)}` },
   { codeImage: `ghcr.io/zgeoff/nixie-code:0.75.0@sha256:${'1'.repeat(64)}` },
   { drawImage: undefined },
   { modelGuestImage: 'oven/bun:latest' },
-])('it refuses inconsistent v2 pins %j', (change) => {
+])('it finds no release when the pins have %j', (change) => {
   const digest = `sha256:${'1'.repeat(64)}`;
 
   const config = {

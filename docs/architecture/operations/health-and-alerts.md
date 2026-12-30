@@ -53,14 +53,12 @@ A host timer reads each drive's own health log, because node exporter reports wh
 online but not how worn a drive is. A dead drive leaves every service up on the other half of the
 mirror, so the drive rules ask for a replacement and none of them is critical.
 
-Keep rules for failures that readiness can hide. Nixie can keep serving its last good Git checkout
-while its sync sidecar retries, so freshness rules look for recent successful fetches, including
-fetches with no changes. Prometheus alerts separately on host build lag and a stale lag check. It
-can alert on a recorded agent image build failure while the previous image stays in use. Container
-memory kills can alert without a sustained crash loop. Require a memory or I/O stall alongside major
-page faults before alerting because waking a guest can produce faults on its own. Measure memory use
-without the reserved huge page pool, because the kernel counts the whole pool as used even when no
-guest runs on it.
+Keep rules for failures that readiness can hide. Prometheus alerts on host build lag and a stale lag
+check. It can alert on a recorded agent image build failure while the previous image stays in use.
+Container memory kills can alert without a sustained crash loop. Require a memory or I/O stall
+alongside major page faults before alerting because waking a guest can produce faults on its own.
+Measure memory use without the reserved huge page pool, because the kernel counts the whole pool as
+used even when no guest runs on it.
 
 ## Logs and sign-in events
 

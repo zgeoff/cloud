@@ -95,8 +95,8 @@ last token in use until it expires.
    from the repo root, with root SSH access and the `cloud-deploy` vault. Its fourth step reads the
    `zgeoff-agents-github-app` item, writes the file, and mints the first token. Expect
    `ok: atc-github-token published a new token`.
-2. Read a private repo the way the daemon does, as its user and with its environment. Name one that
-   the `zgeoff-agents` app is installed on:
+2. Read a private repo the way the daemon does, as its user and with its environment. In place of
+   `<private_repo>`, put a repo that the `zgeoff-agents` App is installed on:
 
    ```bash
    bun run ops:host -- 'systemd-run --wait --pipe --quiet --uid=atc --gid=atc -p "Environment=$(systemctl show -P Environment atc-daemon)" -E GIT_TERMINAL_PROMPT=0 sh -c "git ls-remote https://github.com/zgeoff/<private_repo>.git refs/heads/main"'

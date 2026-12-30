@@ -167,8 +167,8 @@ let
     }
     {
       namespace = "nixie";
-      name = "web";
-      labels.app = "nixie-web";
+      name = "target";
+      labels.app = "nixie-target";
     }
     {
       namespace = "nixie";
@@ -305,11 +305,11 @@ let
             apiVersion = "v1";
             kind = "Service";
             metadata = {
-              name = "web";
+              name = "target";
               namespace = "nixie";
             };
             spec = {
-              selector.app = "nixie-web";
+              selector.app = "nixie-target";
               ports = [ { port = 8080; } ];
             };
           }
@@ -446,7 +446,7 @@ pkgs.testers.runNixOSTest {
     stand_ins = json.loads('${builtins.toJSON standIns}')
     pods = ["atc/gateway", "atc/stranger", "observability/daemon-probe", "observability/imp-probe",
             "observability/stranger", "ingress/cloudflared", "ingress/stranger", "kube-system/stranger",
-            "default/stranger", "nixie/nixie", "nixie/web", "nixie/sandbox-images", "nixie/stranger",
+            "default/stranger", "nixie/nixie", "nixie/target", "nixie/sandbox-images", "nixie/stranger",
             "nixie-ingress/traefik", "boxxy/server", "stickybeak/server", "pepys/garage", "pepys/s2", "pepys/ingest", "pepys/host",
             "pepys/backup", "pepys/stranger"]
 
@@ -528,9 +528,9 @@ pkgs.testers.runNixOSTest {
 
 
     with subtest("it keeps pod-to-pod traffic, DNS through CoreDNS and the Kubernetes API for a pod under the deny"):
-        web_ip = machine.succeed("kubectl get pod -n nixie web -o jsonpath='{.status.podIP}'").strip()
-        by_address = dial("atc/stranger", f"http://{web_ip}:8080/")
-        by_name = dial("atc/stranger", "http://web.nixie.svc.cluster.local:8080/")
+        target_ip = machine.succeed("kubectl get pod -n nixie target -o jsonpath='{.status.podIP}'").strip()
+        by_address = dial("atc/stranger", f"http://{target_ip}:8080/")
+        by_name = dial("atc/stranger", "http://target.nixie.svc.cluster.local:8080/")
         token = "$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)"
         ca = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
         api_status, api_body = machine.execute(
@@ -556,8 +556,8 @@ pkgs.testers.runNixOSTest {
             "host -> garage": dial("pepys/host", garage)[0] == 0,
             "garage -> s2": dial("pepys/garage", f"http://{s2_ip}:8080/")[0] == 0,
             "stranger -> s2": dial("pepys/stranger", f"http://{s2_ip}:8080/")[0] == 0,
-            "stranger -> nixie web": dial("pepys/stranger", "http://web.nixie.svc.cluster.local:8080/")[0] == 0,
-            "ingest -> nixie web": dial("pepys/ingest", "http://web.nixie.svc.cluster.local:8080/")[0] == 0,
+            "stranger -> nixie target": dial("pepys/stranger", "http://target.nixie.svc.cluster.local:8080/")[0] == 0,
+            "ingest -> nixie target": dial("pepys/ingest", "http://target.nixie.svc.cluster.local:8080/")[0] == 0,
         }
         api_status, _ = machine.execute(
             "kubectl exec -n pepys stranger -- curl -sk --max-time 5 https://kubernetes.default.svc/version"
@@ -573,8 +573,8 @@ pkgs.testers.runNixOSTest {
             "host -> garage": False,
             "garage -> s2": False,
             "stranger -> s2": False,
-            "stranger -> nixie web": False,
-            "ingest -> nixie web": False,
+            "stranger -> nixie target": False,
+            "ingest -> nixie target": False,
             "stranger -> kubernetes api": False,
         }, json.dumps(reached, indent=2)
 
