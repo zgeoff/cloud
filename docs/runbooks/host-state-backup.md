@@ -148,7 +148,9 @@ deploy can start a service that you stopped.
    `systemctl start restic-backups-host-state.timer`.
 8. The tailnet reaches Grafana and Pepys as soon as they start, so remove the old access before you
    do anything else:
-   - For `grafana`, delete each service account token that was revoked since the snapshot.
+   - For `grafana`, delete each service account token that was revoked since the snapshot. When the
+     snapshot is older than boxxy's `boxxy-alert-feed` token, Grafana refuses the alert feed and
+     `AlertFeedStale` fires. Run a production apply with `--refresh`, which mints a new token.
    - For `pepys-auth`, list the access in the `api` container of `pepys-host-0` with
      `pepys-api grants`, `pepys-api clients` and `pepys-api passkeys`. Review each list with the
      owner. Remove what was revoked, and everything the owner can't account for, with

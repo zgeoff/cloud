@@ -91,6 +91,9 @@ range to its port, because kube-router filters a NodePort's traffic before kube-
 it. The public door has a ClusterIP Service of its own, because a NodePort Service opens a node port
 for each of its ports. The policy admits only the shared tunnel's cloudflared to the door's port.
 
+The boxxy alert feed reaches Grafana's cluster Service under the standard pod egress policy. It
+calls boxxy on loopback inside its own pod.
+
 The owner's agents on home-pc reach Grafana's MCP server at `http://geoffcloud-ovh:18089/mcp`,
 through a relay on the host's tailnet address that dials the server's fixed ClusterIP. The server
 asks for no token, so `inet cloud_host` admits home-pc's tailnet address alone to the relay's port,

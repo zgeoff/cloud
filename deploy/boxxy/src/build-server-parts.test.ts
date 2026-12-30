@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { startServer } from '@boxxy/server';
 import { openSQLiteStore } from '@boxxy/server/adapters';
 import { startSpawn } from '@boxxy/spawn-subprocess';
 import { waitFor } from '@zgeoff/testing';
@@ -15,6 +16,7 @@ import { createReadTokenKeeper } from './create-read-token-keeper.ts';
 import { parseInstallEnv } from './parse-install-env.ts';
 import { buildImpdListHandler } from './test-utils/build-impd-list-handler.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
+import { callBoxxyRPC } from './test-utils/call-boxxy-rpc.ts';
 import { network } from './test-utils/network.ts';
 import { seedReadApp } from './test-utils/seed-read-app.ts';
 
@@ -337,4 +339,112 @@ test("it lists impd's imps with the install's impd token as soon as it has the n
   });
 
   expect(started.impdAuthorizations).toStrictEqual(['Bearer impd-token-8888']);
+});
+
+test('it polls Grafana and calls boxxy over loopback with separate tokens', async () => {
+  const ctx = await setupTest();
+
+  const requests: { url: string; authorization: string | null }[] = [];
+  const logged = Promise.withResolvers<Readonly<Record<string, string>>>();
+
+  const boxxy = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: (request) => {
+      requests.push({ url: request.url, authorization: request.headers.get('authorization') });
+
+      return Response.json({ json: { items: [] } });
+    },
+  });
+
+  onTestFinished(() => boxxy.stop(true));
+  seedReadApp(ctx.github);
+
+  network.use(
+    http.get(
+      'http://grafana.example.test/api/alertmanager/grafana/api/v2/alerts',
+      ({ request }) => {
+        requests.push({ url: request.url, authorization: request.headers.get('authorization') });
+
+        return HttpResponse.json([]);
+      },
+    ),
+  );
+
+  const install = await ctx.startParts({
+    env: {
+      BOXXY_PORT: String(boxxy.port),
+      BOXXY_ALERT_FEED_GRAFANA_URL: 'http://grafana.example.test',
+      BOXXY_ALERT_FEED_GRAFANA_TOKEN: 'grafana-viewer',
+      BOXXY_ALERT_FEED_TOKEN: 'boxxy-feed',
+    },
+    writeLog: (entry) => {
+      if (entry['message']?.startsWith('alert feed: read Grafana,')) {
+        logged.resolve(entry);
+      }
+    },
+  });
+
+  const feed = install.parts.plugins.find((plugin) => plugin.plugin.name === 'boxxy-alert-feed')
+    ?.feeds?.['alert-firing'];
+
+  invariant(feed, 'the install hosts the alert feed');
+
+  const running = feed.start(() => Promise.reject(new Error('no firing alerts')));
+
+  onTestFinished(() => running.stop());
+
+  expect({ entry: await logged.promise, requests }).toStrictEqual({
+    entry: { level: 'info', message: 'alert feed: read Grafana, 0 agent alerts firing' },
+    requests: [
+      { url: `${boxxy.url.origin}/rpc/item/list`, authorization: 'Bearer boxxy-feed' },
+      {
+        url: 'http://grafana.example.test/api/alertmanager/grafana/api/v2/alerts?active=true&silenced=true&inhibited=true&filter=acts%3D%22agent%22',
+        authorization: 'Bearer grafana-viewer',
+      },
+    ],
+  });
+});
+
+test('it refuses a draft put to the alert feed bearer', async () => {
+  const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
+  const { parts } = await ctx.startParts({
+    env: {
+      BOXXY_PORT: '8080',
+      BOXXY_ALERT_FEED_GRAFANA_URL: 'http://grafana.example.test',
+      BOXXY_ALERT_FEED_GRAFANA_TOKEN: 'grafana-viewer',
+      BOXXY_ALERT_FEED_TOKEN: 'boxxy-feed',
+    },
+  });
+
+  const server = await startServer({
+    ...parts,
+    config: { ...parts.config, port: 0 },
+    plugins: [],
+  });
+
+  onTestFinished(() => server.stop());
+
+  const url = server.url.replace('0.0.0.0', '127.0.0.1');
+
+  const answer = await callBoxxyRPC(url, 'boxxy-feed', 'draft/put', {
+    baseCommit: 'c0ffee',
+    files: {},
+  });
+
+  expect(answer).toStrictEqual({
+    status: 400,
+    body: {
+      json: {
+        defined: true,
+        code: 'call_refused',
+        message:
+          'the alert feed caller may call only item.list, item.why, history.pull, item.close and item.send',
+        data: { next: 'boxxy --help', family: 'refused' },
+      },
+    },
+  });
 });

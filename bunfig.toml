@@ -22,12 +22,15 @@ minimumReleaseAge = 604800
 # @impz/testing, the real impd that the tests start, releases with @impz/client and pins its version.
 # The release check bumps @heynixie/pulumi-k8s with the nixie images.
 # @atcx/contract is the contract the git mirror serves, and releases with atc.
+# @isaacs/nonrecursive-glob-match 1.1.14 (published 2026-12-28) ages past the gate ~2027-01-04 — remove then (audit-fix)
+# minimatch 11.0.31 (published 2026-12-29) ages past the gate ~2027-01-05 — remove then (audit-fix)
 minimumReleaseAgeExcludes = [
   "@atcx/contract",
   "@heynixie/pulumi-k8s",
   "@impz/client",
   "@impz/pulumi",
   "@impz/testing",
+  "@isaacs/nonrecursive-glob-match",
   "@zgeoff/agent-hooks",
   "@zgeoff/bun-test-extended",
   "@zgeoff/chex",
@@ -40,6 +43,7 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/rig",
   "@zgeoff/std",
   "@zgeoff/testing",
+  "minimatch",
 ]
 
 [test]

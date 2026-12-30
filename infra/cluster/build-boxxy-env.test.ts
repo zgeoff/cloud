@@ -10,7 +10,7 @@ test.each([
   },
   { active: false, url: 'disabled', apiURL: 'disabled' },
 ])(
-  'it sets the Pepys destinations to $url and $apiURL and supplies the other server inputs',
+  'it sets the Pepys destinations to $url and $apiURL and includes the alert feed credentials only when supplied',
   (row) => {
     const owner = output('owner-token');
     const leadAgent = output('lead-agent-token');
@@ -26,6 +26,12 @@ test.each([
     const noslopKey = output('noslop-key');
     const installationID = output('818181');
     const impdToken = output('impd-token');
+    const grafanaToken = output('grafana-viewer-token');
+    const boxxyToken = output('boxxy-feed-token');
+
+    const alertFeed = row.active
+      ? { grafana: { url: 'http://grafana.example.test', token: grafanaToken }, boxxyToken }
+      : undefined;
 
     const env = buildBoxxyEnv(
       {
@@ -50,6 +56,7 @@ test.each([
       },
       row.active,
       impdToken,
+      alertFeed,
     );
 
     expect(env).toStrictEqual({
@@ -71,6 +78,13 @@ test.each([
       NOSLOP_GITHUB_APP_INSTALLATION_ID: installationID,
       BOXXY_IMPD_URL: 'https://dash.impz.geoff.cloud',
       BOXXY_IMPD_TOKEN: impdToken,
+      ...(row.active
+        ? {
+            BOXXY_ALERT_FEED_GRAFANA_URL: 'http://grafana.example.test',
+            BOXXY_ALERT_FEED_GRAFANA_TOKEN: grafanaToken,
+            BOXXY_ALERT_FEED_TOKEN: boxxyToken,
+          }
+        : {}),
     });
   },
 );

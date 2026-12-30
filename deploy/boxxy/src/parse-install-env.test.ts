@@ -270,3 +270,51 @@ test.each([
     message: `the boxxy server can't read these variables: BOXXY_IMPD_URL. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMPD_URL to impd's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
   });
 });
+
+test('it reads the alert feed settings together', () => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', {
+      BOXXY_PORT: '8080',
+      BOXXY_ALERT_FEED_GRAFANA_URL: 'http://grafana.example.test:8000/ ',
+      BOXXY_ALERT_FEED_GRAFANA_TOKEN: 'grafana-viewer',
+      BOXXY_ALERT_FEED_TOKEN: 'boxxy-feed',
+    }),
+  );
+
+  expect(parsed.kind === 'ok' ? parsed.config.alertFeed : parsed).toStrictEqual({
+    grafana: { url: 'http://grafana.example.test:8000', token: 'grafana-viewer' },
+    boxxyToken: 'boxxy-feed',
+  });
+});
+
+test('it refuses a partially configured alert feed without quoting the token', () => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', { BOXXY_ALERT_FEED_TOKEN: 'boxxy-feed' }),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message:
+      "the boxxy server can't start without these variables, which are missing or empty: BOXXY_ALERT_FEED_GRAFANA_URL, BOXXY_ALERT_FEED_GRAFANA_TOKEN",
+  });
+});
+
+test.each([
+  { port: '0', url: 'http://grafana.example.test' },
+  { port: '8080', url: 'http://grafana.example.test/private' },
+])('it refuses an alert feed with port $port or origin $url', ({ port, url }) => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', {
+      BOXXY_PORT: port,
+      BOXXY_ALERT_FEED_GRAFANA_URL: url,
+      BOXXY_ALERT_FEED_GRAFANA_TOKEN: 'grafana-viewer',
+      BOXXY_ALERT_FEED_TOKEN: 'boxxy-feed',
+    }),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message:
+      "the boxxy alert feed needs BOXXY_PORT set to a fixed port and BOXXY_ALERT_FEED_GRAFANA_URL set to Grafana's HTTP or HTTPS origin",
+  });
+});

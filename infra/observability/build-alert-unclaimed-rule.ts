@@ -31,7 +31,7 @@ export function buildAlertUnclaimedRule(
 
   const conditions = alertPath
     .filter((rule) => rule.name !== 'Heartbeat' && rule.queryFailure !== 'alerting')
-    .map((rule) => toFiringCondition(rule));
+    .map((rule) => `label_replace(${toFiringCondition(rule)}, "rule", "${rule.name}", "", "")`);
 
   // every raw probe sample in the window, then one series with no labels, so a probe that comes and
   // goes inside the window stays one series and a missing probe counts as a failed one

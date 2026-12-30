@@ -9,3 +9,5 @@ export const alertFeedPolls = {
   // loki_process_custom_
   counter: 'boxxy_alert_feed_polls_total',
 } as const;
+
+export const alertFeedPollMetric = `loki_process_custom_${alertFeedPolls.counter}`;

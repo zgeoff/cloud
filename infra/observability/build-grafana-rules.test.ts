@@ -66,3 +66,14 @@ test("it stays quiet on the home server's pools when no run has read any", () =>
 
   expect(rule?.noData).toBe('ok');
 });
+
+test('it puts missing alert feed polls on the alert path with time for polling to resume', () => {
+  const rule = buildGrafanaRules().find((entry) => entry.name === 'AlertFeedStale');
+
+  expect(rule && pick(rule, ['folder', 'for', 'noData', 'threshold'])).toStrictEqual({
+    folder: 'alert-path',
+    for: '8m',
+    noData: 'ok',
+    threshold: { op: '==', value: 0 },
+  });
+});
