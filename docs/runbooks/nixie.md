@@ -52,20 +52,20 @@ because an older one can hold the only copy. `NixieDegraded` fires once files ha
    ```
 
 3. Do steps 1 and 2 of the test again, with these two values in step 1. The pod then mounts the live
-   claim, so don't run the restore step of the test.
+   claim, and fetches only that file.
 
    ```bash
-   snapshot=<snapshot_id>
+   fetch='[restic, restore, <snapshot_id>, --host, nixie, --include, /files/<file_id>, --target, /restore/nixie]'
    data='persistentVolumeClaim: { claimName: nixie-data }'
    ```
 
-4. Copy each file that the snapshot holds back into nixie's folder. nixie can keep running.
+4. Copy the file back into nixie's folder. nixie can keep running.
 
    ```bash
    nixie_kube exec nixie-restore -c restore -- cp /restore/nixie/files/<file_id> /data/files/<file_id>
    ```
 
-5. Delete the pod, which holds a full copy of the store and its keys. Then check nixie.
+5. Delete the pod, then check nixie.
 
    ```bash
    nixie_kube delete pod nixie-restore
@@ -74,8 +74,10 @@ because an older one can hold the only copy. `NixieDegraded` fires once files ha
 
    Expect status `ready`. When files are still missing, repeat from step 2 for each one.
 
-If no backup holds a file, ask nixie to forget it by its ID, with the owner's approval. The next
-whole backup deletes the older ones that the retention rules drop.
+If no backup holds a file, look for it in [the home server's copy](./home-copy.md#restore-a-dataset)
+of `cluster-volumes`, which holds nixie's volume. Try each snapshot from between the upload and the
+day the file went missing. If none holds it, ask nixie to forget the file by its ID, with the
+owner's approval. You can't undo that.
 
 ## Test a backup on scratch storage
 
