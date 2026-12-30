@@ -59,12 +59,6 @@ every 10 minutes, and it connects by itself when pepys is back. To check the fee
 see [the pepys runbook](./pepys.md#roll-out-a-release). hq's deployment can declare a source on the
 event to file work from it.
 
-The install serves the `alert-firing` event of `@zgeoff/boxxy-alert-feed` with a feed that never
-reads Grafana, so no alert files an item. hq's deployment declares a source on that event, and the
-server refuses a version whose source listens for an event that no feed serves. The cluster's Alloy
-counts the feed's `alert feed: read Grafana` lines from boxxy's container logs, as
-`loki_process_custom_boxxy_alert_feed_polls_total`.
-
 The server saves its live version in its store and loads it again at each start. The install also
 keeps the input of the last passing `versions.put` in `/data/live-put.json`, and puts it again only
 at a start whose store has no saved live version, such as the first start after an upgrade from a
@@ -115,6 +109,19 @@ from the install.
 bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 --dev /dev --proc /proc /usr/local/bin/bun -e 'console.log(42)'
 unshare -rn true
 ```
+
+## The alert feed
+
+Boxxy polls Grafana's cluster Service about once a minute with the `boxxy-alert-feed` Viewer token.
+The feed hands firing agent alerts to hq's `alert-firing` source, which files bugs. The feed calls
+boxxy over loopback as `service:alert-feed` to find, close or notify items when their alerts clear.
+Expect that about 5 minutes after the alert leaves Grafana's list. A silenced alert keeps its item.
+Pulumi mints both tokens and supplies them in the pod's Secret.
+
+To turn polling off, remove `BOXXY_ALERT_FEED_GRAFANA_URL`, `BOXXY_ALERT_FEED_GRAFANA_TOKEN` and
+`BOXXY_ALERT_FEED_TOKEN` from the Pulumi declaration of the boxxy Secret and remove the
+`AlertFeedStale` rule in the same change. After rollout, boxxy still accepts hq's source and
+delivers no events to it. Open alert items stay in boxxy.
 
 ## Reviews
 
@@ -205,8 +212,8 @@ The prod apply job and your `cloud` profile read these items from the `cloud-dep
 line whose item is missing fails every preview and apply, so create the items before the PR that
 adds the lines merges.
 
-Mint each caller token as 32 random bytes in hex, and pipe it into its item, so the value never
-reaches a command line:
+Mint each caller token that lives in 1Password as 32 random bytes in hex, and pipe it into its item,
+so the value never reaches a command line:
 
 ```bash
 item() { jq -Rs --arg title "$1" '{title: $title, category: "API_CREDENTIAL", fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}'; }

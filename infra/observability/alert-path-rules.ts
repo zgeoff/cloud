@@ -1,4 +1,5 @@
 import { boxxyNames } from '../shared/boxxy-names.ts';
+import { alertFeedPollMetric } from './alert-feed-polls.ts';
 import { defineRule } from './define-rule.ts';
 import { prometheusJob } from './prometheus-job.ts';
 import type { AlertPathRule } from './types.ts';
@@ -96,5 +97,24 @@ export const alertPathRules: readonly AlertPathRule[] = [
     logQuery: '{namespace="boxxy"}',
     clears: 'boxxy has a ready replica.',
     runbook: 'docs/runbooks/boxxy.md',
+  }),
+
+  // Let the minute-by-minute polls resume across a restart, even when Alloy forgets the series.
+  defineRule({
+    name: 'AlertFeedStale',
+    folder: 'alert-path',
+    query: `sum(increase(${alertFeedPollMetric}[3m])) or vector(0)`,
+    threshold: { op: '==', value: 0 },
+    for: '8m',
+    noData: 'ok',
+    target: "the hq alert feed reads Grafana's alert list every minute",
+    summary: "boxxy's alert feed has not recorded a successful Grafana poll for about 10 minutes",
+    impact: 'Firing agent alerts may leave no boxxy item, and cleared alerts may leave items open.',
+    firstStep:
+      "Read boxxy's logs for alert feed errors. If polls appear there, check Alloy and its Prometheus scrape.",
+    dashboard: 'General / Kubernetes / Compute Resources / Workload / CPU Usage',
+    logQuery: '{namespace="boxxy"} |= "alert feed:"',
+    clears: "Prometheus sees Alloy's poll counter increase again.",
+    runbook: 'docs/runbooks/boxxy.md#the-alert-feed',
   }),
 ];

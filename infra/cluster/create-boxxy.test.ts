@@ -1,7 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { output, runtime } from '@pulumi/pulumi';
+import { output, runtime, secret } from '@pulumi/pulumi';
 import { z } from 'zod';
 import type { BoxxyInputs } from '../inputs/index.ts';
+import type { BoxxyAlertFeedGrafana } from '../shared/types.ts';
 import {
   buildMockNixieInputs,
   importedClaimUID,
@@ -12,6 +13,9 @@ import { createCluster, createClusterProvider } from './index.ts';
 
 async function setupTest() {
   const stub = buildStubResourceMocks([], {
+    'random:index/randomPassword:RandomPassword::boxxy-alert-feed': {
+      result: 'generated-boxxy-feed-token',
+    },
     'kubernetes:core/v1:PersistentVolumeClaim::nixie-imported-data': {
       metadata: { namespace: 'nixie', name: 'nixie-data', uid: importedClaimUID },
     },
@@ -41,7 +45,10 @@ async function setupTest() {
   const cluster = createClusterProvider('k3s', { kubeconfig: output('kubeconfig-for-tests') });
 
   // boxxy's tailnet route goes through nixie's Traefik, so the cluster needs nixie beside it
-  const deploy = (publicDoor: BoxxyInputs['config']['publicDoor']) =>
+  const deploy = (
+    publicDoor: BoxxyInputs['config']['publicDoor'],
+    alertFeedGrafana?: BoxxyAlertFeedGrafana,
+  ) =>
     createCluster(cluster, {
       onePasswordConnect: { credentials: output('{}') },
       nixie: buildMockNixieInputs(),
@@ -80,6 +87,7 @@ async function setupTest() {
           },
         },
       },
+      ...(alertFeedGrafana === undefined ? {} : { alertFeedGrafana }),
       impdTrustDocument: output('{"issuer":"geoffcloud","keys":[],"retire":[]}'),
       boxxyImpd: { token: output('imp_quarry-test-value') },
       zoneID: output('zone'),
@@ -96,8 +104,11 @@ async function setupTest() {
   const podSchema = z.object({ template: templateSchema });
 
   const readDoorVariables = () => {
-    const secret = envSecretSchema.parse(stub.inputs.get('kubernetes:core/v1:Secret::boxxy-env'));
-    const entries = Object.entries(secret.stringData.value);
+    const envSecret = envSecretSchema.parse(
+      stub.inputs.get('kubernetes:core/v1:Secret::boxxy-env'),
+    );
+
+    const entries = Object.entries(envSecret.stringData.value);
 
     return Object.fromEntries(entries.filter(([name]) => name.startsWith('BOXXY_DOOR_')));
   };
@@ -127,17 +138,20 @@ async function setupTest() {
   const readPolicy = () =>
     stub.inputs.get('kubernetes:networking.k8s.io/v1:NetworkPolicy::boxxy-server')?.['spec'];
 
-  const readImpdVariables = () => {
-    const secret = envSecretSchema.parse(stub.inputs.get('kubernetes:core/v1:Secret::boxxy-env'));
-    const entries = Object.entries(secret.stringData.value);
+  const readSecretVariables = (prefix: string) => {
+    const envSecret = envSecretSchema.parse(
+      stub.inputs.get('kubernetes:core/v1:Secret::boxxy-env'),
+    );
 
-    return Object.fromEntries(entries.filter(([name]) => name.startsWith('BOXXY_IMPD_')));
+    const entries = Object.entries(envSecret.stringData.value);
+
+    return Object.fromEntries(entries.filter(([name]) => name.startsWith(prefix)));
   };
 
   return {
     stub,
     deploy,
-    readImpdVariables,
+    readSecretVariables,
     readDoorVariables,
     readContainerPorts,
     readImpDoorVariables,
@@ -294,7 +308,7 @@ test("it gives the pod impd's address and boxxy's token, and opens its egress to
   await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::boxxy');
 
   expect({
-    variables: ctx.readImpdVariables(),
+    variables: ctx.readSecretVariables('BOXXY_IMPD_'),
     egress: ctx.stub.inputs.get('kubernetes:networking.k8s.io/v1:NetworkPolicy::boxxy-egress')?.[
       'spec'
     ],
@@ -310,5 +324,28 @@ test("it gives the pod impd's address and boxxy's token, and opens its egress to
         { to: [{ ipBlock: { cidr: '100.75.9.119/32' } }], ports: [{ protocol: 'TCP', port: 443 }] },
       ],
     },
+  });
+});
+
+test('it passes the Grafana Viewer token and a generated boxxy caller token to the pod', async () => {
+  const ctx = await setupTest();
+
+  ctx.deploy(undefined, {
+    url: 'http://grafana.example.test',
+    token: secret('grafana-viewer-token'),
+  });
+
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::boxxy');
+
+  expect({
+    variables: ctx.readSecretVariables('BOXXY_ALERT_FEED_'),
+    password: ctx.stub.inputs.get('random:index/randomPassword:RandomPassword::boxxy-alert-feed'),
+  }).toStrictEqual({
+    variables: {
+      BOXXY_ALERT_FEED_GRAFANA_URL: 'http://grafana.example.test',
+      BOXXY_ALERT_FEED_GRAFANA_TOKEN: 'grafana-viewer-token',
+      BOXXY_ALERT_FEED_TOKEN: 'generated-boxxy-feed-token',
+    },
+    password: { length: 32, special: false },
   });
 });

@@ -3,9 +3,8 @@ import { buildMockAlertFeedDeploymentFiles } from './build-mock-alert-feed-deplo
 
 test("it gives a deployment entry with a source on the alert feed's event, and its prompt", () => {
   expect(buildMockAlertFeedDeploymentFiles()).toStrictEqual({
-    'deployment.ts': expect.toSatisfy(
-      (text: string) =>
-        text.includes('on: alertFiring,') && text.includes('sources: [alertFiringSource]'),
+    'deployment.ts': expect.stringMatching(
+      /on: alertFiring,[\s\S]*sources: \[alertFiringSource\]/u,
     ),
     'prompts/fix.md': 'Fix {{ title }}.\n',
   });

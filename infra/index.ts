@@ -1,6 +1,6 @@
 import { Config, secret } from '@pulumi/pulumi';
 import { exposure } from '@zgeoff/cloud-topology';
-import { createCluster, createClusterProvider } from './cluster/index.ts';
+import { createCluster, createClusterProvider, nixieReadinessURL } from './cluster/index.ts';
 import { createEdge } from './edge/index.ts';
 import { createHomeImpd, createImpd } from './impd/index.ts';
 import { createIngress, createSidecarTunnel } from './ingress/index.ts';
@@ -62,6 +62,21 @@ const impdMCPTunnel = createSidecarTunnel(accountID, {
   tunnelName: 'geoff-cloud-impz',
 });
 
+const observability = createObservability({
+  accountID,
+  cluster:
+    k3s === undefined
+      ? undefined
+      : {
+          provider: k3s.provider,
+          backupWebhookURL: k3s.inputs.backupWebhookURL,
+          grafanaMCPToken: k3s.inputs.grafanaMCPToken,
+          grafanaMCPAgentsToken: k3s.inputs.grafanaMCPAgentsToken,
+          atcDaemons: buildATCDaemonEndpoints(k3s.inputs.atcGateway?.config),
+          nixieReadinessURL: k3s.inputs.nixie === undefined ? undefined : nixieReadinessURL,
+        },
+});
+
 const workloads =
   k3s === undefined
     ? undefined
@@ -78,6 +93,9 @@ const workloads =
         ...(k3s.inputs.files === undefined ? {} : { files: k3s.inputs.files }),
         ...(k3s.inputs.pepys === undefined ? {} : { pepys: k3s.inputs.pepys }),
         ...(k3s.inputs.boxxy === undefined ? {} : { boxxy: k3s.inputs.boxxy }),
+        ...(observability.alertFeedGrafana === undefined
+          ? {}
+          : { alertFeedGrafana: observability.alertFeedGrafana }),
         ...(k3s.inputs.stickybeak === undefined ? {} : { stickybeak: k3s.inputs.stickybeak }),
         ...(impd === undefined ? {} : { impdTrustDocument: impd.identityTrustDocument }),
         ...(impd?.nixieModelGuest === undefined ? {} : { nixieModelGuest: impd.nixieModelGuest }),
@@ -121,22 +139,6 @@ export const nixieURL = workloads?.nixieURL;
 export const pepysTailnetURL = workloads?.pepysTailnetURL;
 export const boxxyTailnetURL = workloads?.boxxyTailnetURL;
 export const stickybeakURL = workloads?.stickybeakTailnetURL;
-
-const observability = createObservability({
-  accountID,
-  cluster:
-    k3s === undefined
-      ? undefined
-      : {
-          provider: k3s.provider,
-          backupWebhookURL: k3s.inputs.backupWebhookURL,
-          grafanaMCPToken: k3s.inputs.grafanaMCPToken,
-          grafanaMCPAgentsToken: k3s.inputs.grafanaMCPAgentsToken,
-          atcDaemons: buildATCDaemonEndpoints(k3s.inputs.atcGateway?.config),
-          nixieReadinessURL: workloads?.nixieReadinessURL,
-        },
-});
-
 export const grafanaURL = observability.grafanaURL;
 export const grafanaAdminPassword = observability.grafanaAdminPassword;
 export const healthCheckStateBucket = observability.healthCheckStateBucket;

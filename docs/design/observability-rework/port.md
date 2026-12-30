@@ -71,23 +71,23 @@ Delete every other chart alert. Each row gives the group, its alerts and the rea
 
 ## Rules added
 
-| Rule                    | Folder       | `acts`  | Fires when                                                                                                                                                                                      |
-| ----------------------- | ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Heartbeat`             | `alert-path` | —       | always; carries the newest node-exporter sample time, which the stu watcher checks for age                                                                                                      |
-| `PrometheusUnreachable` | `alert-path` | —       | Grafana's query of Prometheus fails for 5 minutes                                                                                                                                               |
-| `BoxxyDown`             | `alert-path` | —       | boxxy's StatefulSet has had no ready replica for 5 minutes, from kube-state-metrics                                                                                                             |
-| `AlertFeedStale`        | `alert-path` | —       | the cluster's Alloy has counted no poll line from the hq alert feed for 10 minutes                                                                                                              |
-| `AlertUnclaimed`        | `alert-path` | —       | an `agent` alert has fired for 30 minutes with no agent holding it, or an alert-path alert fires while the PC's atc daemon is unreachable; posts to the owner's backup channel; lands in step 4 |
-| `ErrorFeedStale`        | `alert-path` | —       | the cluster's Alloy has counted no poll line from the error feed for 15 minutes; lands in step 7                                                                                                |
-| `HostDriftCheckStale`   | `host`       | `agent` | the scheduled drift check's last completed run is older than 1.5 times its interval                                                                                                             |
-| `HostDriftFound`        | `host`       | `agent` | the last drift check found drift                                                                                                                                                                |
-| `HostDriftCheckFailed`  | `host`       | `agent` | the last drift check ended `check-failed`                                                                                                                                                       |
-| `HostSwitchFailed`      | `host`       | `agent` | the host's last failed activation is newer than its last good one                                                                                                                               |
-| `ProdBehindMain`        | `host`       | `agent` | a commit on `main` that touches a Pulumi input has waited over 2 hours for an apply                                                                                                             |
-| `BugsinkDown`           | `services`   | `agent` | Bugsink fails its probe for 5 minutes                                                                                                                                                           |
-| `VersUnreachable`       | `services`   | `agent` | the probe of vers's public health route fails for 10 minutes                                                                                                                                    |
-| `IngestSeriesHigh`      | `services`   | `agent` | one ingest project's series count passes 80% of its `metricSeries` limit                                                                                                                        |
-| `IngestRefusing`        | `services`   | `agent` | alloy-ingest refuses over 1% of one project's authenticated records, spans or data points for 15 minutes                                                                                        |
+| Rule                    | Folder       | `acts`  | Fires when                                                                                                                                  |
+| ----------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Heartbeat`             | `alert-path` | —       | always; carries the newest node-exporter sample time, which the stu watcher checks for age                                                  |
+| `PrometheusUnreachable` | `alert-path` | —       | Grafana's query of Prometheus fails for 5 minutes                                                                                           |
+| `BoxxyDown`             | `alert-path` | —       | boxxy's StatefulSet has had no ready replica for 5 minutes, from kube-state-metrics                                                         |
+| `AlertFeedStale`        | `alert-path` | —       | the cluster's Alloy has counted no poll line from the hq alert feed for 10 minutes                                                          |
+| `AlertUnclaimed`        | `alert-path` | —       | an alert-path alert fires and the PC's atc daemon has been unreachable for 30 minutes; posts to the owner's backup channel; lands in step 4 |
+| `ErrorFeedStale`        | `alert-path` | —       | the cluster's Alloy has counted no poll line from the error feed for 15 minutes; lands in step 7                                            |
+| `HostDriftCheckStale`   | `host`       | `agent` | the scheduled drift check's last completed run is older than 1.5 times its interval                                                         |
+| `HostDriftFound`        | `host`       | `agent` | the last drift check found drift                                                                                                            |
+| `HostDriftCheckFailed`  | `host`       | `agent` | the last drift check ended `check-failed`                                                                                                   |
+| `HostSwitchFailed`      | `host`       | `agent` | the host's last failed activation is newer than its last good one                                                                           |
+| `ProdBehindMain`        | `host`       | `agent` | a commit on `main` that touches a Pulumi input has waited over 2 hours for an apply                                                         |
+| `BugsinkDown`           | `services`   | `agent` | Bugsink fails its probe for 5 minutes                                                                                                       |
+| `VersUnreachable`       | `services`   | `agent` | the probe of vers's public health route fails for 10 minutes                                                                                |
+| `IngestSeriesHigh`      | `services`   | `agent` | one ingest project's series count passes 80% of its `metricSeries` limit                                                                    |
+| `IngestRefusing`        | `services`   | `agent` | alloy-ingest refuses over 1% of one project's authenticated records, spans or data points for 15 minutes                                    |
 
 The drift check and the switch's failure unit write their outcome and its time to node-exporter's
 textfile folder, as the other host timers do, in place of their Discord posts. The drift check

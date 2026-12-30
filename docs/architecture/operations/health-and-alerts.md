@@ -2,8 +2,9 @@
 
 To find a failure, look at where the check runs and what it tests. Use the host and k3s checks to
 find failing listeners, dependencies and background jobs. Grafana evaluates every alert rule, and
-the stu watcher on the PC reads the firing alerts from it. The owner uses Grafana over the tailnet
-to match those alerts to metrics and logs.
+the stu watcher on the PC reads the alerts it watches. The boxxy alert feed reads firing agent
+alerts and hands them to hq's deployment. The owner uses Grafana over the tailnet to match alerts to
+metrics and logs.
 
 ```mermaid
 flowchart LR
@@ -12,10 +13,11 @@ flowchart LR
     Textfile[Host outcomes as textfile metrics] --> Prometheus
     Logs[Pod logs and host journal] --> Alloy[Alloy]
     Alloy --> Loki[Loki]
-    Alloy -->|Sign-in counters| Prometheus
+    Alloy -->|Sign-in and poll counters| Prometheus
     Prometheus --> Grafana[Grafana]
     Loki --> Grafana
     Grafana --> Watcher[stu watcher]
+    Grafana -->|agent alerts| Boxxy[boxxy alert feed]
     Grafana -->|owner alerts and AlertUnclaimed| Backup[Owner's backup Discord channel]
 ```
 
@@ -120,3 +122,8 @@ out that `for` too. The rule leaves out `Heartbeat`, which always fires, and the
 a failed query, such as `PrometheusUnreachable`, so a Prometheus outage never reaches the backup
 channel through it. Once a condition counts and the probe window has passed, the rule still waits
 out its own `for` before it fires.
+
+`AlertFeedStale` watches Alloy's counter of successful Grafana reads from boxxy's stderr logs. A
+missing counter counts as no poll, and the rule waits for polls to resume across a restart or
+reload. For an agent alert that outlives its boxxy work, the stu watcher's backstop still checks
+Grafana directly.

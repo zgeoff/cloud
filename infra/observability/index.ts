@@ -2,6 +2,7 @@ import { R2Bucket } from '@pulumi/cloudflare';
 import type { Provider } from '@pulumi/kubernetes';
 import type { Output } from '@pulumi/pulumi';
 import type { ATCDaemonEndpoint } from '../inputs/index.ts';
+import type { BoxxyAlertFeedGrafana } from '../shared/types.ts';
 import { createClusterObservability } from './create-cluster-observability.ts';
 
 interface ClusterObservabilityInputs {
@@ -30,6 +31,7 @@ interface ObservabilityInputs {
 interface ObservabilityOutputs {
   readonly grafanaURL?: string;
   readonly grafanaAdminPassword?: Output<string>;
+  readonly alertFeedGrafana?: BoxxyAlertFeedGrafana;
 
   // the retired health-check Worker's bucket, which the owner names for deletion
   readonly healthCheckStateBucket: Output<string>;
@@ -64,6 +66,7 @@ export function createObservability(inputs: ObservabilityInputs): ObservabilityO
   return {
     grafanaURL: cluster.grafanaURL,
     grafanaAdminPassword: cluster.grafanaAdminPassword,
+    alertFeedGrafana: cluster.alertFeedGrafana,
     healthCheckStateBucket: healthCheckState.name,
   };
 }
