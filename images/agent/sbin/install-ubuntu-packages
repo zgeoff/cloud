@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build step: install the agent image's pinned Ubuntu packages as a snapshot.ubuntu.com moment
-# holds them. The Dockerfile runs it once, with its pins:
+# holds them. Each Dockerfile step that installs packages runs it with its pins:
 #
 #   install-ubuntu-packages https://snapshot.ubuntu.com/ubuntu/<stamp>/ <package>=<version>...
 #
@@ -12,9 +12,12 @@
 # install` without --snapshot resolves against the live lists, where a replaced pin is missing.
 #
 # apt does not retry a fetch that snapshot.ubuntu.com answers with an HTTP error such as the 503 of
-# an outage, so the step runs a failed apt-get update or download again, up to 4 times, 10, 20, 40
-# and 80 seconds apart. It turns apt's own retries off: in a 502 outage of snapshot.ubuntu.com,
-# their delayed queue printed `W: Tried to start delayed item ... but failed` 250,000 times.
+# an outage, so the step runs a failed apt-get update or download again, up to 6 times, 10, 20, 40,
+# 80, 160 and 320 seconds apart. Those 10 minutes of waits ride out an outage like the one of
+# 2026-12-30, when snapshot.ubuntu.com answered every list with a 503 for more than 3 minutes, and
+# they fit with the rest of the build in the CI job's 20 minutes. The step turns apt's own retries
+# off: in a 502 outage of snapshot.ubuntu.com, their delayed queue printed
+# `W: Tried to start delayed item ... but failed` 250,000 times.
 # apt-get update fails on any list it cannot fetch, instead of the warning that leaves the list out
 # and turns into a misleading `Version ... was not found`. The install itself runs once, from the
 # downloaded files. The image keeps imp-base's sources: the step removes the snapshot source and
@@ -61,7 +64,7 @@ with_retries() {
   while :; do
     status=0
     "$@" || status=$?
-    if [ "$status" -eq 0 ] || [ "$delay" -gt 80 ]; then
+    if [ "$status" -eq 0 ] || [ "$delay" -gt 320 ]; then
       return "$status"
     fi
     echo "install-ubuntu-packages: $1 $2 exited $status, again in ${delay}s" >&2

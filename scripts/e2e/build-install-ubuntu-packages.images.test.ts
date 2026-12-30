@@ -358,7 +358,7 @@ E: Some index files failed to download. They have been ignored, or old ones used
   expect(result).toStrictEqual({
     exitCode: 100,
     stdout: expect.toBeString(),
-    stderr: `${[10, 20, 40, 80]
+    stderr: `${[10, 20, 40, 80, 160, 320]
       .map(
         (pause) =>
           `${failure}install-ubuntu-packages: apt-get update exited 100, again in ${pause}s\n`,
@@ -375,8 +375,8 @@ E: Some index files failed to download. They have been ignored, or old ones used
 
   const pauses = await ctx.runInContainer('cat', '/run/clock/pauses');
 
-  expect(requests.stdout).toBe('5\n');
-  expect(pauses.stdout).toBe('10\n20\n40\n80\n');
+  expect(requests.stdout).toBe('7\n');
+  expect(pauses.stdout).toBe('10\n20\n40\n80\n160\n320\n');
 });
 
 test('it leaves the image s own apt sources and no pin', async () => {
