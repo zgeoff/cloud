@@ -201,8 +201,7 @@ chown -R 10001:10001 /data /key /repo /restore`,
         nixieImage,
         '-ec',
         `mkdir /restore/data
-nixie restore --from /restore/nixie --yes
-cat /restore/data/files/photo`,
+nixie restore --from /restore/nixie --yes`,
       ]),
     restored: [
       '-v',
@@ -215,14 +214,15 @@ cat /restore/data/files/photo`,
   };
 }
 
-test('it uploads a backup with the files, which a second nixie starts on once restored', async () => {
+// No attachment: only nixie's web API saves one, and nixie backs up and restores only the files that
+// its store keeps, which its own tests cover.
+test('it uploads a backup, which a second nixie starts on once restored', async () => {
   const ctx = await setupTest();
 
   await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
 
-  // a kept file, and what a pod killed two days ago left
-  await ctx.runInVolume(`echo 'a photo' > /data/files/photo
-mkdir -p /data/outgoing/killed
+  // what a pod killed two days ago left
+  await ctx.runInVolume(`mkdir -p /data/outgoing/killed
 touch -d '2 days ago' /data/outgoing/killed`);
 
   const copy = await ctx.runCopy('first');
@@ -235,7 +235,7 @@ touch -d '2 days ago' /data/outgoing/killed`);
 
   const restored = await ctx.runRestore();
 
-  expect(restored.stdout).toEndWith('\na photo\n');
+  expect(restored.stdout).toContain('\nrestored /restore/data/nixie.db from /restore/nixie;');
 
   await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
 });
@@ -251,7 +251,6 @@ test('it uploads two overlapping backups whole, each from a folder of its own', 
   const ctx = await setupTest();
 
   await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
-  await ctx.runInVolume(`echo 'a photo' > /data/files/photo`);
   await ctx.runCopy('first');
   await ctx.runUpload('first');
 
@@ -264,7 +263,7 @@ test('it uploads two overlapping backups whole, each from a folder of its own', 
 
   expect([...copies, ...uploads].map((result) => result.exitCode)).toStrictEqual([0, 0, 0, 0]);
   expect([left.stdout, restored.exitCode]).toStrictEqual(['', 0]);
-  expect(check.stdout).toEndWith('\na photo\n');
+  expect(check.stdout).toContain('\nrestored /restore/data/nixie.db from /restore/nixie;');
 });
 
 test('it removes its own copy, and no other, when the upload fails', async () => {
