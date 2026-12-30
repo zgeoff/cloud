@@ -77,8 +77,8 @@
     "digest": "sha256:6ff6dd9b14da6697b21de5c5c60796c26f666d9568820a1ef93a6128e5ef0287"
   },
   "pepys-image": {
-    "tag": "0.6.8-bf3d3bd5dd9c",
-    "digest": "sha256:4ba160c2f06f1a32505aa9ae6f36ea6d02fb6e8684db64de38a056ac5adb7450"
+    "tag": "0.6.9-3a5f14cd577d",
+    "digest": "sha256:9e55fea8d61a2a1d5a11f677b4ef4de233ab5d9646fda73804312757ba3662ef"
   },
   "boxxy-image": {
     "tag": "d4e8731590c478d7f3f4152f43f86594aa027c58",
