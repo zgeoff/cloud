@@ -184,6 +184,18 @@ chown -R 10001:10001 /data /key /repo /restore`,
         image,
         ...args,
       ]),
+    listRestored: () =>
+      runChecked([
+        ...command,
+        ...locked,
+        '-v',
+        `${name}-restore:/restore`,
+        '--entrypoint',
+        '/bin/sh',
+        nixieImage,
+        '-ec',
+        'cd /restore/nixie && find . -type f -exec cksum {} + | sort -k 3',
+      ]),
     runRestore: () =>
       runChecked([
         ...command,
@@ -221,23 +233,31 @@ test('it uploads a backup, which a second nixie starts on once restored', async 
 
   await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
 
-  // what a pod killed two days ago left
   await ctx.runInVolume(`mkdir -p /data/outgoing/killed
 touch -d '2 days ago' /data/outgoing/killed`);
 
-  const copy = await ctx.runCopy('first');
+  await ctx.runCopy('first');
+
+  const copied = await ctx.runInVolume(
+    'cd /data/outgoing/first/nixie && find . -type f -exec cksum {} + | sort -k 3',
+  );
+
   const upload = await ctx.runUpload('first');
   const left = await ctx.runInVolume('ls -A /data/outgoing');
 
-  expect([copy.exitCode, upload.exitCode, left.stdout]).toStrictEqual([0, 0, '']);
-
   await ctx.runRestic('restore', 'latest', '--host', 'nixie', '--target', '/restore/nixie');
 
+  const uploaded = await ctx.listRestored();
   const restored = await ctx.runRestore();
 
-  expect(restored.stdout).toContain('\nrestored /restore/data/nixie.db from /restore/nixie;');
-
   await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
+
+  expect([upload.exitCode, left.stdout, uploaded.stdout, restored.stdout]).toStrictEqual([
+    0,
+    '',
+    copied.stdout,
+    expect.toInclude('\nrestored /restore/data/nixie.db from /restore/nixie;'),
+  ]);
 });
 
 test('it makes no backup while nixie is stopped', async () => {
@@ -256,13 +276,24 @@ test('it uploads two overlapping backups whole, each from a folder of its own', 
 
   // both copies exist at once, then both uploads prune the one repository at once
   const copies = await Promise.all([ctx.runCopy('first'), ctx.runCopy('second')]);
+
+  const first = await ctx.runInVolume(
+    'cd /data/outgoing/first/nixie && find . -type f -exec cksum {} + | sort -k 3',
+  );
+
+  const second = await ctx.runInVolume(
+    'cd /data/outgoing/second/nixie && find . -type f -exec cksum {} + | sort -k 3',
+  );
+
   const uploads = await Promise.all([ctx.runUpload('first'), ctx.runUpload('second')]);
   const left = await ctx.runInVolume('ls -A /data/outgoing');
   const restored = await ctx.runRestic('restore', 'latest', '--target', '/restore/nixie');
+  const uploaded = await ctx.listRestored();
   const check = await ctx.runRestore();
 
   expect([...copies, ...uploads].map((result) => result.exitCode)).toStrictEqual([0, 0, 0, 0]);
   expect([left.stdout, restored.exitCode]).toStrictEqual(['', 0]);
+  expect(uploaded.stdout).toBeOneOf([first.stdout, second.stdout]);
   expect(check.stdout).toContain('\nrestored /restore/data/nixie.db from /restore/nixie;');
 });
 
