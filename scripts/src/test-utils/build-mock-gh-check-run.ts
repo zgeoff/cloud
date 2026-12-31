@@ -6,6 +6,7 @@ export interface MockGHCheckRun {
   readonly name: string;
   readonly status: string;
   readonly conclusion: string | null;
+  readonly completedAt: string;
 }
 
 export function buildMockGHCheckRun(overrides: Partial<MockGHCheckRun> = {}): MockGHCheckRun {
@@ -15,6 +16,7 @@ export function buildMockGHCheckRun(overrides: Partial<MockGHCheckRun> = {}): Mo
     name: faker.word.sample(),
     status: 'COMPLETED',
     conclusion: 'SUCCESS',
+    completedAt: '2026-03-04T09:00:00Z',
     ...overrides,
   };
 }

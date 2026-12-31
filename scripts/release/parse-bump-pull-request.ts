@@ -1,5 +1,7 @@
 import { findJSONField } from '../find-json-field.ts';
 import type { BumpPullRequest } from './decide.ts';
+import { pickLatestCheckRuns } from './pick-latest-check-runs.ts';
+import type { TimedCheckRun } from './pick-latest-check-runs.ts';
 
 export function parseBumpPullRequest(number: number, text: string): BumpPullRequest | Error {
   const value = tryParseJSON(text);
@@ -90,15 +92,13 @@ function toCommit(item: unknown): Commit | null {
   return typeof oid === 'string' && authorLogins !== null ? { oid, authorLogins } : null;
 }
 
-type CheckRun = BumpPullRequest['checkRuns'][number];
-
-function collectCheckRuns(value: unknown): readonly CheckRun[] | null {
+function collectCheckRuns(value: unknown): BumpPullRequest['checkRuns'] | null {
   if (!Array.isArray(value)) {
     return null;
   }
 
   const items: readonly unknown[] = value;
-  const runs: CheckRun[] = [];
+  const runs: TimedCheckRun[] = [];
 
   // a commit status, such as a review bot's, is no check run
   for (const item of items.filter((each) => findJSONField(each, '__typename') === 'CheckRun')) {
@@ -111,20 +111,22 @@ function collectCheckRuns(value: unknown): readonly CheckRun[] | null {
     runs.push(run);
   }
 
-  return runs;
+  return pickLatestCheckRuns(runs);
 }
 
-function toCheckRun(item: unknown): CheckRun | null {
+function toCheckRun(item: unknown): TimedCheckRun | null {
   const workflow = findJSONField(item, 'workflowName');
   const name = findJSONField(item, 'name');
   const status = findJSONField(item, 'status');
   const conclusion = findJSONField(item, 'conclusion');
+  const finishedAtMs = Date.parse(String(findJSONField(item, 'completedAt')));
 
   const isRun =
     typeof workflow === 'string' &&
     typeof name === 'string' &&
     typeof status === 'string' &&
+    !Number.isNaN(finishedAtMs) &&
     (typeof conclusion === 'string' || conclusion === null);
 
-  return isRun ? { workflow, name, status, conclusion } : null;
+  return isRun ? { run: { workflow, name, status, conclusion }, finishedAtMs } : null;
 }

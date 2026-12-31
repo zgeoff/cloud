@@ -7,13 +7,13 @@ export interface DockerResources {
   readonly networks?: readonly string[];
 }
 
-// Removes a test's containers, then its volumes and networks, as one cleanup when the test ends,
-// so a volume never goes while a container holds it. A name never created is no error; a failed
-// removal fails the test once the rest have run. The returned function runs the cleanup early.
+// Removes a test's containers with their unnamed volumes, then its named volumes and networks, when
+// the test ends. A name never created is no error; a failed removal fails the test once the rest have
+// run. The returned function runs the cleanup early.
 export function registerDockerCleanup(resources: DockerResources): () => Promise<void> {
   return registerTestCleanup(async () => {
     const commands = [
-      ['docker', 'rm', '-f', ...resources.containers],
+      ['docker', 'rm', '-fv', ...resources.containers],
       ...(resources.volumes ?? []).map((volume) => ['docker', 'volume', 'rm', '-f', volume]),
       ...(resources.networks ?? []).map((network) => ['docker', 'network', 'rm', '-f', network]),
     ];

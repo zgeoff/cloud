@@ -8,6 +8,7 @@ test('it builds a default check run', () => {
     name: expect.toBeString(),
     status: 'COMPLETED',
     conclusion: 'SUCCESS',
+    completedAt: '2026-03-04T09:00:00Z',
   });
 });
 
@@ -20,5 +21,6 @@ test('it applies overrides on top of the defaults', () => {
     name: 'checks',
     status: 'QUEUED',
     conclusion: null,
+    completedAt: '2026-03-04T09:00:00Z',
   });
 });
