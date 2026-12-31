@@ -170,6 +170,10 @@ chown -R 10001:10001 /data /key /repo /restore`,
         ...locked,
         ...live,
         ...files,
+
+        // a test can put a stand-in for nixie's program in the volume
+        '-e',
+        'PATH=/data/bin:/usr/local/bin:/usr/bin:/bin',
         ...script,
         nixieImage,
         '/opt/backup.sh',
@@ -374,4 +378,84 @@ test('it keeps every backup taken within the same hour', async () => {
   const listed = await ctx.runRestic('snapshots', '--json');
 
   expect(JSON.parse(listed.stdout)).toHaveLength(3);
+});
+
+// The three old backups share an hour. The rules keep its last one, and restic keeps the oldest
+// backup of a young repository.
+test('it deletes the older backups outside the retention rules after a whole backup', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
+  await ctx.runRestic('init');
+  await ctx.runRestic('backup', '--host', 'nixie', '--time', '2020-01-01 10:00:00', '/restore');
+  await ctx.runRestic('backup', '--host', 'nixie', '--time', '2020-01-01 10:10:00', '/restore');
+  await ctx.runRestic('backup', '--host', 'nixie', '--time', '2020-01-01 10:20:00', '/restore');
+  await ctx.runCopy('first');
+  await ctx.runUpload('first');
+
+  const listed = await ctx.runRestic('snapshots', '--json');
+
+  expect(JSON.parse(listed.stdout)).toMatchObject([
+    { time: '2020-01-01T10:00:00Z' },
+    { time: '2020-01-01T10:20:00Z' },
+    { paths: ['/data/outgoing/first/nixie'] },
+  ]);
+});
+
+test('it uploads a backup that lacks attachments, and deletes no older one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startNixie(`${ctx.name}-server`, ['-v', `${ctx.name}-data:/data`]);
+
+  // Only nixie's web API saves an attachment, so none can go missing here. This stand-in makes the
+  // real backup, then prints what nixie prints for a missing one, as in
+  // https://github.com/zgeoff/nixie/pull/3068.
+  await ctx.runInVolume(`mkdir /data/bin
+cat > /data/bin/nixie << 'EOF'
+#!/bin/sh
+/usr/local/bin/nixie "$@" || exit
+echo 'warning: this backup is not whole: it lacks 1 of the 5 files that nixie keeps, because the folder that NIXIE_FILES_DIR names has no complete copy of them; copy them back from the files folder of an older backup, then back up again'
+echo 'missing 7c1e9d52-0a4b-4f7e-9c55-2f1b8f3f6f10, image/png, uploaded 2026-03-04'
+EOF
+chmod +x /data/bin/nixie`);
+
+  await ctx.runRestic('init');
+  await ctx.runRestic('backup', '--host', 'nixie', '--time', '2020-01-01 10:00:00', '/restore');
+  await ctx.runRestic('backup', '--host', 'nixie', '--time', '2020-01-01 10:10:00', '/restore');
+  await ctx.runRestic('backup', '--host', 'nixie', '--time', '2020-01-01 10:20:00', '/restore');
+
+  const copy = await ctx.runCopy('first');
+  const copied = await ctx.listCopy('first');
+  const upload = await ctx.runUpload('first');
+  const left = await ctx.runInVolume('ls -A /data/outgoing');
+  const listed = await ctx.runRestic('snapshots', '--json');
+
+  await ctx.runRestic('restore', 'latest', '--host', 'nixie', '--target', '/restore/nixie');
+
+  const uploaded = await ctx.listRestored('/restore/nixie');
+
+  expect(JSON.parse(listed.stdout)).toMatchObject([
+    { time: '2020-01-01T10:00:00Z' },
+    { time: '2020-01-01T10:10:00Z' },
+    { time: '2020-01-01T10:20:00Z' },
+    { paths: ['/data/outgoing/first/nixie'] },
+  ]);
+
+  expect([
+    copy.exitCode,
+    copy.stdout,
+    upload.exitCode,
+    upload.stdout,
+    left.stdout,
+    uploaded.stdout,
+  ]).toStrictEqual([
+    0,
+    expect.toInclude(
+      '\nmissing 7c1e9d52-0a4b-4f7e-9c55-2f1b8f3f6f10, image/png, uploaded 2026-03-04\n',
+    ),
+    0,
+    expect.toInclude('\nkept every older backup: '),
+    '',
+    copied.stdout,
+  ]);
 });
