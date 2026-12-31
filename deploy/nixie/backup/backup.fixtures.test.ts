@@ -278,11 +278,17 @@ echo 'a photo' > /data/outgoing/first/nixie/files/photo`);
   ]);
 });
 
-test('it makes no backup while nixie is stopped', async () => {
+test('it copies the store itself while nixie is stopped', async () => {
   const ctx = await setupTest();
   const copy = await ctx.runCopy('first');
+  const files = await ctx.runInVolume('ls /data/outgoing/first/nixie/*.db');
 
-  expect(copy).toMatchObject({ exitCode: 1, stdout: expect.toStartWith('refused no-root-key') });
+  expect([copy.exitCode, copy.stderr, copy.stdout, files.stdout]).toStrictEqual([
+    0,
+    '',
+    expect.toStartWith('backed up /data/nixie.db into /data/outgoing/first/nixie;'),
+    '/data/outgoing/first/nixie/keys.db\n/data/outgoing/first/nixie/nixie.db\n',
+  ]);
 });
 
 test('it uploads two overlapping backups whole, each from a folder of its own', async () => {

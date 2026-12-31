@@ -10,7 +10,9 @@ The `nixie-store-backup` CronJob backs nixie up every night to the restic reposi
 in nixie's R2 bucket. An apply that [changes nixie's image](#deploy-or-upgrade) runs it too. To run
 it now, [load the helpers](#set-up-the-commands) and start a job from it.
 
-Each run copies into a folder of its own under `/data/outgoing`, so it can overlap another one.
+Each run copies into a folder of its own under `/data/outgoing`, so it can overlap another one while
+nixie runs. While nixie is stopped, the copy locks the store, so wait for it to end before you start
+nixie or another backup.
 
 ```bash
 job="nixie-store-backup-manual-$(date +%s)"
@@ -20,11 +22,8 @@ nixie_kube logs "job/$job" --all-containers
 ```
 
 Expect the log to hold `backed up /data/nixie.db into /data/outgoing/<pod_name>/nixie` and
-`snapshot <id> saved`. When `wait` times out, read the log for the cause:
-
-- When the copy failed because nixie is stopped, start nixie and run the job again. The job asks the
-  running nixie for the copy.
-- When the upload failed, run the job again. The failed run removed its own copy.
+`snapshot <id> saved`. When `wait` times out, read the log for the cause, fix it, and run the job
+again. A failed run removes its own copy.
 
 `CronJobStale` fires when no run has succeeded for a day and a half.
 

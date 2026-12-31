@@ -48,8 +48,7 @@ export function buildNixieStoreBackupPodSpec(inputs: NixieStoreBackupPodInputs) 
         image: inputs.nixieImage,
         command: ['/bin/sh', '-c', inputs.script, 'backup.sh', 'copy'],
 
-        // a stopped nixie can't make the copy, and with the files folder set and no root key the
-        // command then refuses instead of making one itself
+        // when nixie is stopped, the command copies the files from this folder itself
         env: [{ name: 'NIXIE_FILES_DIR', value: '/data/files' }],
         volumeMounts: [
           { name: 'data', mountPath: '/data' },
