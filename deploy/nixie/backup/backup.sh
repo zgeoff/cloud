@@ -3,7 +3,7 @@
 #
 # copy:   in nixie's image, ask the running nixie for a backup of its store, keys and files into
 #         /data/outgoing/<pod>/nixie. nixie writes the folder itself, so the volume has the same path
-#         in nixie's pod and this one.
+#         in nixie's pod and this one. When nixie is stopped, the command makes the backup.
 # upload: in the image with restic, upload that folder, remove it and apply retention.
 #
 # nixie still makes a backup when it lacks some attachments, and says that the backup is not whole.

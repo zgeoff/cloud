@@ -20,7 +20,8 @@ interface NixieStoreBackupPodInputs {
 }
 
 // The running server writes the copy itself, when the first container asks it to through the socket
-// beside the store. So both containers see the volume at the path the server has it at.
+// beside the store. So both containers see the volume at the path the server has it at. When the
+// server is stopped, the first container opens the store and writes the copy.
 export function buildNixieStoreBackupPodSpec(inputs: NixieStoreBackupPodInputs) {
   const securityContext = {
     allowPrivilegeEscalation: false,
@@ -48,8 +49,7 @@ export function buildNixieStoreBackupPodSpec(inputs: NixieStoreBackupPodInputs) 
         image: inputs.nixieImage,
         command: ['/bin/sh', '-c', inputs.script, 'backup.sh', 'copy'],
 
-        // a stopped nixie can't make the copy, and with the files folder set and no root key the
-        // command then refuses instead of making one itself
+        // when nixie is stopped, the command copies the files from this folder itself
         env: [{ name: 'NIXIE_FILES_DIR', value: '/data/files' }],
         volumeMounts: [
           { name: 'data', mountPath: '/data' },

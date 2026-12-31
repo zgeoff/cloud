@@ -22,8 +22,7 @@ nixie_kube logs "job/$job" --all-containers
 Expect the log to hold `backed up /data/nixie.db into /data/outgoing/<pod_name>/nixie` and
 `snapshot <id> saved`. When `wait` times out, read the log for the cause:
 
-- When the copy failed because nixie is stopped, start nixie and run the job again. The job asks the
-  running nixie for the copy.
+- When the copy was refused, do what the `refused` line in the log says, and run the job again.
 - When the upload failed, run the job again. The failed run removed its own copy.
 
 `CronJobStale` fires when no run has succeeded for a day and a half.

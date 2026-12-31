@@ -106,11 +106,11 @@ the files themselves. See [the runbook](../../runbooks/pc-backup.md) to restore 
 ## Nixie records and keys
 
 Each night a job in the cluster has the running nixie copy its own store, then uploads the copy to
-R2 with restic. nixie writes the copy because it holds the store open, so the job needs no access to
-the root key and makes no backup while nixie is stopped. One snapshot holds the data, its keys and
-the files together. Recovery needs the v2 root key, which no backup holds. An older snapshot opens
-what the owner has forgotten since it was made. The restored store starts held until the owner
-approves resuming work.
+R2 with restic. nixie writes the copy because it holds the store open. While nixie is stopped, the
+job opens the store and writes the copy itself. It needs no access to the root key either way. One
+snapshot holds the data, its keys and the files together. Recovery needs the v2 root key, which no
+backup holds. An older snapshot opens what the owner has forgotten since it was made. The restored
+store starts held until the owner approves resuming work.
 
 The [copy to the home server](#copies-on-the-home-server) also holds nixie's whole volume, and it
 survives the loss of R2. nixie's older backups keep data and keys in two repositories with separate
