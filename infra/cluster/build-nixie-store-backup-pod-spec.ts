@@ -20,8 +20,7 @@ interface NixieStoreBackupPodInputs {
 }
 
 // The running server writes the copy itself, when the first container asks it to through the socket
-// beside the store. So both containers see the volume at the path the server has it at. When the
-// server is stopped, the first container opens the store and writes the copy.
+// beside the store. So both containers see the volume at the path the server has it at.
 export function buildNixieStoreBackupPodSpec(inputs: NixieStoreBackupPodInputs) {
   const securityContext = {
     allowPrivilegeEscalation: false,
