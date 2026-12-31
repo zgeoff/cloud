@@ -48,7 +48,6 @@ export async function backUpNixieBeforeUpdate(
     return 0;
   }
 
-  // this update is probably the fix for a nixie that is down, and a failed backup would hold it back
   if (ready === '' || ready === '0') {
     // Longer than the 60 s to stop and 300 s to start that nixie's pod allows a restart, so one
     // that is still not ready after this is down.
@@ -73,6 +72,8 @@ export async function backUpNixieBeforeUpdate(
 
       const [, readyNow = ''] = again.stdout.toString().split(' ');
 
+      // this update is probably the fix for a nixie that is down, and a failed backup would hold
+      // it back
       if (readyNow === '' || readyNow === '0') {
         options.print(
           'no nixie backup: nixie stayed not ready, so the update goes ahead without one\n',

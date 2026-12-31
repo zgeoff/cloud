@@ -1,5 +1,3 @@
-// nixie's backup job as its CronJob runs it, in the pinned images, against nixie's volume and a
-// local restic repository, then a restore that a second nixie starts on; not R2 or k3s.
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
@@ -100,6 +98,35 @@ printf '%s\\n' "$sums" | sort -k 3`,
     pod,
   ];
 
+  const copyCommand = (pod: string) => [
+    ...inPod(pod),
+    ...locked,
+    ...live,
+    ...files,
+
+    // a test can put a stand-in for nixie's program in the volume
+    '-e',
+    'PATH=/data/bin:/usr/local/bin:/usr/bin:/bin',
+    ...script,
+    nixieImage,
+    '/opt/backup.sh',
+    'copy',
+  ];
+
+  const uploadCommand = (pod: string, password: string) => [
+    ...inPod(pod),
+    ...locked,
+    ...repository,
+    '-e',
+    `RESTIC_PASSWORD=${password}`,
+    '--mount',
+    `type=volume,src=${name}-data,dst=/data/outgoing,volume-subpath=outgoing`,
+    ...script,
+    image,
+    '/opt/backup.sh',
+    'upload',
+  ];
+
   const startNixie = async (container: string, data: readonly string[]) => {
     await runChecked([
       'docker',
@@ -164,35 +191,17 @@ chown -R 10001:10001 /data /key /repo /restore`,
       ]),
 
     // the pod's two containers, in the order that Kubernetes runs them
-    runCopy: (pod: string) =>
-      run([
-        ...inPod(pod),
-        ...locked,
-        ...live,
-        ...files,
+    runCopy: (pod: string) => run(copyCommand(pod)),
+    runUpload: (pod: string, password = 'fixture-only') => run(uploadCommand(pod, password)),
 
-        // a test can put a stand-in for nixie's program in the volume
-        '-e',
-        'PATH=/data/bin:/usr/local/bin:/usr/bin:/bin',
-        ...script,
-        nixieImage,
-        '/opt/backup.sh',
-        'copy',
-      ]),
-    runUpload: (pod: string, password = 'fixture-only') =>
-      run([
-        ...inPod(pod),
-        ...locked,
-        ...repository,
-        '-e',
-        `RESTIC_PASSWORD=${password}`,
-        '--mount',
-        `type=volume,src=${name}-data,dst=/data/outgoing,volume-subpath=outgoing`,
-        ...script,
-        image,
-        '/opt/backup.sh',
-        'upload',
-      ]),
+    // the pod's two containers, each failing the test with its output when it fails
+    runBackup: async (pod: string) => {
+      await runChecked(copyCommand(pod));
+      await runChecked(uploadCommand(pod, 'fixture-only'));
+    },
+    runNixieCommand: (container: string, ...args: readonly string[]) =>
+      runChecked(['docker', 'exec', container, 'nixie', ...args]),
+    stopNixie: (container: string) => runChecked(['docker', 'stop', container]),
     runRestic: (...args: readonly string[]) =>
       runChecked([
         ...command,
@@ -278,23 +287,38 @@ echo 'a photo' > /data/outgoing/first/nixie/files/photo`);
   ]);
 });
 
-// nixie's backup copies its store whether or not nixie runs, and never needs the root key
-test('it uploads a backup taken while nixie is stopped, which a second nixie starts on', async () => {
+test('it backs up the store while nixie is stopped', async () => {
   const ctx = await setupTest();
   const copy = await ctx.runCopy('first');
-  const upload = await ctx.runUpload('first');
 
-  await ctx.runRestic('restore', 'latest', '--host', 'nixie', '--target', '/restore/nixie');
-
-  const restored = await ctx.runRestore();
-
-  await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
-
-  expect([copy.exitCode, copy.stdout, upload.exitCode, restored.stdout]).toStrictEqual([
+  expect([copy.exitCode, copy.stdout]).toStrictEqual([
     0,
     expect.toStartWith('backed up /data/nixie.db into /data/outgoing/first/nixie;'),
-    0,
-    expect.toInclude('\nrestored /restore/data/nixie.db from /restore/nixie;'),
+  ]);
+});
+
+test('it restores the records of a backup taken while nixie is stopped', async () => {
+  const ctx = await setupTest();
+
+  const server = `${ctx.name}-server`;
+  const restored = `${ctx.name}-restored`;
+
+  await ctx.startNixie(server, ['-v', `${ctx.name}-data:/data`]);
+  await ctx.runNixieCommand(server, 'places', 'mark-known', 'home', '--name', 'Home');
+
+  const kept = await ctx.runNixieCommand(server, 'places', 'list');
+
+  await ctx.stopNixie(server);
+  await ctx.runBackup('first');
+  await ctx.runRestic('restore', 'latest', '--host', 'nixie', '--target', '/restore/nixie');
+  await ctx.runRestore();
+  await ctx.startNixie(restored, ctx.restored);
+
+  const places = await ctx.runNixieCommand(restored, 'places', 'list');
+
+  expect([kept.stdout, places.stdout]).toStrictEqual([
+    expect.toInclude('"name":"Home"'),
+    kept.stdout,
   ]);
 });
 
