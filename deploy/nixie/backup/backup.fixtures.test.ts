@@ -1,4 +1,4 @@
-// nixie's backup job as its CronJob runs it, in the pinned images, against a running nixie and a
+// nixie's backup job as its CronJob runs it, in the pinned images, against nixie's volume and a
 // local restic repository, then a restore that a second nixie starts on; not R2 or k3s.
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
@@ -278,11 +278,24 @@ echo 'a photo' > /data/outgoing/first/nixie/files/photo`);
   ]);
 });
 
-test('it makes no backup while nixie is stopped', async () => {
+// nixie's backup copies its store whether or not nixie runs, and never needs the root key
+test('it uploads a backup taken while nixie is stopped, which a second nixie starts on', async () => {
   const ctx = await setupTest();
   const copy = await ctx.runCopy('first');
+  const upload = await ctx.runUpload('first');
 
-  expect(copy).toMatchObject({ exitCode: 1, stdout: expect.toStartWith('refused no-root-key') });
+  await ctx.runRestic('restore', 'latest', '--host', 'nixie', '--target', '/restore/nixie');
+
+  const restored = await ctx.runRestore();
+
+  await ctx.startNixie(`${ctx.name}-restored`, ctx.restored);
+
+  expect([copy.exitCode, copy.stdout, upload.exitCode, restored.stdout]).toStrictEqual([
+    0,
+    expect.toStartWith('backed up /data/nixie.db into /data/outgoing/first/nixie;'),
+    0,
+    expect.toInclude('\nrestored /restore/data/nixie.db from /restore/nixie;'),
+  ]);
 });
 
 test('it uploads two overlapping backups whole, each from a folder of its own', async () => {

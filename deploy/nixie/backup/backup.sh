@@ -1,7 +1,7 @@
 #!/bin/sh
 # nixie-store-backup copy|upload, the two containers of nixie's backup job
 #
-# copy:   in nixie's image, ask the running nixie for a backup of its store, keys and files into
+# copy:   in nixie's image, run nixie's backup of its store, keys and files into
 #         /data/outgoing/<pod>/nixie. nixie writes the folder itself, so the volume has the same path
 #         in nixie's pod and this one.
 # upload: in the image with restic, upload that folder, remove it and apply retention.
