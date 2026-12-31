@@ -1,0 +1,7 @@
+{
+  "GHSA-ph72-6qx5-m2gq": {
+    "package": "glob",
+    "reason": "The fix is glob 15.0.5, but @pulumi/kubernetes@4.35.2 accepts only ^14.0.2.",
+    "expires": "2027-01-30"
+  }
+}
