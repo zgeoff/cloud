@@ -40,7 +40,7 @@
     "infra": {
       "name": "@zgeoff/cloud-infra",
       "dependencies": {
-        "@heynixie/pulumi-k8s": "0.210.1",
+        "@heynixie/pulumi-k8s": "0.213.0",
         "@impz/pulumi": "9.0.0-rc.16",
         "@pulumi/cloudflare": "6.25.0",
         "@pulumi/command": "1.3.0",
@@ -222,7 +222,7 @@
 
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
 
-    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.210.1", "", { "dependencies": { "tiny-invariant": "1.3.3" }, "peerDependencies": { "@pulumi/kubernetes": ">=4.35.2 <5", "@pulumi/pulumi": ">=3.281.0 <4" } }, "sha512-53X3Y9SX6nzOYDs7SkyJhURgAvNS3ZsHVvuAEbvaYo8YNxhYDqANTPjyA4RL8+nmVuxpdZPzhN3a6eZXvt1dOg=="],
+    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.213.0", "", { "dependencies": { "tiny-invariant": "1.3.3" }, "peerDependencies": { "@pulumi/kubernetes": ">=4.35.2 <5", "@pulumi/pulumi": ">=3.281.0 <4" } }, "sha512-1QJXiaaRjsE3N392q85EGtzrBQIWdr4y/8Sdb40tnFMU5OvCj2OxxOWHlDrJ1yNQgsfEtpjpl6+oljCemUA1oQ=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 
