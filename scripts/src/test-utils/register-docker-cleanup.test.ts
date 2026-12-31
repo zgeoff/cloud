@@ -21,7 +21,7 @@ test('it removes the containers then the volumes and the networks', async () => 
   await removeResources();
 
   expect(readStubCalls(bin).map((call) => call.argv)).toStrictEqual([
-    ['rm', '-f', 'case-job', 'case-shell'],
+    ['rm', '-fv', 'case-job', 'case-shell'],
     ['volume', 'rm', '-f', 'case-state'],
     ['network', 'rm', '-f', 'case-net'],
   ]);
@@ -44,11 +44,11 @@ test('it fails on a removal that fails and still removes the rest', async () => 
 
   // the early run holds the failure, so the after-test run skips this cleanup
   await expect(removeResources()).rejects.toThrow(
-    'docker cleanup failed:\ndocker rm -f case-job exited 1: daemon is gone\n',
+    'docker cleanup failed:\ndocker rm -fv case-job exited 1: daemon is gone\n',
   );
 
   expect(readStubCalls(bin).map((call) => call.argv)).toStrictEqual([
-    ['rm', '-f', 'case-job'],
+    ['rm', '-fv', 'case-job'],
     ['volume', 'rm', '-f', 'case-state'],
   ]);
 });

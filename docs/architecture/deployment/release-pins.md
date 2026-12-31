@@ -131,6 +131,6 @@ The merge job requires a same-repository PR opened by the app and checks commit 
 bot identity. It requires `auto-merge`, holds for `needs-review`, and accepts changes only to the
 dependency's registered pin targets and their associated files, including an updated pin table. The
 job waits for `pr / checks` to succeed and for the other reported check runs, apart from its own
-merge check, to finish with passing conclusions. It asks GitHub to squash only the head it checked,
-so a new push needs its own decision. For host pins, the `Host` workflow runs the NixOS checks
-before it switches the host.
+merge check, to finish with passing conclusions. When a check has several finished runs, the job
+counts only the latest. It asks GitHub to squash only the head it checked, so a new push needs its
+own decision. For host pins, the `Host` workflow runs the NixOS checks before it switches the host.

@@ -291,6 +291,47 @@ test('it copies the store itself while nixie is stopped', async () => {
   ]);
 });
 
+test('it restores the records of a backup taken while nixie is stopped', async () => {
+  const ctx = await setupTest();
+
+  const server = `${ctx.name}-server`;
+  const restored = `${ctx.name}-restored`;
+
+  await ctx.startNixie(server, ['-v', `${ctx.name}-data:/data`]);
+
+  await runChecked([
+    'docker',
+    'exec',
+    server,
+    'nixie',
+    'places',
+    'mark-known',
+    'home',
+    '--name',
+    'Home',
+  ]);
+
+  const kept = await runChecked(['docker', 'exec', server, 'nixie', 'places', 'list']);
+
+  await runChecked(['docker', 'stop', server]);
+
+  const copy = await ctx.runCopy('first');
+  const upload = await ctx.runUpload('first');
+
+  await ctx.runRestic('restore', 'latest', '--host', 'nixie', '--target', '/restore/nixie');
+  await ctx.runRestore();
+  await ctx.startNixie(restored, ctx.restored);
+
+  const places = await runChecked(['docker', 'exec', restored, 'nixie', 'places', 'list']);
+
+  expect([copy.exitCode, upload.exitCode, kept.stdout, places.stdout]).toStrictEqual([
+    0,
+    0,
+    expect.toInclude('"name":"Home"'),
+    kept.stdout,
+  ]);
+});
+
 test('it uploads two overlapping backups whole, each from a folder of its own', async () => {
   const ctx = await setupTest();
 
