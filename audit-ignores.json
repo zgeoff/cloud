@@ -3,5 +3,10 @@
     "package": "glob",
     "reason": "The fix is glob 15.0.5, but @pulumi/kubernetes@4.35.2 accepts only ^14.0.2.",
     "expires": "2027-01-30"
+  },
+  "GHSA-w4g8-mp59-hhc3": {
+    "package": "glob",
+    "reason": "The fix is glob 15.0.14, but @pulumi/kubernetes@4.35.2 accepts only ^14.0.2.",
+    "expires": "2027-01-30"
   }
 }
