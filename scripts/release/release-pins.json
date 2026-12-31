@@ -51,12 +51,12 @@
     "version": "0.6.10"
   },
   "stickybeak": {
-    "version": "0.1.1",
-    "digest": "sha256:2c5e0722ffd7ccb665ca737920b80565cfdfc40b14115c72e5bc6996c8c191d4",
-    "machineDigest": "sha256:593f895824f7dc847b6071b3b8f40b1a5bf437b5ca9e4b92b6abbe1c126d8fd8"
+    "version": "0.1.2",
+    "digest": "sha256:aca39e5a41e12cbc622622fb21ed8ee8e215a9ca52662d621f63ecd122cf42e4",
+    "machineDigest": "sha256:8a10426cc6448fb2ff2ba9fd7237295a363f9b629e7c2ea2eb6fb80b32ee3149"
   },
   "stickybeak-cli": {
-    "version": "0.1.1"
+    "version": "0.1.2"
   },
   "boxxy-cli": {
     "version": "0.15.1"
