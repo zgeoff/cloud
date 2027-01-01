@@ -198,6 +198,8 @@ in
       IMP_ELASTIC_TRANSPARENT_HUGE_PAGES = "off";
       IMP_BUILD_MEMORY_MIB = 1024;
       IMP_BUILD_MAX_MEMORY_MIB = 4096;
+      # no SSH gateway: nothing signs in to an imp over SSH
+      IMP_SSH_PORT = 0;
     };
   };
 
