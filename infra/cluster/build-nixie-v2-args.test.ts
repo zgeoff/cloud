@@ -58,7 +58,6 @@ test('it passes the imported claim and no backup job to a future runtime', async
   expect(claimName).toBe('nixie-data');
 
   expect(args.settings).toMatchObject({
-    wake_after: '15m',
     memory_index_tokens: 8000,
     owner_zone: 'Australia/Sydney',
     model_image: `oven/bun:1.5.0-slim@sha256:${'4'.repeat(64)}`,
@@ -74,6 +73,7 @@ test('it passes the imported claim and no backup job to a future runtime', async
   expect([...Object.keys(args), ...Object.keys(args.settings)]).not.toIncludeAnyMembers([
     'backup',
     'backup_every',
+    'wake_after',
   ]);
 });
 
