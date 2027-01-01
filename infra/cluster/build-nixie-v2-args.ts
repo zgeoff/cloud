@@ -36,7 +36,6 @@ export function buildNixieV2Args(
     rootKey: inputs.secrets.rootKey,
     settings: {
       owner_zone: config.ownerZone,
-      wake_after: '15m',
       impd_url: imp.url,
       host_addresses: imp.host_addresses,
       egress_deny: imp.egress_deny,
