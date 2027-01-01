@@ -61,7 +61,7 @@ test('it merges an imp bump that no nixos checks run covers', () => {
 });
 
 test.each(['update:patch', 'update:minor', 'update:major'])(
-  'it holds a green nixie bump labelled %s and auto-merge during the store upgrade',
+  'it merges a green nixie bump labelled %s and auto-merge',
   (update) => {
     const pr = buildMockBumpPullRequest({
       number: 11,
@@ -88,9 +88,9 @@ test.each(['update:patch', 'update:minor', 'update:major'])(
     expect(
       decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
     ).toStrictEqual({
-      action: 'hold',
+      action: 'merge',
       number: 11,
-      reason: 'a maintainer must review and merge nixie during the store upgrade',
+      head: pr.head,
     });
   },
 );
