@@ -55,7 +55,10 @@ export function decide(input: DecideInput): Decision {
     findLabelHoldReason(input.pr) ??
     findFileHoldReason(input.pr, collectPinFiles(record)) ??
     findCheckHoldReason(input.pr) ??
-    findRequiredCheckHoldReason(input.pr);
+    findRequiredCheckHoldReason(input.pr) ??
+    (record.name === 'nixie'
+      ? 'a maintainer must review and merge nixie during the store upgrade'
+      : undefined);
 
   if (reason !== undefined) {
     return { action: 'hold', number: input.pr.number, reason };
