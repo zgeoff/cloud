@@ -95,13 +95,13 @@ test('it loads the kit config and reports all four pinned sandbox images', async
   });
 });
 
-test('it rejects an invalid wake interval in the mounted config', async () => {
+test('it rejects an invalid memory index size in the mounted config', async () => {
   const ctx = await setupTest();
 
   const config = z.record(z.string(), z.unknown()).parse(Bun.YAML.parse(ctx.fixture.config));
 
-  const result = await ctx.runLoad(JSON.stringify({ ...config, wake_after: 'invalid' }));
+  const result = await ctx.runLoad(JSON.stringify({ ...config, memory_index_tokens: 'invalid' }));
 
   expect(result.exitCode).toBe(1);
-  expect(result.stdout).toContain('wake_after');
+  expect(result.stdout).toContain('memory_index_tokens');
 });
