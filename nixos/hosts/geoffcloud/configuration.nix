@@ -291,6 +291,8 @@ in
     # name beside the imp it names, so a change orphans those rows, and no other impd may use it.
     # An impd older than 6.12.0 does not read the setting
     settings.IMP_IDENTITY_ISSUER = "geoffcloud";
+    # no SSH gateway: nothing signs in to an imp over SSH
+    settings.IMP_SSH_PORT = 0;
   };
 
   # the clients that sign in on impd's public MCP route with a secret (docs/architecture/network/identity-and-credentials.md#owner-and-service-access).
