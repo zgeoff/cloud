@@ -60,37 +60,40 @@ test('it merges an imp bump that no nixos checks run covers', () => {
   ).toStrictEqual({ action: 'merge', number: 9, head: '2222222222222222222222222222222222222222' });
 });
 
-test('it merges a nixie patch with green CI and auto-merge', () => {
-  const pr = buildMockBumpPullRequest({
-    number: 11,
-    authorLogin: 'app/cloud-release-check',
-    head: '3333333333333333333333333333333333333333',
-    labels: ['update:patch', 'auto-merge'],
-    files: [
-      'bun.lock',
-      'infra/package.json',
-      'infra/Pulumi.prod.yaml',
-      'scripts/release/release-pins.json',
-    ],
-    commits: [
-      {
-        oid: '3333333333333333333333333333333333333333',
-        authorLogins: ['cloud-release-check[bot]'],
-      },
-    ],
-    checkRuns: [
-      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
-    ],
-  });
+test.each(['update:patch', 'update:minor', 'update:major'])(
+  'it holds a green nixie bump labelled %s and auto-merge during the store upgrade',
+  (update) => {
+    const pr = buildMockBumpPullRequest({
+      number: 11,
+      authorLogin: 'app/cloud-release-check',
+      head: '3333333333333333333333333333333333333333',
+      labels: [update, 'auto-merge'],
+      files: [
+        'bun.lock',
+        'infra/package.json',
+        'infra/Pulumi.prod.yaml',
+        'scripts/release/release-pins.json',
+      ],
+      commits: [
+        {
+          oid: '3333333333333333333333333333333333333333',
+          authorLogins: ['cloud-release-check[bot]'],
+        },
+      ],
+      checkRuns: [
+        { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      ],
+    });
 
-  expect(
-    decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
-  ).toStrictEqual({
-    action: 'merge',
-    number: 11,
-    head: pr.head,
-  });
-});
+    expect(
+      decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
+    ).toStrictEqual({
+      action: 'hold',
+      number: 11,
+      reason: 'a maintainer must review and merge nixie during the store upgrade',
+    });
+  },
+);
 
 test('it merges a gateway image bump once CI passed', () => {
   const pr = buildMockBumpPullRequest({
