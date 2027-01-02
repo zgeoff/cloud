@@ -145,11 +145,11 @@ the provider's `clusterIdentifier`.
    `bun run ops:preview -- --refresh --diff`. Check the [image pins](#the-images-an-apply-ships).
    Expect only the merged changes that still need to apply.
 4. A policy change can cut off access, and destructive changes can be irreversible. Read any full
-   Tailscale policy diff. If the plan destroys a volume or a backup, or revokes a credential, ask
-   the owner one question that names what is lost, such as "May I apply the delete of the
-   `<claim_name>` volume? Its data is lost." If the plan replaces Grafana's `mcp-viewer` service
-   account, expect the MCP server's token to stop working during the apply, and mint its replacement
-   in step 8. Confirm that you have the credentials for the plan.
+   Tailscale policy diff. If the plan destroys a volume or a backup, or revokes a credential, that
+   no merged pull request calls for, ask the owner one question that names what is lost, such as
+   "May I apply the delete of the `<claim_name>` volume? Its data is lost." If the plan replaces
+   Grafana's `mcp-viewer` service account, expect the MCP server's token to stop working during the
+   apply, and mint its replacement in step 8. Confirm that you have the credentials for the plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
    `bun run ops:up -- --yes --refresh` with the same resource selection or replacement flags as the
    preview. Expect a successful apply. On failure, keep the tag in place. Inspect live changes and
