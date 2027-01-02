@@ -26,10 +26,10 @@ config:
   geoff-cloud:nixie:
     phase: v2
     ownerZone: Australia/Sydney
-    image: ghcr.io/zgeoff/nixie:0.231.0@sha256:c68195d178315a5028e94fb961e9520ac01a04511217a341b72fce62e030dd83
-    codeImage: ghcr.io/zgeoff/nixie-code:0.231.0@sha256:975fdf9ee0002880b6aac7a9aa4ce6faa0dc4b631c6a3c5f0bacc0b0f565b04c
-    computerImage: ghcr.io/zgeoff/nixie-computer:0.231.0@sha256:6ae927e7edc7ea7813b2cf5c6af40789158b08e86bfe48e14f2cf97cfdab01cc
-    drawImage: ghcr.io/zgeoff/nixie-render:0.231.0@sha256:7e414cb3ef6bd5cb209220244b0a0c9dcf768bc4d75b8a6ce6694b49a74d6c43
+    image: ghcr.io/zgeoff/nixie:0.232.0@sha256:d51159d116a95282692f95d501b79f13dca4cf8140f31ac3b126e7cafa10ffe4
+    codeImage: ghcr.io/zgeoff/nixie-code:0.232.0@sha256:975fdf9ee0002880b6aac7a9aa4ce6faa0dc4b631c6a3c5f0bacc0b0f565b04c
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.232.0@sha256:6ae927e7edc7ea7813b2cf5c6af40789158b08e86bfe48e14f2cf97cfdab01cc
+    drawImage: ghcr.io/zgeoff/nixie-render:0.232.0@sha256:7e414cb3ef6bd5cb209220244b0a0c9dcf768bc4d75b8a6ce6694b49a74d6c43
     modelGuestImage: oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
