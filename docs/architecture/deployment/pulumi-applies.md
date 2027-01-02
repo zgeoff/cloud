@@ -52,10 +52,10 @@ cancelled before its doctor finished still gets checked.
 - any operation other than a read, a refresh or no change on Tailscale's `Acl`. Have the owner
   review the `Acl` diff, because the `Acl` writes the whole policy file and can cut off access to
   every machine on the tailnet.
-- a delete or a replacement of the Kubernetes provider or of a namespace, or an operation on either
-  that the guard doesn't know. Replacing the provider replaces every resource under it, and deleting
-  a namespace deletes its workloads and volume claims. pulumi-kubernetes replaces the provider when
-  its `clusterIdentifier` changes, so keep the value when you rename the host.
+- a delete or a replacement of an unprotected Kubernetes provider or namespace, or an operation on
+  either that the guard doesn't know. Replacing the provider replaces every resource under it, and
+  deleting a namespace deletes its workloads and volume claims. pulumi-kubernetes replaces the
+  provider when its `clusterIdentifier` changes, so keep the value when you rename the host.
 
 Pulumi refuses to delete or replace a protected namespace or cluster provider, and `createNamespace`
 and `createClusterProvider` set `protect` on them. It starts refusing once an apply has recorded the
