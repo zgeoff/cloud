@@ -56,6 +56,19 @@ cancelled before its doctor finished still gets checked.
   a namespace deletes its workloads and volume claims. pulumi-kubernetes replaces the provider when
   its `clusterIdentifier` changes, so keep the value when you rename the host.
 
+Pulumi refuses to delete or replace a namespace or the cluster's provider too, because
+`createNamespace` and `createClusterProvider` set `protect` on them. It refuses once an apply has
+recorded the flag in the stack's state. The refusal fails the preview, so the job fails before the
+guard can hold the plan, and the error names the resource.
+
+To delete or replace one on purpose, use two pull requests:
+
+1. Set `protect: false` on that resource alone where the program declares it, and merge. Wait for
+   the release to apply the merge, which leaves the resource in place.
+2. Remove the resource, or make the change that replaces it. The guard holds this plan, so
+   [answer the held run](../../runbooks/prod-apply.md#answer-a-held-run). After a replacement, set
+   `protect: true` again.
+
 The guard passes every other step, including other deletes, replacements and unknown operations. It
 passes steps on the Onidel VM, its cloud firewall, DNS records, tunnel configurations and Cloudflare
 Access too.

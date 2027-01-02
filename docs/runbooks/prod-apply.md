@@ -5,7 +5,10 @@ input, deletes and replacements included. It holds a change to the tailnet polic
 replacement of the Kubernetes provider or a namespace. The `Host` workflow switches the host in a
 run of its own, and the release never waits for its checks. When an app needs a change to the host,
 merge the host's change first, and merge the app's once the host runs it. The Onidel VM is
-protected, so a change that replaces it fails the apply. If the release holds the apply or the apply
+protected, so a change that replaces it fails the apply. The Kubernetes provider and the namespaces
+are protected too, so
+[Pulumi refuses to delete or replace them](../architecture/deployment/pulumi-applies.md#the-plan-guard),
+which fails the release before it can hold the plan. If the release holds the apply or the apply
 stops partway, recover from the exact revision you reviewed. When you apply by hand, check for drift
 at the deployed revision before changing production. Check again at the applied revision before
 moving `deployed/prod`. See
@@ -26,10 +29,10 @@ moving `deployed/prod`. See
 
 2. A replacement or deletion can interrupt service or remove data. The release holds one for review
    only when it hits the Kubernetes provider or a namespace. Replacing the protected VM fails the
-   apply. Check each replacement and deletion, and resolve every unexpected operation before
-   merging. If the plan changes the Tailscale policy, the release holds the apply, so have the owner
-   review the full diff, because Pulumi replaces the whole policy. Expect a plan that matches the
-   intended change.
+   apply, and so does deleting or replacing a protected provider or namespace. Check each
+   replacement and deletion, and resolve every unexpected operation before merging. If the plan
+   changes the Tailscale policy, the release holds the apply, so have the owner review the full
+   diff, because Pulumi replaces the whole policy. Expect a plan that matches the intended change.
 3. After the merge, [read the push run](#read-a-run). Expect a release outcome for a revision that
    includes your change.
 
