@@ -8,10 +8,10 @@ merge the host's change first, and merge the app's once the host runs it. The On
 protected, so a change that replaces it fails the apply. The Kubernetes provider and the namespaces
 are protected too, so
 [Pulumi refuses to delete or replace them](../architecture/deployment/pulumi-applies.md#the-plan-guard),
-which fails the release before it can hold the plan. If the release holds the apply or the apply
-stops partway, recover from the exact revision you reviewed. When you apply by hand, check for drift
-at the deployed revision before changing production. Check again at the applied revision before
-moving `deployed/prod`. See
+and the release fails instead of holding. It holds such a change only once the resource is
+unprotected. If the release holds the apply or the apply stops partway, recover from the exact
+revision you reviewed. When you apply by hand, check for drift at the deployed revision before
+changing production. Check again at the applied revision before moving `deployed/prod`. See
 [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
@@ -27,12 +27,13 @@ moving `deployed/prod`. See
 
    Expect a refreshed plan for the branch against production.
 
-2. A replacement or deletion can interrupt service or remove data. The release holds one for review
-   only when it hits the Kubernetes provider or a namespace. Replacing the protected VM fails the
-   apply, and so does deleting or replacing a protected provider or namespace. Check each
-   replacement and deletion, and resolve every unexpected operation before merging. If the plan
-   changes the Tailscale policy, the release holds the apply, so have the owner review the full
-   diff, because Pulumi replaces the whole policy. Expect a plan that matches the intended change.
+2. A replacement or deletion can interrupt service or remove data. Replacing the protected VM fails
+   the apply, and so does deleting or replacing a protected Kubernetes provider or namespace. The
+   release holds a deletion or replacement for review only when it hits an unprotected provider or
+   namespace. Check each replacement and deletion, and resolve every unexpected operation before
+   merging. If the plan changes the Tailscale policy, the release holds the apply, so have the owner
+   review the full diff, because Pulumi replaces the whole policy. Expect a plan that matches the
+   intended change.
 3. After the merge, [read the push run](#read-a-run). Expect a release outcome for a revision that
    includes your change.
 
