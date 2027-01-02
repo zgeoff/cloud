@@ -35,15 +35,16 @@ covers.
    current generation, guest inventory and changes to access since the copy. Choose a copy in
    `/root/imp-db-backups/` and a NixOS generation that runs imp-host under Podman. Check for an
    integrity result of `ok`. Match the image digest in `imp-host.service` to `COPY-INFO`.
-2. Pause other host switches because switching generations can start impd. Block callers and run
+2. Step 3 replaces the live database, so ask the owner while impd still runs: "May I restore impd's
+   database from `<copy>`? Every change made in impd since that copy is lost." Then pause other host
+   switches because switching generations can start impd. Block callers and run
    `systemctl stop imp-host`. Expect the container to stop and `findmnt -rn -S tank/imp` to return
    no mounts.
-3. When you restore the copy, you replace the live database, so ask the owner: "May I restore impd's
-   database from `<copy>`? Every change made in impd since that copy is lost." If you choose a NixOS
-   generation other than the one running, the restore sets the boot profile and activates that
-   generation. Run `restore-impd-db /root/imp-db-backups/<copy> <generation>` as root on the host.
-   Expect the matching imp-host to start and the command to report a saved `pre-restore-*`
-   directory. If the command fails, follow
+3. When you restore the copy, you replace the live database. If you choose a NixOS generation other
+   than the one running, the restore sets the boot profile and activates that generation. Run
+   `restore-impd-db /root/imp-db-backups/<copy> <generation>` as root on the host. Expect the
+   matching imp-host to start and the command to report a saved `pre-restore-*` directory. If the
+   command fails, follow
    [Continue an interrupted database restore](#continue-an-interrupted-database-restore).
 4. Compare `impz list` with the recovery point. Keep unreferenced files until you reconcile the
    inventory because disks and checkpoints can remain after their database rows are gone. With impd
@@ -73,7 +74,8 @@ covers.
    original ownership and root-only access. Check SQLite integrity with the WAL present. Flush and
    unmount the dataset before activating the original generation. Expect SQLite to report `ok` and
    impd to show the pre-restore inventory. If you lack a complete saved pair, keep imp-host down,
-   pick a checked recovery point, and ask the question of step 3 for it.
+   pick a checked recovery point, and ask the question of step 2 of
+   [the database rollback](#2-roll-impds-database-back) for it.
 
 ## 3. Roll the host back one generation
 
