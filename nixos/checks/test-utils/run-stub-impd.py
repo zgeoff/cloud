@@ -8,10 +8,10 @@
 # A request it does not expect, any other method or path, is recorded too and answered with a
 # failure: 500, text/plain, "unexpected request: <method> <path>"; to a HEAD, as HTTP has it,
 # with the headers alone. The shapes the check passes are impd's, as the pinned imp answers them
-# (Elysia 2.0.0-rc.7 on the Bun of its host/Dockerfile): /health is 200,
+# (Elysia 2.0.0-rc.9 on the Bun of its host/Dockerfile): /health is 200,
 # "application/json;charset=utf-8", {"status":"ok","ready":true,"warnings":[]} with no reboot
-# reason and no storage warnings (services/daemon/src/surface/create-app.ts,
-# buildHealthWarnings), and a route no handler matches is 404, "application/problem+json",
+# reason and no storage warnings (services/daemon/src/api/build-health.ts), and a route no handler
+# matches is 404, "application/problem+json",
 # {"type":"not-found","code":"not-found","status":404,"title":"Not Found"} (Elysia's default,
 # which create-app.ts keeps).
 # nixos/checks/test-utils-check.nix tests it and pins those shapes to imp's source.

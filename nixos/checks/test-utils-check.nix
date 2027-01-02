@@ -475,16 +475,14 @@ let
     {
       title = "it run-stub-impd holds to the pinned imp: its /health handler, buildHealth and its empty warnings, the default 404 of Elysia, Elysia 2.0.0-rc.9 and a Bun at the hashes of this check";
       script = ''
-        handlers=$(grep -cxF "    .get('/health', () =>" ${imp}/services/daemon/src/surface/create-app.ts || true)
-        grep -xF -A10 "    .get('/health', () =>" ${imp}/services/daemon/src/surface/create-app.ts > handler || true
-        # with no reboot reason, no storage warnings, no parked operation and no API part that
-        # warns or is unready, the body is the ready one with the empty warnings the stand-in's
-        # bodies hold
-        grep -xF -A9 'function buildHealthWarnings(' ${imp}/services/daemon/src/surface/create-app.ts > warnings || true
+        handlers=$(grep -cxF "    .get('/health', () =>" ${imp}/services/daemon/src/api/create-app.ts || true)
+        grep -xF -A5 "    .get('/health', () =>" ${imp}/services/daemon/src/api/create-app.ts > handler || true
+        # with no reboot reason, no storage warnings and no API part that warns or is unready, the
+        # body is the ready one with the empty warnings the stand-in's bodies hold
         # the handler's buildHealth is build-health.ts's, with no other import of it and no local one
-        health_names=$(grep -E '\bbuildHealth\b' ${imp}/services/daemon/src/surface/create-app.ts | grep -vxF '      buildHealth(' || true)
+        health_names=$(grep -E '\bbuildHealth\b' ${imp}/services/daemon/src/api/create-app.ts | grep -vxF '      buildHealth(deps.apiParts.parts, deps.isReady(), {' || true)
         # an Elysia onError hook would replace the default 404; create-app.ts's onError is oRPC's
-        error_hooks=$(grep -cF '.onError(' ${imp}/services/daemon/src/surface/create-app.ts || true)
+        error_hooks=$(grep -cF '.onError(' ${imp}/services/daemon/src/api/create-app.ts || true)
         elysia=$(jq -r '.workspaces.catalog.elysia' ${imp}/package.json)
         grep -oE '"(elysia|deuri|exact-mirror|memoirist|typebox)": \["[^"]+".*"sha512-[^"]+"\]' \
           ${imp}/bun.lock | sed -E 's/^"([^"]+)": \["([^"]+)".*"(sha512-[^"]+)"\]$/\2 \3/' | sort > locked
@@ -492,45 +490,32 @@ let
         assert_equal "$handlers" 1
         diff -u - handler <<'EOF'
             .get('/health', () =>
-              buildHealth(
-                deps.apiParts.parts,
-                deps.isReady(),
-                buildHealthWarnings(
-                  deps.imps.readRebootReason(),
-                  deps.storage.readWarnings(),
-                  deps.operations.listParked().length,
-                ),
-              ),
+              buildHealth(deps.apiParts.parts, deps.isReady(), {
+                rebootReason: deps.imps.readRebootReason(),
+                storage: deps.storage.readWarnings(),
+              }),
             )
         EOF
-        diff -u - warnings <<'EOF'
-        function buildHealthWarnings(
-          rebootReason: string | null,
-          storageWarnings: readonly string[],
-          parkedCount: number,
-        ): string[] {
-          const reboot = rebootReason === null ? [] : [`host needs a reboot: ''${rebootReason}`];
-          const parked = parkedCount === 0 ? [] : [`parked operations: ''${String(parkedCount)}`];
-
-          return [...reboot, ...storageWarnings, ...parked];
-        }
-        EOF
-        assert_equal "$health_names" "import { buildHealth } from '../api/build-health';"
+        assert_equal "$health_names" "import { buildHealth } from './build-health';"
         diff -u - ${imp}/services/daemon/src/api/build-health.ts <<'EOF'
         import type { ApiPart } from './types';
 
-        export function buildHealth(
-          parts: readonly ApiPart[],
-          ready: boolean,
-          warnings: readonly string[],
-        ) {
+        interface HostWarnings {
+          readonly rebootReason: string | null;
+          readonly storage: readonly string[];
+        }
+
+        export function buildHealth(parts: readonly ApiPart[], ready: boolean, host: HostWarnings) {
+          const listed = parts.flatMap((part) => part.listWarnings?.() ?? []);
+          const isListed = listed.some((warning) => warning.code === 'HOST_NEEDS_REBOOT');
+
+          const reboot =
+            host.rebootReason === null || isListed ? [] : [`host needs a reboot: ''${host.rebootReason}`];
+
           return {
             status: 'ok',
             ready: ready && parts.every((part) => part.isReady?.() ?? true),
-            warnings: [
-              ...warnings,
-              ...parts.flatMap((part) => part.listWarnings?.().map((warning) => warning.message) ?? []),
-            ],
+            warnings: [...reboot, ...host.storage, ...listed.map((warning) => warning.message)],
           };
         }
         EOF
@@ -543,7 +528,7 @@ let
         elysia@2.0.0-rc.9 sha512-oPeYJzQY3chAcQUmlNAYkKqOl+SlrPTubyChQAvbocv2pDiQlhgtFGqkLKSzXsbGGwJ3OE2pOASedrBZ7g0jSQ==
         exact-mirror@1.2.8 sha512-4bEKVLTggcLb7nZHwVBUryDqsToSZvQsJ/mzxYtb4fl4agzMyLELyQgG8oFIyy+oYLQbSOIQtiS0GllAC3z11g==
         memoirist@1.2.4 sha512-4ZQz65pzZQl1fQEy0EPplIo+rzn0c1vzrqhrdnswr2IKYoPje58p2hZCCeiDD3iB0Bh6OVIaScirDIw8S5qHaQ==
-        typebox@1.4.9 sha512-ZGAzjd4RT7qn4w1XmZ/J9tp8xM3rhBUcdJICsFcDhuGIaptSNJ8wbkvWDmi/1Q5Tt7ci41J2Zo4TWibq5F+tsw==
+        typebox@1.4.10 sha512-J4vXsQP+0BgbTD/VXngh2nNvCYDoOUmxX86q3f3CMXDns2O5P5HNezEspzwH3pBztHDy6rFQb6X6FqoXsZocqA==
         EOF
         sort expected > expected-sorted
         diff -u expected-sorted locked
@@ -603,14 +588,14 @@ let
         }
         unpack typebox ${
           pkgs.fetchurl {
-            url = "https://registry.npmjs.org/typebox/-/typebox-1.4.9.tgz";
-            hash = "sha512-ZGAzjd4RT7qn4w1XmZ/J9tp8xM3rhBUcdJICsFcDhuGIaptSNJ8wbkvWDmi/1Q5Tt7ci41J2Zo4TWibq5F+tsw==";
+            url = "https://registry.npmjs.org/typebox/-/typebox-1.4.10.tgz";
+            hash = "sha512-J4vXsQP+0BgbTD/VXngh2nNvCYDoOUmxX86q3f3CMXDns2O5P5HNezEspzwH3pBztHDy6rFQb6X6FqoXsZocqA==";
           }
         }
         cat > $out/app.ts <<'EOF'
         import { Elysia } from 'elysia';
 
-        // services/daemon/src/surface/create-app.ts's /health handler, with impd ready, no reboot
+        // services/daemon/src/api/create-app.ts's /health handler, with impd ready, no reboot
         // reason and no storage warnings
         const app = new Elysia()
           .get('/health', () => ({ status: 'ok', ready: true, warnings: [] }))
