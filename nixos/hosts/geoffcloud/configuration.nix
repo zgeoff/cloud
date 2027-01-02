@@ -635,6 +635,22 @@ in
     socketGroup = "atc";
   };
 
+  # Tempo's and Bugsink's volumes (docs/design/observability-rework/telemetry-ingest.md#constraints),
+  # each on its own quota, under a local-path StorageClass on its mountpoint
+  services.ingest-datasets = {
+    enable = true;
+    children = {
+      tempo = {
+        quota = "12G";
+        mountPoint = "/var/lib/ingest/tempo";
+      };
+      bugsink = {
+        quota = "8G";
+        mountPoint = "/var/lib/ingest/bugsink";
+      };
+    };
+  };
+
   services.k3s = {
     enable = true;
     role = "server";

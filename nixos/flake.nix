@@ -39,6 +39,7 @@
         ./modules/cloud-host-firewall.nix
         ./modules/bridge-relays.nix
         ./modules/git-mirror.nix
+        ./modules/ingest-datasets.nix
         ./modules/host-state-backup.nix
         ./modules/public-front.nix
         ./modules/tank-cloud.nix
