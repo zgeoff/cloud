@@ -9,6 +9,10 @@ Before you format `rpool`, save the root-only files in `/var/lib/atc-daemon-secr
 them. Stop if you cannot recover the credentials. impd retains the tokens on `fast` but cannot
 return their values.
 
+While the server still runs, ask the owner: "May I destroy `rpool` on `geoffcloud-home`? The old
+system, and each file on it that I haven't saved, are lost." Start only after a yes. Skip the
+question on new drives.
+
 1. Start the server from a NixOS installer that has ZFS and your SSH key. Check the drives' serial
    numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
 2. In the shell of step 3 of
@@ -29,8 +33,7 @@ return their values.
    Expect `PTTYPE="gpt"` and a partition name, `fast-a` or `fast-b`, for each drive.
 
 4. Destroy `rpool` alone, and skip this step on new drives. **Never run disko's `destroy` mode**,
-   because it wipes both drives, `fast` included. First ask the owner: "May I destroy `rpool` on
-   `geoffcloud-home`? The old system, and each file on it that I haven't saved, are lost."
+   because it wipes both drives, `fast` included.
 
    ```bash
    zpool import -N -f rpool && zpool destroy rpool
