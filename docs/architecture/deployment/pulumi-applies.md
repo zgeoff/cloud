@@ -14,7 +14,8 @@ flowchart TD
   Inputs -->|No| Skip["Keep deployed/prod"]
   Inputs -->|Yes| Lease["Take the prod lease"]
   Lease --> Guard{"Candidate preview and plan guard"}
-  Guard -->|Tailnet policy, provider or namespace| Hold["Owner review"]
+  Guard -->|Tailnet policy, or an unprotected provider or namespace| Hold["Owner review"]
+  Guard -->|Preview fails, as on a protected provider or namespace| Fail["Job fails"]
   Guard -->|Passed| Apply["Refresh state and apply candidate"]
   Apply --> Tag["Advance deployed/prod"]
 ```
@@ -62,16 +63,9 @@ recorded the flag in the stack's state. The refusal fails the preview, so the jo
 guard can hold the plan, and the log names the resource. The guard holds such a plan only when the
 resource is unprotected.
 
-To delete one on purpose, use two pull requests:
-
-1. Set `protect: false` on that resource alone where the program declares it, and merge. Wait for
-   the release to apply the merge, which leaves the resource in place.
-2. Remove the resource. The guard holds this plan, so
-   [answer the held run](../../runbooks/prod-apply.md#answer-a-held-run).
-
-To replace one on purpose, set `protect: false` in the pull request that makes the replacing change,
-and set `protect: true` again once it is applied. A replacement of the provider replaces every
-namespace too, so set `protect: false` on each of them as well.
+A delete reads the flag that the state records, so a change can remove a resource only after an
+apply has unprotected it. To delete or replace one on purpose, follow
+[Remove or replace a protected resource](../../runbooks/prod-apply.md#remove-or-replace-a-protected-resource).
 
 The guard passes every other step, including other deletes, replacements and unknown operations. It
 passes steps on the Onidel VM, its cloud firewall, DNS records, tunnel configurations and Cloudflare
