@@ -7,10 +7,11 @@ import { createEgressDenyAll } from './create-egress-deny-all.ts';
 import { createEgressDeny } from './create-egress-deny.ts';
 
 export function createNamespace(name: PulumiNamespace, cluster: Provider): Namespace {
+  // protected, because a deleted namespace takes its volume claims with it
   const namespace = new Namespace(
     name,
     { metadata: buildNamespaceMetadata(name) },
-    { provider: cluster },
+    { provider: cluster, protect: true },
   );
 
   if (clusterNamespaces[name].egress === 'deny') {

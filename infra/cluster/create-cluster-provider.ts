@@ -14,5 +14,6 @@ export function createClusterProvider(
   // first, because a stack transform sees only the resources registered after it
   registerPortForwardGuard();
 
-  return new Provider(name, { ...args, clusterIdentifier });
+  // protected, because a replaced or deleted provider takes every resource under it
+  return new Provider(name, { ...args, clusterIdentifier }, { protect: true });
 }
