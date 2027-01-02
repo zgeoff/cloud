@@ -26,13 +26,14 @@
 # JSON.stringify(…, null, 2)). A running or sleeping imp counts as on 2 MiB pages when either file
 # says so, because a wake between the listing and the read removes the snapshot's file; with
 # neither, it is on 4 KiB pages. An imp in another state has no guest. The script lists the imps
-# with `impz list --builders`, since a plain listing leaves out the image builders impd runs
-# for builds, and reads the files with one `podman exec`, both over ssh. `impz stop` does not take
-# a builder, so a builder on 4 KiB pages fails every mode before any stop: run the script again
-# once its build ends. --check exits 1 when it finds an imp on 4 KiB pages, and an ssh failure
-# stops every mode with ssh's exit code. impd's names hold only lowercase letters, digits and
-# hyphens (NameSchema in packages/api/src/schemas/name-schema.ts), and the script checks each
-# before it puts one in a remote command.
+# and the image builds running now, and reads the files, with one `podman exec` each, both over
+# ssh. impd runs a build in a builder that `impz list` leaves out and `impz stop` does not take, and
+# names the builder only once it has booted (services/daemon/src/services/images/builders/
+# create-builders.ts), so any running build fails every mode before any stop: run the script again
+# once the build ends. --check exits 1 when it finds an imp on 4 KiB pages, and an ssh failure stops every
+# mode with ssh's exit code. impd's names hold only lowercase letters, digits and hyphens
+# (NameSchema in libs/api/src/schemas/name-schema.ts), and the script checks each before it puts
+# one in a remote command.
 set -euo pipefail
 
 mode=stop
@@ -49,20 +50,24 @@ fi
 host="$1"
 imps_dir=/var/lib/imp/imps
 
-# The host switch runs this against the impz of the old release, which lists with `ls` and prints
-# JSON only with --json. A later impz has `list` alone and always prints JSON. The help of `list`
-# tells them apart without impd, so a refusal from impd reaches the operator as it is.
-records="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'if impz list --help >/dev/null 2>&1; then impz list --builders; else impz ls --json --builders; fi'")"
-# one `<id> <name> <state> <kind>` line per imp, its kind `user` or `builder`
-imps="$(jq -r '.[] | "\(.id) \(.name) \(.state) \(.kind // "user")"' <<< "$records")"
+# the array of imps, then the array of builds
+records="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'impz list && impz images builds'")"
+builds="$(jq -rs '.[1][].name' <<< "$records")"
+if [ -n "$builds" ]; then
+  while read -r build; do
+    echo "image build $build: its builder is a guest that impz stop does not take" >&2
+  done <<< "$builds"
+  echo "wait for each build to end, then run this again" >&2
+  exit 1
+fi
+# one `<id> <name> <state>` line per imp
+imps="$(jq -rs '.[0][] | "\(.id) \(.name) \(.state)"' <<< "$records")"
 # one `<id> <snapshot pages> <vm pages>` line per imp folder, each 2M or 4K
 sizes="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'cd $imps_dir && for d in *; do s=4K; v=4K; grep -qs \"\\\"hugePages\\\": \\\"2M\\\"\" \"\$d/snapshot/meta.json\" && s=2M; grep -qs \"\\\"hugePages\\\": \\\"2M\\\"\" \"\$d/vm.json\" && v=2M; echo \"\$d \$s \$v\"; done'")"
 
 # `<name> <state>` of each imp whose guest is on 4 KiB pages
 declare -A states=()
-# `<name> <state>` of each image builder whose guest is on 4 KiB pages
-builders=()
-while read -r id name state kind; do
+while read -r id name state; do
   [ -n "${id:-}" ] || continue
   case "$state" in
     sleeping | running) ;;
@@ -77,21 +82,8 @@ while read -r id name state kind; do
     echo "impd's imp '$name' has a name that is not a plain impd name; stop it by hand" >&2
     exit 1
   fi
-  if [ "$kind" = builder ]; then
-    builders+=("$name $state")
-  else
-    states["$name"]="$state"
-  fi
+  states["$name"]="$state"
 done <<< "$imps"
-
-if [ "${#builders[@]}" -gt 0 ]; then
-  for builder in "${builders[@]}"; do
-    echo "image builder ${builder% *}: its ${builder#* } guest is on 4 KiB pages, and impz stop" \
-      "does not take a builder" >&2
-  done
-  echo "wait for each build to end, then run this again" >&2
-  exit 1
-fi
 
 order=()
 last=()

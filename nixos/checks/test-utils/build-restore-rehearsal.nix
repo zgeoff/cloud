@@ -7,16 +7,17 @@
 # (build-stub-imp-host-image.nix). Beside them, generations that are this VM's own
 # specialisations, one of them an imp-host that runs under Docker, as imp before 6.0.0 ran it.
 #
-# Given a name and a function from the two images ({ image28, image29 }, each
-# { layout, ref, digestRef }) to the subtests' script, it returns the NixOS test. One VM boots
-# once. Its script runs the three boot subtests first, then defines setup_test(), which returns the
-# VM to the same boot state before each subtest: the 0.29.0 system running, its image pulled
-# fresh, an empty tank/imp mounted nowhere, generations 1 to 3, and nothing an earlier subtest
-# left. The given subtests
-# follow, each calling setup_test() first. It needs KVM, and the checks it builds read
-# scripts/src/test-utils/shell beside nixos/, so they build only from the repo root. The test utilities pass their own check
-# (test-utils-check.nix) before the VM runs, and every check that uses this runs it on every
-# build: its boot subtests are its tests, and impd-restore-reset.nix checks its reset.
+# Given a name and a function from the two images (image28 and image29, each { layout, ref,
+# digestRef }) and memoryTables, the SQL that makes the tables of a database with no imp, to the
+# subtests' script, it returns the NixOS test. One VM boots once. Its script runs the three boot
+# subtests first, then defines setup_test(), which returns the VM to the same boot state before
+# each subtest: the 0.29.0 system running, its image pulled fresh, an empty tank/imp mounted
+# nowhere, generations 1 to 3, and nothing an earlier subtest left. The given subtests follow,
+# each calling setup_test() first. It needs KVM, and the checks it builds read
+# scripts/src/test-utils/shell beside nixos/, so they build only from the repo root. The test
+# utilities pass their own check (test-utils-check.nix) before the VM runs, and every check that
+# uses this runs it on every build: its boot subtests are its tests, and impd-restore-reset.nix
+# checks its reset.
 { nixpkgs, imp }:
 { name, subtests }:
 let
@@ -29,6 +30,9 @@ let
   testUtilsCheck = import ../test-utils-check.nix { inherit pkgs imp; };
   shellLib = import ./build-shell-lib-source.nix { inherit lib; };
   impdDbTools = pkgs.callPackage ../../packages/impd-db-tools { };
+  # the columns of impd's imps that restore-impd-db reads, and impd's table of holds with the indexes
+  # that decide which second hold is refused (migration 084 of zgeoff/impz)
+  memoryTables = "CREATE TABLE imps (id TEXT PRIMARY KEY, disk_bytes INTEGER, disk_grow_pending INTEGER); CREATE TABLE file_holds (artifact_id TEXT NOT NULL, holder TEXT NOT NULL, label TEXT); CREATE UNIQUE INDEX file_holds_label ON file_holds (holder, label) WHERE label IS NOT NULL; CREATE UNIQUE INDEX file_holds_unlabelled ON file_holds (holder, artifact_id) WHERE label IS NULL;";
 in
 pkgs.testers.runNixOSTest {
   inherit name;
@@ -224,31 +228,37 @@ pkgs.testers.runNixOSTest {
 
     def write_dataset(migrations, marker, secret):
         """Writes tank/imp as a running imp leaves it: db/imp.sqlite in WAL mode, its -shm and
-        -wal kept, holding a kysely_migration row for each of <migrations> and a marker table
-        with <marker>, and secrets/glm holding <secret> and a newline. Returns the sha256sum
-        lines of the three database files, which read_database_sums() reads again."""
+        -wal kept, holding a kysely_migration row for each of <migrations>, a marker table
+        with <marker> and the tables of an impd with no imp, and secrets/glm holding <secret>
+        and a newline. Returns the sha256sum lines of the three database files, which
+        read_database_sums() reads again."""
         rows = ",".join(f"('{name}','t')" for name in migrations)
         machine.succeed("mkdir -p /mnt/imp && mount -t zfs tank/imp /mnt/imp")
         machine.succeed("install -d -m 0700 /mnt/imp/db")
         machine.succeed("install -d -m 0700 /mnt/imp/secrets")
         machine.succeed(f"printf '%s\\n' '{secret}' > /mnt/imp/secrets/glm && chmod 0600 /mnt/imp/secrets/glm")
         machine.succeed(
-            f"sqlite3 /mnt/imp/db/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES {rows};\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('{marker}');\""
+            f"sqlite3 /mnt/imp/db/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES {rows};\" 'CREATE TABLE marker (v TEXT);' '${memoryTables}' \"INSERT INTO marker VALUES ('{marker}');\""
         )
         db_sums = machine.succeed("cd /mnt/imp/db && sha256sum imp.sqlite imp.sqlite-shm imp.sqlite-wal")
         machine.succeed("umount /mnt/imp")
         return db_sums
 
 
+    def write_empty_memories(copy):
+        """Adds the tables of an impd with no imp to the database of root's copy <copy>."""
+        machine.succeed(f"sqlite3 ~/imp-db-backups/{copy}/imp.sqlite '${memoryTables}'")
+
+
     def write_copy(copy, migrations, marker, image):
         """Writes the copy directory <copy> as copy-impd-db-host leaves it: imp.sqlite holding a
-        kysely_migration row for each of <migrations> and a marker table with <marker>, and a
-        COPY-INFO of an intact copy from imp 0.28.0 that names the newest of <migrations> and
-        <image>."""
+        kysely_migration row for each of <migrations>, a marker table with <marker> and the
+        tables of an impd with no imp, and a COPY-INFO of an intact copy from imp 0.28.0 that
+        names the newest of <migrations> and <image>."""
         rows = ",".join(f"('{name}','t')" for name in migrations)
         machine.succeed(f"install -d -m 0700 {copy}")
         machine.succeed(
-            f"sqlite3 {copy}/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES {rows};\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('{marker}');\""
+            f"sqlite3 {copy}/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES {rows};\" 'CREATE TABLE marker (v TEXT);' '${memoryTables}' \"INSERT INTO marker VALUES ('{marker}');\""
         )
         machine.succeed(
             f"printf '%s\\n' 'path /var/lib/imp/db/imp.sqlite' \"sizeBytes $(stat -c %s {copy}/imp.sqlite)\" 'lastMigration {migrations[-1]}' 'impVersion 0.28.0' 'createdAt 2026-10-04T00:00:00.000Z' 'integrity ok' 'image {image}' > {copy}/COPY-INFO"
@@ -276,5 +286,5 @@ pkgs.testers.runNixOSTest {
 
 
   ''
-  + subtests { inherit image28 image29; };
+  + subtests { inherit image28 image29 memoryTables; };
 }

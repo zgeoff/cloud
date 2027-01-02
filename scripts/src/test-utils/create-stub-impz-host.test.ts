@@ -11,57 +11,23 @@ function setupTest() {
 }
 
 test.each([
-  { version: 8, call: 'info --json', exitCode: 0, stdout: '{"version":"8.21.0"}\n', stderr: '' },
-  { version: 8, call: 'info', exitCode: 0, stdout: 'version     8.0.0\n', stderr: '' },
+  { call: 'list', exitCode: 0, stdout: '[{"id":"imp_1"}]\n', stderr: '' },
+  { call: 'images builds', exitCode: 0, stdout: '[{"name":"lamp"}]\n', stderr: '' },
+  { call: 'stop anvil', exitCode: 0, stdout: '{"name":"anvil","state":"stopped"}\n', stderr: '' },
   {
-    version: 8,
     call: 'list --builders',
     exitCode: 2,
     stdout: '',
-    stderr: 'impz: unknown command list (see impz --help)\n',
+    stderr:
+      '{"error":{"kind":"usage","message":"unknown flag --builders for list (see --help)"}}\n',
   },
-  {
-    version: 8,
-    call: 'list --help',
-    exitCode: 2,
-    stdout: '',
-    stderr: 'impz: unknown command list (see impz --help)\n',
-  },
-  {
-    version: 9,
-    call: 'list --help',
-    exitCode: 0,
-    stdout: 'List imps (impz list v9.0.0)\n',
-    stderr: '',
-  },
-  { version: 9, call: 'info', exitCode: 0, stdout: '{"version":"8.21.0"}\n', stderr: '' },
-  {
-    version: 9,
-    call: 'info --json',
-    exitCode: 2,
-    stdout: '',
-    stderr: '{"error":{"kind":"usage","message":"unknown flag --json for info (see --help)"}}\n',
-  },
-  {
-    version: 9,
-    call: 'ls --json --builders',
-    exitCode: 2,
-    stdout: '',
-    stderr: '{"error":{"kind":"usage","message":"unknown command ls (see impz --help)"}}\n',
-  },
-  {
-    version: 9,
-    call: 'ls --builders',
-    exitCode: 2,
-    stdout: '',
-    stderr: '{"error":{"kind":"usage","message":"unknown command ls (see impz --help)"}}\n',
-  },
-] as const)('it answers impz $version’s $call with exit $exitCode', async (row) => {
+  { call: 'ls', exitCode: 97, stdout: '', stderr: 'unexpected: ls\n' },
+] as const)('it answers impz $call with exit $exitCode', async (row) => {
   const ctx = setupTest();
 
   const host = createStubImpzHost(ctx.directory, {
-    version: row.version,
-    info: '{"version":"8.21.0"}',
+    imps: '[{"id":"imp_1"}]',
+    builds: '[{"name":"lamp"}]',
   });
 
   const result = await runProcess([
@@ -85,14 +51,14 @@ test.each([
 test('it refuses the listing with the given error and exit 1', async () => {
   const ctx = setupTest();
 
-  createStubImpzHost(ctx.directory, { version: 9, listingRefusal: 'refused\n' });
+  createStubImpzHost(ctx.directory, { listingRefusal: 'refused\n' });
 
   const result = await runProcess([
     join(ctx.directory, 'ssh'),
     '-o',
     'BatchMode=yes',
     'root@geoffcloud',
-    'podman exec imp-host impz list --builders',
+    'podman exec imp-host impz list',
   ]);
 
   expect(result).toStrictEqual({
@@ -106,7 +72,7 @@ test('it refuses the listing with the given error and exit 1', async () => {
 test('it refuses a call to another destination with exit 97', async () => {
   const ctx = setupTest();
 
-  createStubImpzHost(ctx.directory, { version: 9 });
+  createStubImpzHost(ctx.directory, {});
 
   const result = await runProcess([
     join(ctx.directory, 'ssh'),

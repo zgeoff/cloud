@@ -143,9 +143,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     access: ssh('true'),
     readCurrent: [...ssh('readlink'), '/run/current-system'],
     listFailedUnits: [...ssh('systemctl'), '--failed', '--no-legend', '--plain'],
-    listImps: ssh(
-      "podman exec imp-host sh -c 'if impz list --help >/dev/null 2>&1; then impz list --builders; else impz ls --json --builders; fi'",
-    ),
+    listImps: ssh("podman exec imp-host sh -c 'impz list && impz images builds'"),
     readImpPages: ssh(
       String.raw`podman exec imp-host sh -c 'cd /var/lib/imp/imps && for d in *; do s=4K; v=4K; grep -qs "\"hugePages\": \"2M\"" "$d/snapshot/meta.json" && s=2M; grep -qs "\"hugePages\": \"2M\"" "$d/vm.json" && v=2M; echo "$d $s $v"; done'`,
     ),

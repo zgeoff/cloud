@@ -20,7 +20,11 @@ in
 import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
   name = "impd-restore-rehearsal";
   subtests =
-    { image28, image29 }:
+    {
+      image28,
+      image29,
+      memoryTables,
+    }:
     ''
       import re
 
@@ -98,6 +102,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
               "== publish",
               "== unmount",
@@ -159,18 +165,10 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert secret_saved == 0, "the saved secret differs from the one in place"
 
 
-      with subtest("it reads the migration from a COPY-INFO that names it migration, and its image by tag and digest"):
+      with subtest("it restores a copy whose COPY-INFO names the image by tag and digest"):
           ctx = setup_test()
           db_sums = write_dataset(["0001_init", "0002_tokens", "0003_leases"], "original", "dummy-secret-value")
-          machine.succeed("install -d -m 0700 /root/imp-db-backups/pre-0.29-20261004T000000")
-          machine.succeed(
-              "sqlite3 /root/imp-db-backups/pre-0.29-20261004T000000/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('copy');\""
-          )
-          # a copy from before imp #171 and from imp-host under Docker, which named the image as
-          # the unit pins it
-          machine.succeed(
-              "printf '%s\\n' 'path /var/lib/imp/db/imp.sqlite' \"sizeBytes $(stat -c %s /root/imp-db-backups/pre-0.29-20261004T000000/imp.sqlite)\" 'migration 0002_tokens' 'impVersion 0.28.0' 'createdAt 2026-10-04T00:00:00.000Z' 'integrity ok' 'image ${image28.ref}' > /root/imp-db-backups/pre-0.29-20261004T000000/COPY-INFO"
-          )
+          write_copy("~/imp-db-backups/pre-0.29-20261004T000000", ["0001_init", "0002_tokens"], "copy", "${image28.ref}")
           machine.succeed("systemctl stop imp-host")
 
           before = machine.succeed("date -u +%Y%m%dT%H%M%S").strip()
@@ -190,6 +188,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
               "== publish",
               "== unmount",
@@ -274,6 +274,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
               "== publish",
               "== unmount",
@@ -314,7 +316,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           ctx = setup_test()
           machine.succeed("install -d -m 0700 /tmp/impd-db-seed")
           machine.succeed(
-              "sqlite3 /tmp/impd-db-seed/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('original');\""
+              "sqlite3 /tmp/impd-db-seed/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' '${memoryTables}' \"INSERT INTO marker VALUES ('original');\""
           )
           # the seed's marker table is only in its WAL: the main file alone has no such table
           main_tables = machine.succeed("sqlite3 'file:/tmp/impd-db-seed/imp.sqlite?immutable=1' \"SELECT count(*) FROM sqlite_schema WHERE name = 'marker';\"").strip()
@@ -392,12 +394,12 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           machine.succeed("mkdir -p /mnt/imp && mount -t zfs tank/imp /mnt/imp")
           machine.succeed("install -d -m 0700 /mnt/imp/db")
           machine.succeed(
-              "sqlite3 /mnt/imp/db/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t'),('0004_later','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('replaced');\""
+              "sqlite3 /mnt/imp/db/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t'),('0004_later','t');\" 'CREATE TABLE marker (v TEXT);' '${memoryTables}' \"INSERT INTO marker VALUES ('replaced');\""
           )
           machine.succeed("umount /mnt/imp")
           machine.succeed("install -d -m 0700 /tmp/impd-db-seed")
           machine.succeed(
-              "sqlite3 /tmp/impd-db-seed/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('original');\""
+              "sqlite3 /tmp/impd-db-seed/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' '${memoryTables}' \"INSERT INTO marker VALUES ('original');\""
           )
           machine.succeed("podman exec imp-host mkdir -p /var/lib/imp/db")
           machine.succeed("podman cp /tmp/impd-db-seed/. imp-host:/var/lib/imp/db")
@@ -417,6 +419,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
               "== publish",
               "== unmount",
@@ -491,7 +495,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           machine.succeed("install -d -m 0700 /mnt/imp/secrets")
           machine.succeed("printf 'dummy-secret-value\\n' > /mnt/imp/secrets/glm && chmod 0600 /mnt/imp/secrets/glm")
           machine.succeed(
-              "sqlite3 /mnt/imp/db/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('original');\""
+              "sqlite3 /mnt/imp/db/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' '${memoryTables}' \"INSERT INTO marker VALUES ('original');\""
           )
           db_sums = machine.succeed("cd /mnt/imp/db && sha256sum imp.sqlite")
           machine.succeed("umount /mnt/imp")
@@ -515,6 +519,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
               "== publish",
               "== unmount",
@@ -554,7 +560,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           machine.succeed("mkdir -p /mnt/imp && mount -t zfs tank/imp /mnt/imp")
           machine.succeed("install -d -m 0700 /mnt/imp/db")
           machine.succeed(
-              "sqlite3 /mnt/imp/db/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('original');\""
+              "sqlite3 /mnt/imp/db/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' '${memoryTables}' \"INSERT INTO marker VALUES ('original');\""
           )
           db_sums = machine.succeed("cd /mnt/imp/db && sha256sum imp.sqlite imp.sqlite-shm imp.sqlite-wal")
           machine.succeed("umount /mnt/imp")
@@ -578,6 +584,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
               "== publish",
               "== unmount",
@@ -1036,6 +1044,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           machine.succeed(
               "sqlite3 /root/imp-db-backups/pre-0.29-20261004T000000/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('copy, first');\""
           )
+          write_empty_memories("pre-0.29-20261004T000000")
           machine.succeed(
               "sqlite3 /root/imp-db-backups/pre-0.29-20261004T000000/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' \"UPDATE marker SET v = 'copy';\""
           )
@@ -1065,6 +1074,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
           ], out
           assert err.splitlines() == [
@@ -1107,6 +1118,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           machine.succeed(
               "sqlite3 /root/imp-db-backups/pre-0.29-20261004T000000/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('copy, first');\""
           )
+          write_empty_memories("pre-0.29-20261004T000000")
           machine.succeed(
               "sqlite3 /root/imp-db-backups/pre-0.29-20261004T000000/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' \"UPDATE marker SET v = 'copy';\""
           )
@@ -1137,6 +1149,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
           ], out
           assert err.splitlines() == [
@@ -1192,6 +1206,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
               "== publish",
               "== unmount",
@@ -1247,6 +1263,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
               "== publish",
               "== unmount",

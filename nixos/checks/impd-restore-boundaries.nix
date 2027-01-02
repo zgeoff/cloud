@@ -18,7 +18,7 @@ in
 import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
   name = "impd-restore-boundaries-rehearsal";
   subtests =
-    { image28, image29 }:
+    { image28, image29, ... }:
     ''
       with subtest("it refuses to restore when it cannot read a unit's state, and changes nothing"):
           ctx = setup_test()
@@ -74,6 +74,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
           ], out
           assert err.splitlines() == [
@@ -130,6 +132,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
               "== publish",
           ], out

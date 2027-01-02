@@ -16,10 +16,7 @@ function setupTest() {
     commands: ['jq', 'awk', 'sort'],
 
     // the two remote commands every mode runs, and the one that stops an imp
-    list: [
-      ...to,
-      "podman exec imp-host sh -c 'if impz list --help >/dev/null 2>&1; then impz list --builders; else impz ls --json --builders; fi'",
-    ],
+    list: [...to, "podman exec imp-host sh -c 'impz list && impz images builds'"],
     pages: [
       ...to,
       String.raw`podman exec imp-host sh -c 'cd /var/lib/imp/imps && for d in *; do s=4K; v=4K; grep -qs "\"hugePages\": \"2M\"" "$d/snapshot/meta.json" && s=2M; grep -qs "\"hugePages\": \"2M\"" "$d/vm.json" && v=2M; echo "$d $s $v"; done'`,
@@ -36,7 +33,7 @@ test('it stops each imp on 4 kib pages in sorted order and leaves the rest', asy
       {
         args: ctx.list,
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"},{"id":"imp_3","name":"lantern","state":"sleeping"},{"id":"imp_4","name":"quill","state":"running"},{"id":"imp_5","name":"barrow","state":"stopped"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"},{"id":"imp_3","name":"lantern","state":"sleeping"},{"id":"imp_4","name":"quill","state":"running"},{"id":"imp_5","name":"barrow","state":"stopped"}]\n[]\n',
       },
       {
         args: ctx.pages,
@@ -74,7 +71,7 @@ test('it leaves a sleeping imp whose snapshot file a wake removed when its vm fi
       {
         args: ctx.list,
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"}]\n[]\n',
       },
       { args: ctx.pages, stdout: 'imp_1 4K 2M\nimp_2 2M 4K\n' },
     ],
@@ -104,7 +101,7 @@ test('it stops the imps imp stop order names first in that order', async () => {
       {
         args: ctx.list,
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"},{"id":"imp_3","name":"lantern","state":"sleeping"},{"id":"imp_4","name":"quill","state":"sleeping"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"},{"id":"imp_3","name":"lantern","state":"sleeping"},{"id":"imp_4","name":"quill","state":"sleeping"}]\n[]\n',
       },
       { args: ctx.pages, stdout: 'imp_1 4K 4K\nimp_2 4K 4K\nimp_3 2M 4K\nimp_4 4K 4K\n' },
       { args: ctx.stop('quill') },
@@ -145,7 +142,7 @@ test('it stops the imps imp stop last names last in that order', async () => {
       {
         args: ctx.list,
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"},{"id":"imp_3","name":"lantern","state":"sleeping"},{"id":"imp_4","name":"quill","state":"sleeping"},{"id":"imp_5","name":"barrow","state":"sleeping"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"},{"id":"imp_3","name":"lantern","state":"sleeping"},{"id":"imp_4","name":"quill","state":"sleeping"},{"id":"imp_5","name":"barrow","state":"sleeping"}]\n[]\n',
       },
       {
         args: ctx.pages,
@@ -191,7 +188,7 @@ test('it prints the stop order and stops nothing with plan', async () => {
       {
         args: ctx.list,
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"}]\n[]\n',
       },
       { args: ctx.pages, stdout: 'imp_1 4K 4K\nimp_2 4K 4K\n' },
     ],
@@ -226,7 +223,7 @@ test('it fails naming each imp on 4 kib pages with check', async () => {
       {
         args: ctx.list,
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"}]\n[]\n',
       },
       { args: ctx.pages, stdout: 'imp_1 4K 4K\nimp_2 2M 2M\n' },
     ],
@@ -249,67 +246,35 @@ test('it fails naming each imp on 4 kib pages with check', async () => {
   ]);
 });
 
-test('it stops nothing and fails naming each image builder on 4 kib pages', async () => {
-  const ctx = setupTest();
+test.each([[[]], [['--plan']], [['--check']]])(
+  'it stops nothing and fails naming each running image build with %j',
+  async (mode) => {
+    const ctx = setupTest();
 
-  createStubBin(ctx.stubDirectory, 'ssh', {
-    answers: [
-      {
-        args: ctx.list,
-        stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping","kind":"user"},{"id":"imp_2","name":"imp-build-k7m2q9xw","state":"running","kind":"builder"},{"id":"imp_3","name":"imp-build-p4t8r3zn","state":"running","kind":"builder"}]\n',
-      },
-      { args: ctx.pages, stdout: 'imp_1 4K 4K\nimp_2 4K 4K\nimp_3 4K 2M\n' },
-    ],
-  });
+    createStubBin(ctx.stubDirectory, 'ssh', {
+      answers: [
+        {
+          args: ctx.list,
+          stdout:
+            '[{"id":"imp_1","name":"teapot","state":"running"}]\n[{"name":"lamp","builder":"imp-build-k7m2q9xw"},{"name":"rug","builder":null}]\n',
+        },
+      ],
+    });
 
-  const result = await runBashScript({ ...ctx, args: ['root@geoffcloud'], env: {} });
+    const result = await runBashScript({ ...ctx, args: [...mode, 'root@geoffcloud'], env: {} });
 
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      'image builder imp-build-k7m2q9xw: its running guest is on 4 KiB pages, and impz stop does not take a builder\nwait for each build to end, then run this again\n',
-  });
+    expect(result).toStrictEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'image build lamp: its builder is a guest that impz stop does not take\nimage build rug: its builder is a guest that impz stop does not take\nwait for each build to end, then run this again\n',
+    });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['ssh', ...ctx.list],
-    ['ssh', ...ctx.pages],
-  ]);
-});
-
-test('it fails check naming an image builder on 4 kib pages when no other imp is', async () => {
-  const ctx = setupTest();
-
-  createStubBin(ctx.stubDirectory, 'ssh', {
-    answers: [
-      {
-        args: ctx.list,
-        stdout:
-          '[{"id":"imp_1","name":"teapot","state":"running","kind":"user"},{"id":"imp_2","name":"imp-build-k7m2q9xw","state":"running","kind":"builder"}]\n',
-      },
-      { args: ctx.pages, stdout: 'imp_1 2M 2M\nimp_2 4K 4K\n' },
-    ],
-  });
-
-  const result = await runBashScript({ ...ctx, args: ['--check', 'root@geoffcloud'], env: {} });
-
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      'image builder imp-build-k7m2q9xw: its running guest is on 4 KiB pages, and impz stop does not take a builder\nwait for each build to end, then run this again\n',
-  });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['ssh', ...ctx.list],
-    ['ssh', ...ctx.pages],
-  ]);
-});
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+    ).toStrictEqual([['ssh', ...ctx.list]]);
+  },
+);
 
 test('it passes check when every guest is on 2 mib pages', async () => {
   const ctx = setupTest();
@@ -319,7 +284,7 @@ test('it passes check when every guest is on 2 mib pages', async () => {
       {
         args: ctx.list,
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"},{"id":"imp_3","name":"quill","state":"stopped"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"},{"id":"imp_3","name":"quill","state":"stopped"}]\n[]\n',
       },
       { args: ctx.pages, stdout: 'imp_1 2M 2M\nimp_2 4K 2M\nimp_3 4K 4K\n' },
     ],
@@ -359,28 +324,10 @@ test('it stops with ssh s exit code when the host refuses the connection', async
   ).toStrictEqual([['ssh', ...ctx.list.with(2, 'ssh://root@127.0.0.1:1')]]);
 });
 
-test.each([
-  [
-    8,
-    [
-      ['list', '--help'],
-      ['ls', '--json', '--builders'],
-      ['stop', 'anvil'],
-    ],
-  ],
-  [
-    9,
-    [
-      ['list', '--help'],
-      ['list', '--builders'],
-      ['stop', 'anvil'],
-    ],
-  ],
-] as const)('it lists and stops the imps of an impz %i host', async (version, calls) => {
+test('it lists and stops the imps through the host impz', async () => {
   const ctx = setupTest();
 
   const host = createStubImpzHost(ctx.stubDirectory, {
-    version,
     imps: '[{"id":"imp_2","name":"anvil","state":"running"}]',
     pages: 'imp_2 4K 4K\n',
   });
@@ -394,27 +341,18 @@ test.each([
     stderr: '',
   });
 
-  expect(host.readImpzCalls()).toStrictEqual(calls);
+  expect(host.readImpzCalls()).toStrictEqual([['list'], ['images', 'builds'], ['stop', 'anvil']]);
 });
 
-test.each([
-  [
-    8,
-    'impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>\n',
-  ],
-  [
-    9,
-    '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}\n',
-  ],
-] as const)(
-  'it prints the refusal of a listing on an impz %i host and stops',
-  async (version, refusal) => {
-    const ctx = setupTest();
+test('it prints the refusal of a listing and stops', async () => {
+  const ctx = setupTest();
 
-    createStubImpzHost(ctx.stubDirectory, { version, listingRefusal: refusal });
+  const refusal =
+    '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}\n';
 
-    const result = await runBashScript({ ...ctx, args: ['root@geoffcloud'], env: {} });
+  createStubImpzHost(ctx.stubDirectory, { listingRefusal: refusal });
 
-    expect(result).toStrictEqual({ exitCode: 1, stdout: '', stderr: refusal });
-  },
-);
+  const result = await runBashScript({ ...ctx, args: ['root@geoffcloud'], env: {} });
+
+  expect(result).toStrictEqual({ exitCode: 1, stdout: '', stderr: refusal });
+});

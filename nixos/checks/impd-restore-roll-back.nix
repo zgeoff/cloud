@@ -13,11 +13,10 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
     { image28, ... }:
     ''
       def write_memories(database, memories):
-          """Adds impd's tables of imps and sleep memories to <database>, with an imp and its 'sleep'
-          tag for each (name, artifact, disk size) in <memories>."""
-          tables = "CREATE TABLE imps (id TEXT PRIMARY KEY, disk_bytes INTEGER, disk_grow_pending INTEGER); CREATE TABLE artifact_tags (scope TEXT, name TEXT, artifact_id TEXT, PRIMARY KEY (scope, name)); CREATE TABLE artifact_holders (artifact_id TEXT, holder TEXT, PRIMARY KEY (artifact_id, holder));"
-          rows = "".join(f"INSERT INTO imps VALUES ('{name}', {size}, 0); INSERT INTO artifact_tags VALUES ('imp:{name}', 'sleep', '{artifact}');" for name, artifact, size in memories)
-          machine.succeed(f"sqlite3 {database} \"{tables}{rows}\"")
+          """Adds an imp to <database>, and a hold labelled 'sleep' on its memory, for each (name,
+          artifact, disk size) in <memories>."""
+          rows = "".join(f"INSERT INTO imps VALUES ('{name}', {size}, 0); INSERT INTO file_holds VALUES ('{artifact}', 'imp:{name}', 'sleep');" for name, artifact, size in memories)
+          machine.succeed(f"sqlite3 {database} \"{rows}\"")
 
 
       def write_newer_memories(memories):
@@ -59,11 +58,11 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
 
       with subtest("it puts the copy back before the older imp-host starts, keeps the newer database, and marks only the memories used since the copy"):
           ctx = setup_test()
-          write_dataset(["0001_init", "053_add_artifacts", "080_newer"], "newer", "dummy-secret-value")
+          write_dataset(["0001_init", "0002_newer"], "newer", "dummy-secret-value")
           write_newer_memories([("kept", "slp-kept", 1), ("again", "slp-again-newer", 1), ("grown", "slp-grown", 2)])
           newer_sum = machine.succeed("mount -t zfs tank/imp /mnt/imp && sha256sum < /mnt/imp/db/imp.sqlite && umount /mnt/imp")
           copy = "/root/imp-db-backups/pre-bbbb-20261224T093000"
-          write_copy(copy, ["0001_init", "053_add_artifacts"], "older", "${image28.digestRef}")
+          write_copy(copy, ["0001_init"], "older", "${image28.digestRef}")
           write_memories(f"{copy}/imp.sqlite", [("kept", "slp-kept", 1), ("again", "slp-again-older", 1), ("grown", "slp-grown", 1), ("used", "slp-used", 1)])
           copy_sum = machine.succeed(f"sha256sum {copy}/imp.sqlite")
 
@@ -74,10 +73,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert_rolled_back(ctx)
           marker = read_database("SELECT v FROM marker")
           assert marker == ["older"], f"the database is {marker}"
-          tags = read_database("SELECT scope, artifact_id FROM artifact_tags")
-          assert tags == ["imp:kept|slp-kept"], f"the memories that can still wake are {tags}"
-          holders = read_database("SELECT holder, artifact_id FROM artifact_holders ORDER BY holder")
-          assert holders == ["imp:again|slp-again-older", "imp:grown|slp-grown", "imp:used|slp-used"], f"the used memories are {holders}"
+          holds = read_database("SELECT holder, artifact_id, label FROM file_holds ORDER BY holder")
+          assert holds == ["imp:again|slp-again-older|", "imp:grown|slp-grown|", "imp:kept|slp-kept|sleep", "imp:used|slp-used|"], f"the holds are {holds}"
           saved_sum = machine.succeed("sha256sum < $(ls -d /root/imp-db-backups/pre-restore-*)/imp.sqlite")
           assert saved_sum == newer_sum, "the newer database was not kept"
           saved_secret = machine.succeed("cat $(ls -d /root/imp-db-backups/pre-restore-*)/secrets/glm")
@@ -88,17 +85,16 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert leftovers == "", f"the script left {leftovers}"
 
 
-      with subtest("it keeps the memory of an imp that slept through impd 9, and marks those of the imps that impd 9 woke or booted"):
+      with subtest("it keeps the memory of an imp that slept through the newer impd, and marks those of the imps that the newer impd woke or booted"):
           ctx = setup_test()
-          write_dataset(["0001_init", "053_add_artifacts", "084_label_file_holds", "103_drop_artifact_views"], "newer", "dummy-secret-value")
-          # impd 9 holds a sleeping imp's memory under the label 'sleep'. A wake leaves only the
+          write_dataset(["0001_init", "0002_newer"], "newer", "dummy-secret-value")
+          # impd holds a sleeping imp's memory under the label 'sleep'. A wake leaves only the
           # unlabelled hold of the guest that runs from it, and a boot leaves neither.
-          tables = "CREATE TABLE imps (id TEXT PRIMARY KEY, disk_bytes INTEGER, disk_grow_pending INTEGER); CREATE TABLE file_holds (artifact_id TEXT NOT NULL, holder TEXT NOT NULL, label TEXT);"
           rows = "INSERT INTO imps VALUES ('kept', 1, 0), ('woken', 1, 0), ('booted', 1, 0); INSERT INTO file_holds VALUES ('slp-kept', 'imp:kept', 'sleep'), ('slp-woken', 'imp:woken', NULL);"
-          machine.succeed(f"mount -t zfs tank/imp /mnt/imp && sqlite3 /mnt/imp/db/imp.sqlite \"{tables}{rows}\" && umount /mnt/imp")
+          machine.succeed(f"mount -t zfs tank/imp /mnt/imp && sqlite3 /mnt/imp/db/imp.sqlite \"{rows}\" && umount /mnt/imp")
           newer_sum = machine.succeed("mount -t zfs tank/imp /mnt/imp && sha256sum < /mnt/imp/db/imp.sqlite && umount /mnt/imp")
           copy = "/tmp/impd-db-seed/pre-bbbb-20261224T093000"
-          write_copy(copy, ["0001_init", "053_add_artifacts"], "older", "${image28.digestRef}")
+          write_copy(copy, ["0001_init"], "older", "${image28.digestRef}")
           write_memories(f"{copy}/imp.sqlite", [("kept", "slp-kept", 1), ("woken", "slp-woken", 1), ("booted", "slp-booted", 1)])
           copy_sum = machine.succeed(f"sha256sum {copy}/imp.sqlite")
 
@@ -109,10 +105,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert_rolled_back(ctx)
           marker = read_database("SELECT v FROM marker")
           assert marker == ["older"], f"the database is {marker}"
-          tags = read_database("SELECT scope, artifact_id FROM artifact_tags")
-          assert tags == ["imp:kept|slp-kept"], f"the memories that can still wake are {tags}"
-          holders = read_database("SELECT holder, artifact_id FROM artifact_holders ORDER BY holder")
-          assert holders == ["imp:booted|slp-booted", "imp:woken|slp-woken"], f"the used memories are {holders}"
+          holds = read_database("SELECT holder, artifact_id, label FROM file_holds ORDER BY holder")
+          assert holds == ["imp:booted|slp-booted|", "imp:kept|slp-kept|sleep", "imp:woken|slp-woken|"], f"the holds are {holds}"
           saved = [line.removeprefix("saved: ") for line in out.splitlines() if line.startswith("saved: ")]
           assert len(saved) == 1, out
           saved_sum = machine.succeed(f"sha256sum < {saved[0]}/imp.sqlite")
@@ -175,10 +169,10 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
 
       with subtest("it marks every memory of the copy when it cannot read the newer database"):
           ctx = setup_test()
-          write_dataset(["0001_init", "053_add_artifacts", "080_newer"], "newer", "dummy-secret-value")
+          write_dataset(["0001_init", "0002_newer"], "newer", "dummy-secret-value")
           machine.succeed("mount -t zfs tank/imp /mnt/imp && rm /mnt/imp/db/imp.sqlite-wal /mnt/imp/db/imp.sqlite-shm && printf 'no database, only text that sqlite3 refuses\n' > /mnt/imp/db/imp.sqlite && umount /mnt/imp")
           copy = "/root/imp-db-backups/pre-bbbb-20261224T093000"
-          write_copy(copy, ["0001_init", "053_add_artifacts"], "older", "${image28.digestRef}")
+          write_copy(copy, ["0001_init"], "older", "${image28.digestRef}")
           write_memories(f"{copy}/imp.sqlite", [("kept", "slp-kept", 1)])
 
           status, out = roll_back(ctx, copy)
@@ -189,8 +183,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert_rolled_back(ctx)
           marker = read_database("SELECT v FROM marker")
           assert marker == ["older"], f"the database is {marker}"
-          tags = read_database("SELECT scope, artifact_id FROM artifact_tags")
-          assert tags == [], f"the memories that can still wake are {tags}"
+          holds = read_database("SELECT holder, artifact_id, label FROM file_holds ORDER BY holder")
+          assert holds == ["imp:kept|slp-kept|"], f"the holds are {holds}"
 
 
       with subtest("it leaves a newer database whose migrations it cannot find, and still switches back"):
@@ -209,15 +203,18 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert marker == ["newer"], f"the database is {marker}"
 
 
-      with subtest("it changes no database, says so and still switches back when it cannot read the copy's memories"):
+      with subtest("it changes no database, says so and still switches back when the copy is from before impd kept holds"):
           ctx = setup_test()
-          db_sums = write_dataset(["0001_init", "053_add_artifacts", "080_newer"], "newer", "dummy-secret-value")
-          write_copy("/root/imp-db-backups/pre-bbbb-20261224T093000", ["0001_init", "053_add_artifacts"], "older", "${image28.digestRef}")
+          db_sums = write_dataset(["0001_init", "0002_newer"], "newer", "dummy-secret-value")
+          copy = "/tmp/impd-db-seed/pre-bbbb-20261224T093000"
+          write_copy(copy, ["0001_init"], "older", "${image28.digestRef}")
+          machine.succeed(f"sqlite3 {copy}/imp.sqlite 'DROP TABLE file_holds'")
 
-          status, out = roll_back(ctx, "/root/imp-db-backups/pre-bbbb-20261224T093000")
+          status, out = roll_back(ctx, copy)
 
           assert status == 0, f"exit {status}: {out}"
-          assert "restore-impd-db: the original database is saved in " in out, out
+          assert "restore-impd-db: cannot read the memories of the copy's sleeping imps; to restore a copy from before impd 9.0.0-rc.17, run the restore-impd-db of the system that took it\n" in out, out
+          assert "restore-impd-db: nothing was changed\n" in out, out
           assert "impd's database was not put back, so the older impd may stay down; put it back by hand (docs/runbooks/restore-geoff-cloud.md)\n" in out, out
           assert_rolled_back(ctx)
           sums = read_database_sums()
