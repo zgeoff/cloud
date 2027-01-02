@@ -125,5 +125,5 @@ export const cloudImagesRecord: ReleaseRecord = {
     },
   ],
   rollout:
-    'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`).',
+    'The `release` job of the `Main` workflow applies the stack config once its tests pass on main.',
 };

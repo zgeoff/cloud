@@ -1,5 +1,6 @@
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { findJSONField } from './find-json-field.ts';
 import { maskDeploySecrets } from './mask-deploy-secrets.ts';
 import { probeDirectory } from './probe-directory.ts';
 import { retryTransientPulumi } from './retry-transient-pulumi.ts';
@@ -8,7 +9,7 @@ import { runStreamedProcess } from './run-streamed-process.ts';
 import type { ScriptClock } from './system-clock.ts';
 import { systemClock } from './system-clock.ts';
 
-export interface PreviewAndGuardProdOptions {
+export interface PreviewProdOptions {
   readonly run: StreamedRunner;
   readonly clock: Pick<ScriptClock, 'sleep'>;
   readonly readText: (path: string) => Promise<string>;
@@ -22,10 +23,6 @@ export interface PreviewAndGuardProdOptions {
   // GITHUB_ACTIONS, which the runner sets to true
   readonly githubActions: string;
 
-  // the runner's GITHUB_OUTPUT and GITHUB_STEP_SUMMARY files
-  readonly githubOutput: string;
-  readonly githubStepSummary: string;
-
   // RETRY_ATTEMPTS and RETRY_DELAY, each empty for its default
   readonly retryAttempts: string;
   readonly retryDelay: string;
@@ -33,23 +30,15 @@ export interface PreviewAndGuardProdOptions {
   readonly printErr: (text: string) => void;
 }
 
-// Previews the prod stack at the revision to apply, and runs this checkout's guard on the plan. The
-// plan stays on the runner: the guard prints each held step's op and URN, never a resource's state.
-// A failed preview still shows the guard's text.
-export async function previewAndGuardProd(
-  options: Readonly<PreviewAndGuardProdOptions>,
-): Promise<number> {
-  const inputs = {
-    RUNNER_TEMP: options.runnerTemp,
-    GITHUB_OUTPUT: options.githubOutput,
-    GITHUB_STEP_SUMMARY: options.githubStepSummary,
-    PROGRAM: options.program,
-  };
-
+// A plan that Pulumi refuses, such as a delete of a protected namespace, fails here. The JSON plan
+// holds each resource's state and the job's log is public, so it stays in a file on the runner, and
+// only the messages of its error diagnostics print.
+export async function previewProd(options: Readonly<PreviewProdOptions>): Promise<number> {
+  const inputs = { RUNNER_TEMP: options.runnerTemp, PROGRAM: options.program };
   const missing = Object.entries(inputs).find(([, value]) => value === '');
 
   if (missing !== undefined) {
-    options.printErr(`preview-and-guard-prod: set ${missing[0]}\n`);
+    options.printErr(`preview-prod: set ${missing[0]}\n`);
 
     return 2;
   }
@@ -58,7 +47,7 @@ export async function previewAndGuardProd(
 
   // a spawn in a missing directory would report the program as not installed
   if (!(await options.probeDirectory(infra))) {
-    options.printErr(`preview-and-guard-prod: no directory at ${infra}\n`);
+    options.printErr(`preview-prod: no directory at ${infra}\n`);
 
     return 2;
   }
@@ -110,35 +99,58 @@ export async function previewAndGuardProd(
     ],
   });
 
-  const guard = await options.run(['bun', 'run', '--silent', 'ci:check-prod-plan', plan], {
-    printErr: options.printErr,
-  });
+  const digest = await loadDigest(options, plan);
 
-  await writeFile(join(options.runnerTemp, 'guard.txt'), guard.stdout);
+  const errors = collectErrorMessages(digest);
 
-  options.printOut(guard.stdout.toString());
-
-  await appendFile(options.githubStepSummary, guard.stdout);
+  options.printErr(errors.map((message) => `preview error: ${message}\n`).join(''));
 
   if (preview !== 0) {
     options.printErr(`the preview failed (exit ${preview})\n`);
 
+    return preview;
+  }
+
+  if (errors.length > 0) {
     return 1;
   }
 
-  if (guard.exitCode !== 0 && guard.exitCode !== 3) {
+  if (digest === undefined) {
+    options.printErr('preview-prod: the preview printed no JSON plan\n');
+
     return 1;
   }
-
-  const verdict = guard.exitCode === 0 ? 'apply' : 'hold';
-
-  await appendFile(options.githubOutput, `verdict=${verdict}\n`);
 
   return 0;
 }
 
+// undefined when the file holds no JSON, as after a preview that failed before it planned
+async function loadDigest(options: Readonly<PreviewProdOptions>, path: string): Promise<unknown> {
+  try {
+    const text = await options.readText(path);
+
+    const digest: unknown = JSON.parse(text);
+
+    return digest;
+  } catch {
+    return undefined;
+  }
+}
+
+function collectErrorMessages(digest: unknown): string[] {
+  const diagnostics = findJSONField(digest, 'diagnostics');
+
+  if (!Array.isArray(diagnostics)) {
+    return [];
+  }
+
+  return diagnostics
+    .filter((diagnostic: unknown) => findJSONField(diagnostic, 'severity') === 'error')
+    .map((diagnostic: unknown) => String(findJSONField(diagnostic, 'message')).trim());
+}
+
 if (import.meta.main) {
-  process.exitCode = await previewAndGuardProd({
+  process.exitCode = await previewProd({
     run: runStreamedProcess,
     clock: systemClock,
     readText: (path) => readFile(path, 'utf8'),
@@ -146,8 +158,6 @@ if (import.meta.main) {
     program: process.env['PROGRAM'] ?? '',
     runnerTemp: process.env['RUNNER_TEMP'] ?? '',
     githubActions: process.env['GITHUB_ACTIONS'] ?? '',
-    githubOutput: process.env['GITHUB_OUTPUT'] ?? '',
-    githubStepSummary: process.env['GITHUB_STEP_SUMMARY'] ?? '',
     retryAttempts: process.env['RETRY_ATTEMPTS'] ?? '',
     retryDelay: process.env['RETRY_DELAY'] ?? '',
     printOut: (text) => {

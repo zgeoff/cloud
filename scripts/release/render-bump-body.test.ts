@@ -37,7 +37,7 @@ test('it gives a minor release of a 0.x dependency as the reason', () => {
       labels: ['update:minor', 'needs-review'],
     }),
   ).toBe(
-    'Bumps nixie to [0.8.0](https://github.com/zgeoff/nixie/releases/tag/v0.8.0). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie v2 images and Pulumi kit | 0.7.2 | 0.8.0 |\n\nIt waits for a review, because:\n\n- it is a minor release of a 0.x dependency, which may break.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). The deployment checks nixie with its doctor.\n',
+    'Bumps nixie to [0.8.0](https://github.com/zgeoff/nixie/releases/tag/v0.8.0). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie v2 images and Pulumi kit | 0.7.2 | 0.8.0 |\n\nIt waits for a review, because:\n\n- it is a minor release of a 0.x dependency, which may break.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main. The deployment checks nixie with its doctor.\n',
   );
 });
 
@@ -50,7 +50,7 @@ test('it merges a bump with changed sandbox images on its own and explains the i
       labels: ['update:patch', 'sandbox-images-changed', 'auto-merge'],
     }),
   ).toBe(
-    "Bumps nixie to [0.7.3](https://github.com/zgeoff/nixie/releases/tag/v0.7.3). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie v2 images and Pulumi kit | 0.7.2 | 0.7.3 |\n\nIt merges on its own once every check on its head passes. A change to `nixos/` gets its NixOS checks on `main`, which the host switch waits for.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). The deployment checks nixie with its doctor.\n\nThe release changes nixie's sandbox images. Pulumi waits for the image job to prepare them before rollout.\n",
+    "Bumps nixie to [0.7.3](https://github.com/zgeoff/nixie/releases/tag/v0.7.3). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie v2 images and Pulumi kit | 0.7.2 | 0.7.3 |\n\nIt merges on its own once every check on its head passes. A change to `nixos/` gets its NixOS checks on `main`, which the host switch waits for.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main. The deployment checks nixie with its doctor.\n\nThe release changes nixie's sandbox images. Pulumi waits for the image job to prepare them before rollout.\n",
   );
 });
 

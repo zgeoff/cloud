@@ -273,7 +273,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). For an atc major release, switch the host after the gateway runs it (`docs/runbooks/host-switches.md`).',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main. For an atc major release, switch the host after the gateway runs it (`docs/runbooks/host-switches.md`).',
   },
   impRecord,
   {
@@ -314,7 +314,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). The deployment checks nixie with its doctor.',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main. The deployment checks nixie with its doctor.',
   },
   pepysRecord,
   {
@@ -370,7 +370,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). impd imports the machine image, then the server restarts. Check the deploy (`docs/runbooks/stickybeak.md`). Sessions run the new CLI once they start on a rebuilt agent image (`docs/runbooks/agent-image.md`).',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main. impd imports the machine image, then the server restarts. Check the deploy (`docs/runbooks/stickybeak.md`). Sessions run the new CLI once they start on a rebuilt agent image (`docs/runbooks/agent-image.md`).',
   },
   {
     name: 'boxxy-cli',
