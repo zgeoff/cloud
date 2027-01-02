@@ -28,8 +28,9 @@ return their values.
 
    Expect `PTTYPE="gpt"` and a partition name, `fast-a` or `fast-b`, for each drive.
 
-4. Destroy `rpool` alone. **Never run disko's `destroy` mode**, because it wipes both drives, `fast`
-   included.
+4. Destroy `rpool` alone, and skip this step on new drives. **Never run disko's `destroy` mode**,
+   because it wipes both drives, `fast` included. First ask the owner: "May I destroy `rpool` on
+   `geoffcloud-home`? The old system, and each file on it that you haven't saved, are lost."
 
    ```bash
    zpool import -N -f rpool && zpool destroy rpool
@@ -56,7 +57,8 @@ return their values.
 9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
    without `fast`. Check first that the hard drive is the one you mean, because `create-pools`
    erases it. The command refuses a drive with a partition table, a filesystem or data in its first
-   1 MiB, but can't see data further in.
+   1 MiB, but can't see data further in. Before you run it, ask the owner: "May I erase the hard
+   drive `<drive_id>` on `geoffcloud-home`? Everything on it is lost."
 
    ```bash
    create-pools
