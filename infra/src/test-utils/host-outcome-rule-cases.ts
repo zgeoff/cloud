@@ -83,6 +83,10 @@ export const hostOutcomeRuleCases: readonly GrafanaRuleCase[] = [
     series: [
       { series: 'host_switch_last_failure_timestamp_seconds{commit="bbbb"}', values: '200x10' },
       { series: 'host_switch_last_success_timestamp_seconds{commit="aaaa"}', values: '100x10' },
+      {
+        series: 'host_switch_last_success_timestamp_seconds{commit="cccc",host="geoffcloud-home"}',
+        values: '300x10',
+      },
     ],
     evalTime: '3m',
     alerts: [
@@ -155,6 +159,29 @@ export const hostOutcomeRuleCases: readonly GrafanaRuleCase[] = [
     alerts: [],
   },
 
+  {
+    rule: 'AgentImageStale',
+    outcome: 'fires',
+    behaviour: 'reports a missing home build when the other server built the same commit',
+    series: [
+      {
+        series: 'agent_image_newest_commit_timestamp_seconds{commit="bbbb",host="geoffcloud-home"}',
+        values: '-8000x20',
+      },
+      { series: 'agent_image_newest_commit_timestamp_seconds{commit="bbbb"}', values: '-8000x20' },
+      { series: 'agent_image_good_commit_timestamp_seconds', values: '-8000x20' },
+    ],
+    evalTime: '10m',
+    alerts: [
+      {
+        labels: { host: 'geoffcloud-home', ...cloud },
+        annotations: {
+          summary:
+            'the newest commit that changes images/agent on geoffcloud-home has had no good agent image build for 2h 23m 20s',
+        },
+      },
+    ],
+  },
   {
     rule: 'AgentImageStale',
     outcome: 'fires',

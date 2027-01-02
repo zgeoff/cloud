@@ -334,21 +334,18 @@ fi
 # has none. systemd-run passes the unit only the variables it names, so the home server's impd
 # dataset, which the rollback's restore reads, is set and named there.
 activate() {
-  local args environment passed="-E TEXTFILE_DIR " on_failure=""
+  local args environment passed="-E TEXTFILE_DIR "
   environment="TEXTFILE_DIR=$(printf '%q' "$textfile_dir") "
   if [ -n "$switch_impd_dataset" ]; then
     environment="${environment}IMPD_DATASET=$switch_impd_dataset "
     passed="${passed}-E IMPD_DATASET "
-  fi
-  if [ -n "$switch_alert_unit" ]; then
-    on_failure="-p OnFailure=$switch_alert_unit "
   fi
   # store paths, commits and the one flag, none of which holds a quote; printf quotes them anyway
   args="$(printf '%q ' "$@")"
   ssh -o BatchMode=yes "$host" "script=\"\$(cat)\"; since=\"\$(date +%s)\"; ${environment}NIXOS_INSTALL_BOOTLOADER=0 \
 systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK ${passed}--collect \
 --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud \
-${on_failure}bash -c \"\$script\" activate-system $args; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" \
+-p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system $args; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" \
 _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" \
     < "$(dirname "${BASH_SOURCE[0]}")/host/activate-system.sh"
 }

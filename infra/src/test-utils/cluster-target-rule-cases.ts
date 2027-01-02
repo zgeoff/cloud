@@ -5,6 +5,11 @@ const prometheusSeries = 'job="kube-prometheus-stack-prometheus", instance="10.4
 
 // TargetDown fires for a required job or cloudflared with no target, so each of its cases that
 // tests something else holds them up
+const homeExporterUp = {
+  series: 'up{job="node-exporter", host="geoffcloud-home"}',
+  values: '1x20',
+};
+
 const nodeExporterUp = {
   series: 'up{job="node-exporter", instance="10.0.0.1:9100"}',
   values: '1x20',
@@ -27,10 +32,32 @@ const cloudflaredBUp = {
   values: '1x20',
 };
 
-const requiredUp = [nodeExporterUp, kubeStateMetricsUp, cloudflaredAUp, cloudflaredBUp];
+const requiredUp = [
+  homeExporterUp,
+  nodeExporterUp,
+  kubeStateMetricsUp,
+  cloudflaredAUp,
+  cloudflaredBUp,
+];
 
 // The promtool cases of the cluster rules that watch OOM kills, cloudflared and the scrape targets.
 export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
+  {
+    rule: 'TargetDown',
+    outcome: 'fires',
+    behaviour: 'reports a missing home target even while the cluster exporter answers',
+    series: [nodeExporterUp, kubeStateMetricsUp, cloudflaredAUp, cloudflaredBUp],
+    evalTime: '10m',
+    alerts: [
+      {
+        labels: { job: 'node-exporter', host: 'geoffcloud-home', ...cloud },
+        annotations: {
+          summary: 'scrape job node-exporter on geoffcloud-home has 1 target(s) down or missing',
+        },
+      },
+    ],
+  },
+
   // pepys-0's app container is OOM-killed once, at 30 minutes, in kube-state-metrics' 30s scrapes
   {
     rule: 'ContainerOOMKilled',
@@ -346,7 +373,7 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
     rule: 'TargetDown',
     outcome: 'fires',
     behaviour: 'fires when one cloudflared pod disappears while its peer stays up',
-    series: [nodeExporterUp, kubeStateMetricsUp, cloudflaredAUp],
+    series: [homeExporterUp, nodeExporterUp, kubeStateMetricsUp, cloudflaredAUp],
     evalTime: '10m',
     alerts: [
       {
@@ -376,7 +403,7 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
     rule: 'TargetDown',
     outcome: 'fires',
     behaviour: 'fires for a required job whose scrape pool is gone',
-    series: [kubeStateMetricsUp, cloudflaredAUp, cloudflaredBUp],
+    series: [homeExporterUp, kubeStateMetricsUp, cloudflaredAUp, cloudflaredBUp],
     evalTime: '10m',
     alerts: [
       {
@@ -389,7 +416,7 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
     rule: 'TargetDown',
     outcome: 'fires',
     behaviour: 'fires once for cloudflared when both its pods and its pool are gone',
-    series: [nodeExporterUp, kubeStateMetricsUp],
+    series: [homeExporterUp, nodeExporterUp, kubeStateMetricsUp],
     evalTime: '10m',
     alerts: [
       {

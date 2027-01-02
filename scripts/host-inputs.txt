@@ -12,6 +12,7 @@ nixos
 :(exclude)nixos/hosts/geoffcloud-home
 :(exclude)nixos/modules/github-mirror.nix
 :(exclude)nixos/modules/github-mirror.sh
+:(exclude)nixos/modules/home-monitoring.nix
 :(exclude)nixos/modules/pc-backup.nix
 # the shared constants that nixos/topology.nix and nixos/exposure.nix read
 packages/topology

@@ -28,8 +28,6 @@ case "$switch_target" in
     # where impd-db-tools finds what it defaults to elsewhere; empty for the defaults
     switch_copy_environment=
     switch_impd_dataset=
-    # the unit that alerts from the host when an activation fails
-    switch_alert_unit=switch-geoffcloud-alert.service
     switch_runbook=docs/runbooks/host-switches.md
     switch_held_runbook=docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch
     ;;
@@ -48,8 +46,6 @@ case "$switch_target" in
     # /root/imp-db-backups is no mount there, and impd's dataset is on the pool fast
     switch_copy_environment='COPY_IMPD_DB_ALLOW_UNMOUNTED=1 '
     switch_impd_dataset=fast/imp
-    # the host has no alert unit, and the job's own alert covers it
-    switch_alert_unit=
     switch_runbook=docs/runbooks/home-server.md
     switch_held_runbook=docs/runbooks/home-server.md#read-a-held-or-failed-switch
     ;;

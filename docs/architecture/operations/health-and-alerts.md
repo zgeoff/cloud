@@ -43,13 +43,16 @@ successful health command and a ready status. An advisory failure alone can leav
 
 ## Metrics and missing reports
 
-Prometheus reads metrics from cluster targets and host files through node exporter. Keep the impd
-loopback result and timestamp together so Prometheus can distinguish an unhealthy response from an
-old sample left by a stopped timer. The cluster's reachability rules can fire on failed or missing
-probe results. If a result is missing, you can't tell whether the target is reachable because the
-probe itself can be down. Grafana fires `TargetDown` when scrapes of a target keep failing. For the
-shared tunnel, Prometheus checks connections across replicas because one replica can still serve
-traffic when another goes down.
+Prometheus on OVH reads both servers through Node Exporter. It reaches the home server over the
+tailnet. Check each server separately, because both have a pool named `rpool` and run the same
+timers.
+
+Keep the impd loopback result and timestamp together so Prometheus can distinguish an unhealthy
+response from an old sample left by a stopped timer. The cluster's reachability rules can fire on
+failed or missing probe results. If a result is missing, you can't tell whether the target is
+reachable because the probe itself can be down. Grafana fires `TargetDown` when scrapes of a target
+keep failing. For the shared tunnel, Prometheus checks connections across replicas because one
+replica can still serve traffic when another goes down.
 
 A host timer reads each drive's own health log, because node exporter reports whether a ZFS pool is
 online but not how worn a drive is. A dead drive leaves every service up on the other half of the
@@ -64,14 +67,16 @@ used even when no guest runs on it.
 
 ## Logs and sign-in events
 
-Alloy ships pod logs and the host journal to Loki, so the owner can read impd and k3s messages
-beside application logs in Grafana. Alloy saves read positions on the host across pod replacements.
-If Alloy starts without a populated pod-log positions file, it skips existing pod-log history. When
-Alloy discovers a new container, keep its first log lines so the owner can diagnose startup
-failures. At startup, Alloy resets pod-log offsets beyond the end of a rotated file so it can read
-the replacement from the start. It drops old pod lines and gateway lines beginning with
-`atc-approval` before sending logs to Loki. Keep secrets out of SSH command lines because Tailscale
-writes those lines to the journal that Alloy ships.
+In Grafana, select the server on the host CPU and imp dashboards. To search one journal in Loki,
+filter by `host="geoffcloud-home"` or `host="geoffcloud-ovh"`. Alloy on the home server sends its
+journal through a tailnet relay to Alloy on OVH, which sends both journals and pod logs to Loki.
+Alloy saves read positions on the host across pod replacements. If Alloy starts without a populated
+pod-log positions file, it skips existing pod-log history. When Alloy discovers a new container,
+keep its first log lines so the owner can diagnose startup failures. At startup, Alloy resets
+pod-log offsets beyond the end of a rotated file so it can read the replacement from the start. It
+drops old pod lines and gateway lines beginning with `atc-approval` before sending logs to Loki.
+Keep secrets out of SSH command lines because Tailscale writes those lines to the journal that Alloy
+ships.
 
 Alloy separately counts recent structured events from the atc gateway's standard error. Prometheus
 reads those counters without querying Loki, so a failed log push need not stop sign-in alerts. Use

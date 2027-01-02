@@ -122,6 +122,25 @@ export const driveRuleCases: readonly GrafanaRuleCase[] = [
   {
     rule: 'NVMeHealthStale',
     outcome: 'fires',
+    behaviour: 'detects a lost home timer file while the other server still reports',
+    series: [
+      { series: 'up{job="node-exporter",host="geoffcloud-home"}', values: '1x240' },
+      { series: 'nvme_health_last_check_timestamp_seconds', values: '0+60x240' },
+    ],
+    evalTime: '3h15m',
+    alerts: [
+      {
+        labels: { ...cloud, host: 'geoffcloud-home' },
+        annotations: {
+          summary:
+            'the NVMe drive health check on geoffcloud-home last read both drives 3h 15m 0s ago',
+        },
+      },
+    ],
+  },
+  {
+    rule: 'NVMeHealthStale',
+    outcome: 'fires',
     behaviour: 'fires when the health check last read the drives over 3 hours ago',
     series: [{ series: 'nvme_health_last_check_timestamp_seconds', values: '0x240' }],
     evalTime: '3h15m',

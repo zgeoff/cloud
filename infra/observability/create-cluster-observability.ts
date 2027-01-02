@@ -1,12 +1,13 @@
 import type { Provider } from '@pulumi/kubernetes';
-import { ConfigMap } from '@pulumi/kubernetes/core/v1';
+import { ConfigMap, Service } from '@pulumi/kubernetes/core/v1';
 import type { Namespace } from '@pulumi/kubernetes/core/v1';
 import { Chart } from '@pulumi/kubernetes/helm/v4';
 import type { Output } from '@pulumi/pulumi';
 import { RandomPassword } from '@pulumi/random';
 import { Provider as GrafanaProvider } from '@pulumiverse/grafana';
-import { topology } from '@zgeoff/cloud-topology';
+import { exposure, topology } from '@zgeoff/cloud-topology';
 import { createNamespace } from '../shared/create-namespace.ts';
+import { getExposurePort } from '../shared/get-exposure-port.ts';
 import type { BoxxyAlertFeedGrafana } from '../shared/types.ts';
 import { alloyChart } from './alloy-chart.ts';
 import { buildAlloyConfigMapArgs } from './build-alloy-config-map-args.ts';
@@ -112,12 +113,26 @@ function createLogShipper(ns: Namespace, dependsOn: Chart[], cluster: Provider):
     provider: cluster,
   });
 
+  // Keep the relay's address separate from the chart's existing metrics Service.
+  const journal = new Service(
+    'home-journal',
+    {
+      metadata: { namespace: ns.metadata.name },
+      spec: {
+        clusterIP: topology.homeJournalIP,
+        selector: { 'app.kubernetes.io/name': 'alloy', 'app.kubernetes.io/instance': 'alloy' },
+        ports: [{ name: 'journal', port: getExposurePort(exposure, 'home-journal-relay') }],
+      },
+    },
+    { provider: cluster },
+  );
+
   return new Chart(
     'alloy',
 
     // Pulumi names the ConfigMap, so a config change creates the new one, points the DaemonSet at
     // it, which rolls Alloy, and deletes the old one.
     { namespace: ns.metadata.name, ...alloyChart, values: buildAlloyValues(config.metadata.name) },
-    { provider: cluster, dependsOn },
+    { provider: cluster, dependsOn: [...dependsOn, journal] },
   );
 }

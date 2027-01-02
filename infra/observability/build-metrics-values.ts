@@ -98,6 +98,24 @@ export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unkno
     prometheusOperator: { admissionWebhooks: { enabled: false }, tls: { enabled: false } },
     prometheus: {
       prometheusSpec: {
+        additionalScrapeConfigs: [
+          {
+            job_name: 'home-node-exporter',
+            sample_limit: 50_000,
+            static_configs: [
+              {
+                targets: [
+                  `${topology.tailnet.nodes.geoffcloudHome.address}:${topology.nodeExporter.homePort}`,
+                ],
+                labels: {
+                  job: 'node-exporter',
+                  instance: 'geoffcloud-home',
+                  host: 'geoffcloud-home',
+                },
+              },
+            ],
+          },
+        ],
         retention: '30d',
         retentionSize: '8GB',
         resources: prometheusResources,

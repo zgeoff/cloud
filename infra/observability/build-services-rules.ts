@@ -1,3 +1,4 @@
+import { topology } from '@zgeoff/cloud-topology';
 import type { ATCDaemonEndpoint } from '../inputs/index.ts';
 import { defineRule } from './define-rule.ts';
 import { nixieProbeTargets } from './nixie-probe-targets.ts';
@@ -19,6 +20,11 @@ export function buildServicesRules(inputs: ServicesRuleInputs): readonly Watched
 }
 
 function buildATCDaemonRule(daemon: ATCDaemonEndpoint): WatchedRule {
+  const journalHost = [
+    { address: topology.tailnet.nodes.geoffcloud.address, name: 'geoffcloud-ovh' },
+    { address: topology.tailnet.nodes.geoffcloudHome.address, name: 'geoffcloud-home' },
+  ].find((host) => daemon.address.startsWith(`${host.address}:`));
+
   const series = `probe_success{target="${toATCDaemonProbeTarget(daemon.name)}"}`;
 
   return defineRule({
@@ -36,7 +42,9 @@ function buildATCDaemonRule(daemon: ATCDaemonEndpoint): WatchedRule {
     impact: `Sessions on the ${daemon.name} daemon can't start or reach their agents.`,
     firstStep: `Check that the atc daemon runs on ${daemon.name} and that the tailnet reaches ${daemon.address}.`,
     dashboard: 'General / Prometheus / Overview / Targets',
-    logQuery: '{job="journal", unit=~"atc.*"}',
+    ...(journalHost === undefined
+      ? {}
+      : { logQuery: `{job="journal", host="${journalHost.name}", unit=~"atc.*"}` }),
     clears: 'The probe reaches the daemon for 5 minutes.',
     ownerIf: `${daemon.name} is off and needs the owner's hands to start it.`,
   });

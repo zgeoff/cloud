@@ -126,7 +126,8 @@ test('it accepts registry ports that equal their constants', () => {
           directory: '/var/lib/git-mirror',
         },
         homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
-        nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
+        homeJournalIP: '10.43.0.84',
+        nodeExporter: { homePort: 9100, textfileDir: '/var/lib/node-exporter/textfile' },
       },
     );
   }).not.toThrow();
@@ -257,7 +258,8 @@ test('it names a git-mirror entry whose address differs from its constant', () =
           directory: '/var/lib/git-mirror',
         },
         homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
-        nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
+        homeJournalIP: '10.43.0.84',
+        nodeExporter: { homePort: 9100, textfileDir: '/var/lib/node-exporter/textfile' },
       },
     );
   }).toThrowWithMessage(
@@ -367,7 +369,8 @@ test('it names every registry port that differs from its constant, and a missing
           directory: '/var/lib/git-mirror',
         },
         homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
-        nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
+        homeJournalIP: '10.43.0.84',
+        nodeExporter: { homePort: 9100, textfileDir: '/var/lib/node-exporter/textfile' },
       },
     );
   }).toThrowWithMessage(

@@ -42,11 +42,7 @@ in
 
   boot.supportedFilesystems = [ "zfs" ];
 
-  # impd local health as a node-exporter textfile metric (#29): loopback only, not HTTPS
-  services.impd-local-health = {
-    enable = true;
-    url = "${impdLoopbackURL}/health";
-  };
+  services.impd-local-health.url = "${impdLoopbackURL}/health";
   # how long the host has run an older system or imp than the latest green main build
   services.host-build-lag.enable = true;
   services.boxxy-skills.enable = true;
@@ -58,9 +54,6 @@ in
     impdURL = impdLoopbackURL;
     impTokenFile = "/var/lib/tank-cloud/host-secrets/agent-image-build/imp-token";
   };
-  # each slice's and unit's CPU time, the root cgroup's, and the kernel's, as node-exporter
-  # textfile metrics
-  services.host-cgroup-cpu.enable = true;
   # the daily drift check of prod (docs/runbooks/prod-apply.md). Its credentials file sits on
   # host-secrets, installed by scripts/install-drift-check-credentials.ts; until it exists, the
   # unit is skipped.
@@ -68,9 +61,6 @@ in
     enable = true;
     credentialsFile = "/var/lib/tank-cloud/host-secrets/drift-check/credentials";
   };
-  # the textfile record of a switch whose activation failed (scripts/host/activate-system.sh), which
-  # lands when the runner that started the switch is gone
-  services.switch-alert.enable = true;
   # how far the prod apply lags behind main, which ProdBehindMain reads
   services.prod-behind-main.enable = true;
   networking.hostName = "geoffcloud-ovh";
@@ -194,6 +184,7 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
+      home-journal-relay = homeRelay "home-journal-relay" "${topology.homeJournalIP}:${toString (getHostPort "home-journal-relay").port}";
       # the home server's relays dial these four, for the sessions there
       onepassword-connect-home-relay = homeRelay "onepassword-connect-home-relay" "${topology.onePasswordConnect.clusterIP}:${toString topology.onePasswordConnect.port}";
       pepys-ingest-home-relay = homeRelay "pepys-ingest-home-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";

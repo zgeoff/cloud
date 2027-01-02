@@ -128,6 +128,16 @@
       "reason": "the owner's agents on home-pc reach Grafana's MCP server through this relay. The port asks for no token, and inet cloud_host admits home-pc's tailnet address alone"
     },
     {
+      "name": "home-journal-relay",
+      "kind": "host-port",
+      "protocol": "tcp",
+      "port": 18092,
+      "scope": "host",
+      "interface": "tailscale0",
+      "admission": true,
+      "reason": "only the home server sends its journal to Alloy through this relay"
+    },
+    {
       "name": "grafana-mcp-agents-home-relay",
       "kind": "host-port",
       "protocol": "tcp",

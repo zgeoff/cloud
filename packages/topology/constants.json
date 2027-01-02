@@ -103,7 +103,9 @@
     "datasets": ["host-secrets", "imp-db-backups", "cluster-volumes"],
     "pools": ["rpool", "fast", "bulk"]
   },
+  "homeJournalIP": "10.43.0.84",
   "nodeExporter": {
+    "homePort": 9100,
     "textfileDir": "/var/lib/node-exporter/textfile"
   }
 }

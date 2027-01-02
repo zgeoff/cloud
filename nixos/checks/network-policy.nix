@@ -65,6 +65,12 @@ let
       port = topology.atc.daemonPort;
     }
     {
+      name = "home-metrics";
+      netns = "tailnet";
+      address = nodes.geoffcloudHome.address;
+      port = topology.nodeExporter.homePort;
+    }
+    {
       name = "home-server-daemon";
       netns = "tailnet";
       address = nodes.geoffcloudHome.address;
@@ -124,6 +130,11 @@ let
       namespace = "atc";
       name = "stranger";
       labels = { };
+    }
+    {
+      namespace = "observability";
+      name = "prometheus";
+      labels."app.kubernetes.io/name" = "prometheus";
     }
     {
       namespace = "observability";
@@ -444,7 +455,7 @@ pkgs.testers.runNixOSTest {
     import json
 
     stand_ins = json.loads('${builtins.toJSON standIns}')
-    pods = ["atc/gateway", "atc/stranger", "observability/daemon-probe", "observability/imp-probe",
+    pods = ["observability/prometheus", "atc/gateway", "atc/stranger", "observability/daemon-probe", "observability/imp-probe",
             "observability/stranger", "ingress/cloudflared", "ingress/stranger", "kube-system/stranger",
             "default/stranger", "nixie/nixie", "nixie/target", "nixie/sandbox-images", "nixie/stranger",
             "nixie-ingress/traefik", "boxxy/server", "stickybeak/server", "pepys/garage", "pepys/s2", "pepys/ingest", "pepys/host",
@@ -507,6 +518,7 @@ pkgs.testers.runNixOSTest {
         expected = expect_reach({
             "host-daemon": {"atc/gateway", "observability/daemon-probe"},
             "home-pc-daemon": {"atc/gateway", "observability/daemon-probe"},
+            "home-metrics": {"observability/prometheus"},
             "home-server-daemon": {"atc/gateway", "observability/daemon-probe"},
             "impd": {"observability/imp-probe", "nixie/nixie", "nixie/sandbox-images", "boxxy/server", "stickybeak/server"},
             "internet-https": outside_pepys | {"pepys/ingest", "pepys/backup"},
