@@ -24,7 +24,7 @@
 # boots without it, so a memory that the replaced database still tags was never used. The script
 # marks every other one as used in the database it puts back, the way impd does, and impd then
 # boots those imps from their disks. A disk that grew since is no match for the memory either. When
-# it cannot read the replaced database, it marks them all.
+# it cannot read the replaced database's memories, it says so and marks them all.
 #
 # impd finishes an operation that its database holds open before it looks at any of that, so a wake
 # that the copy caught halfway would run again from its memory. The operation has ended or been cut
@@ -249,7 +249,17 @@ if grep -qx '053_add_artifacts' <<< "$copy_migrations"; then
 FROM artifact_tags JOIN imps ON artifact_tags.scope = 'imp:' || imps.id WHERE artifact_tags.name = 'sleep';"
   copy_memories="$("$sqlite" "$copy/imp.sqlite" "$read_memories")"
   copy_to_scratch
-  unused_memories="$("$sqlite" "$scratch/imp.sqlite" "$read_memories")" || unused_memories=""
+  # impd 9 keeps the 'sleep' tag as the label of a hold in file_holds, and takes it off at the same
+  # points. Its migration 103 drops artifact_tags.
+  read_unused_memories="$read_memories"
+  if [ "$("$sqlite" "$scratch/imp.sqlite" "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'file_holds';")" = file_holds ]; then
+    read_unused_memories="SELECT file_holds.holder || ' ' || file_holds.artifact_id || ' ' || imps.disk_bytes || ' ' || imps.disk_grow_pending
+FROM file_holds JOIN imps ON file_holds.holder = 'imp:' || imps.id WHERE file_holds.label = 'sleep';"
+  fi
+  if ! unused_memories="$("$sqlite" "$scratch/imp.sqlite" "$read_unused_memories")"; then
+    unused_memories=""
+    echo "cannot read which memories the replaced database left unused, so every memory of the copy counts as used"
+  fi
   used_count=0
   while read -r memory; do
     if [ -z "$memory" ] || grep -qxF -- "$memory" <<< "$unused_memories"; then
