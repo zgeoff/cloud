@@ -34,14 +34,14 @@
     "sum": "0e129ad986f1097d23b2c9ee75b815136338c4ea84a83316003947bdd11fc3da"
   },
   "nixie": {
-    "version": "0.223.0",
-    "digest": "sha256:fa3fc0b6fa15d9742bc601a963b6d35293ef44cee574029947d6baacf641f670",
+    "version": "0.224.0",
+    "digest": "sha256:346147bb447ce6c905a19dde5278149ec16a637f1daa9573d75e63dda2a246a4",
     "codeDigest": "sha256:975fdf9ee0002880b6aac7a9aa4ce6faa0dc4b631c6a3c5f0bacc0b0f565b04c",
     "computerDigest": "sha256:1e9445e33946934f50e0f9bb1225a315bdcdaa7fd3c5b0de21511676f418d5cb",
     "drawDigest": "sha256:7e414cb3ef6bd5cb209220244b0a0c9dcf768bc4d75b8a6ce6694b49a74d6c43",
     "modelTag": "1.5.0-slim",
     "modelDigest": "sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d",
-    "commit": "e6c3db80089b142229036ee34752761670d63c8f"
+    "commit": "dcb750dd6413c23ce8bbb7b2cc60fb78549ba2e5"
   },
   "pepys-host": {
     "version": "0.6.10",
