@@ -2,13 +2,16 @@
 
 Preview production changes before merging. The release applies every merged change to a Pulumi
 input, deletes and replacements included. It holds a change to the tailnet policy, and a delete or
-replacement of the Kubernetes provider or a namespace. The `Host` workflow switches the host in a
-run of its own, and the release never waits for its checks. When an app needs a change to the host,
-merge the host's change first, and merge the app's once the host runs it. The Onidel VM is
-protected, so a change that replaces it fails the apply. If the release holds the apply or the apply
-stops partway, recover from the exact revision you reviewed. When you apply by hand, check for drift
-at the deployed revision before changing production. Check again at the applied revision before
-moving `deployed/prod`. See
+replacement of an unprotected Kubernetes provider or namespace. Pulumi refuses to delete or replace
+a protected one, so the release fails. To make such a change on purpose, follow
+[Remove or replace a protected resource](#remove-or-replace-a-protected-resource). The `Host`
+workflow switches the host in a run of its own, and the release never waits for its checks. When an
+app needs a change to the host, merge the host's change first, and merge the app's once the host
+runs it. The Onidel VM is protected too, so a change that replaces it fails the apply.
+
+If the release holds the apply or the apply stops partway, recover from the exact revision you
+reviewed. When you apply by hand, check for drift at the deployed revision before changing
+production. Check again at the applied revision before moving `deployed/prod`. See
 [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
@@ -24,12 +27,13 @@ moving `deployed/prod`. See
 
    Expect a refreshed plan for the branch against production.
 
-2. A replacement or deletion can interrupt service or remove data. The release holds one for review
-   only when it hits the Kubernetes provider or a namespace. Replacing the protected VM fails the
-   apply. Check each replacement and deletion, and resolve every unexpected operation before
-   merging. If the plan changes the Tailscale policy, the release holds the apply, so have the owner
-   review the full diff, because Pulumi replaces the whole policy. Expect a plan that matches the
-   intended change.
+2. A replacement or deletion can interrupt service or remove data. Replacing the protected VM fails
+   the apply. Deleting or replacing a protected Kubernetes provider or namespace fails the release
+   at its preview. The release holds a deletion or replacement for review only when the resource is
+   an unprotected provider or namespace. Check each replacement and deletion, and resolve every
+   unexpected operation before merging. If the plan changes the Tailscale policy, the release holds
+   the apply, so have the owner review the full diff, because Pulumi replaces the whole policy.
+   Expect a plan that matches the intended change.
 3. After the merge, [read the push run](#read-a-run). Expect a release outcome for a revision that
    includes your change.
 
@@ -76,16 +80,45 @@ moving `deployed/prod`. See
 
 ## Answer a held run
 
-1. The release holds a run for a change to the tailnet policy, or for a delete or replacement of the
-   Kubernetes provider or a namespace. Fetch `main` and the remote tag. Compare the tag with the
-   held revision from the release summary. If the tag points to the held revision or a descendant,
-   go to step 3. If the tag does not cover the held revision, continue to step 2.
+1. The release holds a run for a change to the tailnet policy, or for a delete or replacement of an
+   unprotected Kubernetes provider or namespace. Fetch `main` and the remote tag. Compare the tag
+   with the held revision from the release summary. If the tag points to the held revision or a
+   descendant, go to step 3. If the tag does not cover the held revision, continue to step 2.
 2. A held revision can include earlier changes that never reached production. Review the full
    refreshed plan through [Apply by hand](#apply-by-hand). To withdraw the change, revert it through
    a PR and check that push run for any remaining hold. Expect a clean apply and tag move, or a push
    run for the revert.
 3. After the tag covers the held revision, run `gh run rerun <run_id> --failed`. Expect the release
    to skip the apply.
+
+## Remove or replace a protected resource
+
+Deleting a namespace deletes its workloads and volume claims, and replacing the Kubernetes provider
+replaces every resource under it. Get the owner's approval for the exact effect before you merge.
+
+### Delete a protected namespace or provider
+
+Follow these steps to rename a namespace too, because Pulumi treats a new name without an alias as a
+delete and a create.
+
+1. Set `protect: false` on that resource alone, and merge. Change `createClusterProvider` for the
+   provider. For a namespace, change `createNamespace` for that name only, because it sets the flag
+   on every namespace. Expect the release to apply the merge and leave the resource in place.
+2. After that apply, remove the resource in a second pull request. For a rename, declare the
+   namespace under its new name in the same pull request. Expect the release to hold the run.
+3. [Answer the held run](#answer-a-held-run).
+
+### Replace a protected namespace or provider
+
+Follow these steps when the replacement keeps the resource's Pulumi name, such as when you change
+the provider's `clusterIdentifier`.
+
+1. In the pull request that makes the replacing change, set `protect: false` on the resource. A
+   replacement of the provider replaces everything under it, so set it on every namespace and on
+   nixie's `nixie-data` claim too.
+2. Merge. Expect the release to hold the run.
+3. [Answer the held run](#answer-a-held-run).
+4. Once the replacement is applied, set `protect: true` again in a second pull request.
 
 ## Read a held, failed or skipped switch
 

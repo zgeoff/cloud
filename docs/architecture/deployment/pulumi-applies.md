@@ -3,8 +3,8 @@
 The `release` job in `Main` applies eligible changes to the `prod` stack after the applicable checks
 for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
 next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy,
-or deletes or replaces the Kubernetes provider or a namespace. The job never waits for the host's
-checks, and goes ahead whatever they find. It does wait while a
+or deletes or replaces an unprotected Kubernetes provider or namespace. The job never waits for the
+host's checks, and goes ahead whatever they find. It does wait while a
 [host switch](host-switches.md#the-unattended-switch) is running. After the apply, the job advances
 `deployed/prod`.
 
@@ -14,7 +14,8 @@ flowchart TD
   Inputs -->|No| Skip["Keep deployed/prod"]
   Inputs -->|Yes| Lease["Take the prod lease"]
   Lease --> Guard{"Candidate preview and plan guard"}
-  Guard -->|Tailnet policy, provider or namespace| Hold["Owner review"]
+  Guard -->|Tailnet policy change, or an unprotected provider or namespace deleted or replaced| Hold["Owner review"]
+  Guard -->|Preview fails, as when a protected provider or namespace is deleted or replaced| Fail["Job fails"]
   Guard -->|Passed| Apply["Refresh state and apply candidate"]
   Apply --> Tag["Advance deployed/prod"]
 ```
@@ -51,10 +52,21 @@ cancelled before its doctor finished still gets checked.
 - any operation other than a read, a refresh or no change on Tailscale's `Acl`. Have the owner
   review the `Acl` diff, because the `Acl` writes the whole policy file and can cut off access to
   every machine on the tailnet.
-- a delete or a replacement of the Kubernetes provider or of a namespace, or an operation on either
-  that the guard doesn't know. Replacing the provider replaces every resource under it, and deleting
-  a namespace deletes its workloads and volume claims. pulumi-kubernetes replaces the provider when
-  its `clusterIdentifier` changes, so keep the value when you rename the host.
+- a delete or a replacement of an unprotected Kubernetes provider or namespace, or an operation on
+  either that the guard doesn't know. Replacing the provider replaces every resource under it, and
+  deleting a namespace deletes its workloads and volume claims. pulumi-kubernetes replaces the
+  provider when its `clusterIdentifier` changes, so keep the value when you rename the host.
+
+Pulumi refuses to delete or replace a protected namespace or cluster provider, and `createNamespace`
+and `createClusterProvider` set `protect` on them. It starts refusing once an apply has recorded the
+flag in the stack's state. The refusal fails the preview, so the job fails before the guard can hold
+the plan, and the log names the resource. The guard can hold a delete or replacement only when the
+resource is unprotected.
+
+A delete reads only the flag that the state records, so a change can remove a resource only after an
+apply has unprotected it. A replacement is refused only while the program also sets the flag, so one
+change can unprotect a resource and replace it. To delete or replace one on purpose, follow
+[Remove or replace a protected resource](../../runbooks/prod-apply.md#remove-or-replace-a-protected-resource).
 
 The guard passes every other step, including other deletes, replacements and unknown operations. It
 passes steps on the Onidel VM, its cloud firewall, DNS records, tunnel configurations and Cloudflare

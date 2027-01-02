@@ -59,12 +59,21 @@ async function setupTest(program: 'cluster-provider-program' | 'port-forward-gua
   invariant(init.exitCode === 0, `pulumi stack init failed: ${init.stderr.toString()}`);
 
   const runPreview = () => runPulumiPreview({ pulumiPath, cwd: directory, env, cleanup: stack });
-  const planStep = z.object({ op: z.string(), urn: z.string() });
+
+  const planStep = z.object({
+    op: z.string(),
+    urn: z.string(),
+    newState: z.object({ protect: z.boolean().optional() }).optional(),
+  });
+
   const planSchema = z.object({ steps: z.array(planStep) });
 
-  // the changes that a preview against the recorded provider plans, for the server's kubeconfig
-  const readPlan = async (recorded: Readonly<Record<string, string>>, server: string) => {
-    const state = buildMockClusterState({ project: program, providerInputs: recorded });
+  const runPreviewOfState = (
+    recorded: Readonly<Omit<Parameters<typeof buildMockClusterState>[0], 'project'>>,
+    server: string,
+    namespace: 'declared' | 'absent',
+  ) => {
+    const state = buildMockClusterState({ project: program, ...recorded });
 
     const imported = Bun.spawnSync([pulumiPath, 'stack', 'import', '--non-interactive'], {
       cwd: directory,
@@ -74,23 +83,52 @@ async function setupTest(program: 'cluster-provider-program' | 'port-forward-gua
 
     invariant(imported.exitCode === 0, `pulumi stack import failed: ${imported.stderr.toString()}`);
 
-    const result = await runPulumiPreview({
+    return runPulumiPreview({
       pulumiPath,
       cwd: directory,
-      env: { ...env, CLUSTER_KUBECONFIG: buildMockKubeconfig(server) },
+      env: {
+        ...env,
+        CLUSTER_KUBECONFIG: buildMockKubeconfig(server),
+        CLUSTER_NAMESPACE: namespace,
+      },
       args: ['--json'],
       cleanup: stack,
     });
+  };
+
+  const readSteps = async (...args: Parameters<typeof runPreviewOfState>) => {
+    const result = await runPreviewOfState(...args);
 
     invariant(result.exitCode === 0, `pulumi preview failed: ${result.output}`);
 
     return planSchema
       .parse(JSON.parse(result.stdout))
-      .steps.map((step) => `${step.op} ${step.urn.split('::').slice(2).join(' ')}`)
-      .toSorted();
+      .steps.map((step) => ({
+        step: `${step.op} ${step.urn.split('::').slice(2).join(' ')}`,
+        isProtected: step.newState?.protect ?? false,
+      }))
+      .toSorted((left, right) => left.step.localeCompare(right.step));
   };
 
-  return { caseDir, runPreview, readPlan };
+  const errorSchema = z.object({ severity: z.string(), message: z.string() });
+  const refusalSchema = z.object({ diagnostics: z.array(errorSchema) });
+
+  const readRefusal = async (...args: Parameters<typeof runPreviewOfState>) => {
+    const result = await runPreviewOfState(...args);
+
+    const report = refusalSchema.parse(JSON.parse(result.stdout));
+    const error = report.diagnostics.find((diagnostic) => diagnostic.severity === 'error');
+
+    return { exitCode: result.exitCode, error: error?.message.split('\n')[0] };
+  };
+
+  const readPlan = async (recorded: Readonly<Record<string, string>>, server: string) => {
+    const steps = await readSteps({ providerInputs: recorded }, server, 'absent');
+
+    return steps.map((entry) => entry.step);
+  };
+
+  return { caseDir, runPreview, readRefusal, readSteps, readPlan };
 }
 
 test.skipIf(isPulumiMissing).each([
@@ -242,20 +280,97 @@ test.skipIf(isPulumiMissing)(
 );
 
 test.skipIf(isPulumiMissing)(
-  'it replaces the provider and all under it when the server moves before the identifier is recorded',
+  'it refuses to replace a protected provider when the server moves before the identifier is recorded',
   async () => {
     const ctx = await setupTest('cluster-provider-program');
 
-    const plan = await ctx.readPlan(
-      { kubeconfig: buildMockKubeconfig('https://localhost:1') },
+    const refusal = await ctx.readRefusal(
+      {
+        providerInputs: { kubeconfig: buildMockKubeconfig('https://localhost:1') },
+        isProviderProtected: true,
+      },
       'https://127.0.0.1:1',
+      'absent',
     );
 
-    expect(plan).toStrictEqual([
-      'replace kubernetes:core/v1:PersistentVolumeClaim seeds',
-      'replace kubernetes:core/v1:ServiceAccount gardener',
-      'replace pulumi:providers:kubernetes cluster',
-      'same pulumi:pulumi:Stack cluster-provider-program-test',
-    ]);
+    expect(refusal).toStrictEqual({
+      exitCode: 1,
+      error:
+        'error: unable to replace resource "urn:pulumi:test::cluster-provider-program::pulumi:providers:kubernetes::cluster"',
+    });
   },
 );
+
+test.skipIf(isPulumiMissing)('it refuses to delete a protected namespace', async () => {
+  const ctx = await setupTest('cluster-provider-program');
+
+  const refusal = await ctx.readRefusal(
+    {
+      providerInputs: {
+        clusterIdentifier: 'geoffcloud',
+        kubeconfig: buildMockKubeconfig('https://localhost:1'),
+      },
+      protectedNamespace: 'files',
+    },
+    'https://localhost:1',
+    'absent',
+  );
+
+  expect(refusal).toStrictEqual({
+    exitCode: 1,
+    error:
+      'error: Preview failed: resource "urn:pulumi:test::cluster-provider-program::kubernetes:core/v1:Namespace::files" cannot be deleted',
+  });
+});
+
+// the recorded provider is unprotected here, as before the first apply, so the plan shows that the
+// program protects it
+test.skipIf(isPulumiMissing)('it creates a namespace, protected like the provider', async () => {
+  const ctx = await setupTest('cluster-provider-program');
+
+  const steps = await ctx.readSteps(
+    {
+      providerInputs: {
+        clusterIdentifier: 'geoffcloud',
+        kubeconfig: buildMockKubeconfig('https://localhost:1'),
+      },
+    },
+    'https://localhost:1',
+    'declared',
+  );
+
+  expect(steps).toStrictEqual([
+    { step: 'create kubernetes:core/v1:Namespace files', isProtected: true },
+    {
+      step: 'create kubernetes:networking.k8s.io/v1:NetworkPolicy files-egress-deny',
+      isProtected: false,
+    },
+    { step: 'same pulumi:providers:kubernetes cluster', isProtected: true },
+    { step: 'same pulumi:pulumi:Stack cluster-provider-program-test', isProtected: false },
+  ]);
+});
+
+test.skipIf(isPulumiMissing)('it updates a protected namespace and provider', async () => {
+  const ctx = await setupTest('cluster-provider-program');
+
+  // the program adds the identifier to the provider, and the Pod Security labels to the namespace
+  const steps = await ctx.readSteps(
+    {
+      providerInputs: { kubeconfig: buildMockKubeconfig('https://localhost:1') },
+      isProviderProtected: true,
+      protectedNamespace: 'files',
+    },
+    'https://localhost:1',
+    'declared',
+  );
+
+  expect(steps).toStrictEqual([
+    {
+      step: 'create kubernetes:networking.k8s.io/v1:NetworkPolicy files-egress-deny',
+      isProtected: false,
+    },
+    { step: 'same pulumi:pulumi:Stack cluster-provider-program-test', isProtected: false },
+    { step: 'update kubernetes:core/v1:Namespace files', isProtected: true },
+    { step: 'update pulumi:providers:kubernetes cluster', isProtected: true },
+  ]);
+});

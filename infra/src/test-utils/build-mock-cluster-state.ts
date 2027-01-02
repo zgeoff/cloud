@@ -5,6 +5,10 @@ interface MockClusterStateOptions {
 
   // the provider's recorded inputs, beside the plugin version
   readonly providerInputs: Readonly<Record<string, string>>;
+
+  readonly isProviderProtected?: boolean;
+
+  readonly protectedNamespace?: string;
 }
 
 const stack = 'test';
@@ -36,6 +40,20 @@ export function buildMockClusterState(options: Readonly<MockClusterStateOptions>
     };
   };
 
+  const namespaces =
+    options.protectedNamespace === undefined
+      ? []
+      : [
+          {
+            ...buildObject(options.protectedNamespace, options.protectedNamespace, {
+              apiVersion: 'v1',
+              kind: 'Namespace',
+              metadata: { name: options.protectedNamespace },
+            }),
+            protect: true,
+          },
+        ];
+
   return {
     version: 3,
     deployment: {
@@ -50,6 +68,7 @@ export function buildMockClusterState(options: Readonly<MockClusterStateOptions>
           inputs: providerInputs,
           outputs: providerInputs,
           parent: root,
+          protect: options.isProviderProtected ?? false,
         },
         buildObject('gardener', 'garden/gardener', {
           apiVersion: 'v1',
@@ -62,6 +81,7 @@ export function buildMockClusterState(options: Readonly<MockClusterStateOptions>
           metadata: { name: 'seeds', namespace: 'garden' },
           spec: { accessModes: ['ReadWriteOnce'], resources: { requests: { storage: '1Gi' } } },
         }),
+        ...namespaces,
       ],
     },
   };
