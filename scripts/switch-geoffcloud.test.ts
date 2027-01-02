@@ -1599,7 +1599,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
       listFailedUnits: {},
       listImps: {
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"sleeping"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"sleeping"}]\n[]\n',
       },
       readImpPages: { stdout: 'imp_1 4K 4K\nimp_2 4K 4K\n' },
       stopImps: ['teapot', 'anvil'],
@@ -1659,7 +1659,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
   expect(deployedHost).toBe(commit);
 });
 
-test('it never activates and stops no imp while an image builder runs on 4 kib pages in the pool window', async () => {
+test('it never activates and stops no imp while an image build runs in the pool window', async () => {
   const ctx = await setupTest();
   const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
 
@@ -1688,9 +1688,8 @@ test('it never activates and stops no imp while an image builder runs on 4 kib p
       pool: [{ stdout: '0\n' }],
       listImps: {
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping","kind":"user"},{"id":"imp_2","name":"imp-build-k7m2q9xw","state":"running","kind":"builder"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"}]\n[{"name":"lamp","builder":"imp-build-k7m2q9xw"}]\n',
       },
-      readImpPages: { stdout: 'imp_1 4K 4K\nimp_2 4K 4K\n' },
     },
   });
 
@@ -1709,7 +1708,7 @@ test('it never activates and stops no imp while an image builder runs on 4 kib p
       '',
     ].join('\n'),
     stderr: [
-      'image builder imp-build-k7m2q9xw: its running guest is on 4 KiB pages, and impz stop does not take a builder',
+      'image build lamp: its builder is a guest that impz stop does not take',
       'wait for each build to end, then run this again',
       '',
     ].join('\n'),
@@ -1722,7 +1721,6 @@ test('it never activates and stops no imp while an image builder runs on 4 kib p
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.listImps,
-    ctx.calls.readImpPages,
   ]);
 
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
@@ -1762,7 +1760,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
       listFailedUnits: {},
       listImps: {
         stdout:
-          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"}]\n',
+          '[{"id":"imp_1","name":"teapot","state":"sleeping"},{"id":"imp_2","name":"anvil","state":"running"}]\n[]\n',
       },
       readImpPages: { stdout: 'imp_1 4K 4K\nimp_2 4K 4K\n' },
       stopImps: ['anvil', 'teapot'],

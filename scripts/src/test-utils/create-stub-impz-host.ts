@@ -3,12 +3,9 @@ import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { toShellArg } from '../../to-shell-arg.ts';
 
 export interface StubImpzHostOptions {
-  // The command layout of the host's impz: 8 before impz 9.0.0, 9 from it.
-  readonly version: 8 | 9;
-
-  // The JSON each call prints.
-  readonly info?: string;
+  // The JSON each listing prints.
   readonly imps?: string;
+  readonly builds?: string;
 
   // What impz prints on stderr when impd refuses the listing, with exit 1 in place of the imps.
   readonly listingRefusal?: string;
@@ -23,8 +20,8 @@ export interface StubImpzHost {
 }
 
 // Stands in for ssh to root@geoffcloud and for the impz in its imp-host container, and runs the
-// remote command as the host's shell does, so a script's fallback between the two command layouts
-// runs for real. Every other call exits 97.
+// remote command as the host's shell does, so a command that chains two impz calls runs for real.
+// Every other call exits 97.
 export function createStubImpzHost(
   directory: string,
   options: Readonly<StubImpzHostOptions>,
@@ -64,49 +61,30 @@ export function createStubImpzHost(
 }
 
 function buildImpzScript(options: Readonly<StubImpzHostOptions>): string {
-  const info = toShellArg(`${options.info ?? '{}'}\n`);
   const imps = toShellArg(`${options.imps ?? '[]'}\n`);
+  const builds = toShellArg(`${options.builds ?? '[]'}\n`);
 
   const listing =
     options.listingRefusal === undefined
       ? `printf '%s' ${imps}`
       : `printf '%s' ${toShellArg(options.listingRefusal)} >&2; exit 1`;
 
-  // impz 8 prints JSON only with --json, and has ls where impz 9 has list. impz 9.0.0 refuses
-  // --json and ls as usage errors, exit 2, in one JSON line on stderr
-  // (apps/cli/src/main.ts and cli/print-failure.ts in zgeoff/impz)
-  const jsonRefusal = buildUsageRefusal('unknown flag --json for info (see --help)');
-  const lsRefusal = buildUsageRefusal('unknown command ls (see impz --help)');
-
-  const answers =
-    options.version === 8
-      ? [
-          `  "info --json") printf '%s' ${info} ;;`,
-          '  "info") echo "version     8.0.0" ;;',
-          `  "ls --json --builders") ${listing} ;;`,
-          '  "ls --builders") echo "NAME  STATE" ;;',
-          '  "list --builders" | "list --help") echo "impz: unknown command list (see impz --help)" >&2; exit 2 ;;',
-          '  "stop "*) ;;',
-        ]
-      : [
-          `  "info --json") printf '%s' ${jsonRefusal} >&2; exit 2 ;;`,
-          `  "ls --json --builders" | "ls --builders") printf '%s' ${lsRefusal} >&2; exit 2 ;;`,
-          `  "info") printf '%s' ${info} ;;`,
-          `  "list --builders") ${listing} ;;`,
-          '  "list --help") echo "List imps (impz list v9.0.0)" ;;',
-          `  "stop "*) echo '{"state":"stopped"}' ;;`,
-        ];
+  // impz 9.0.0-rc.17 prints the stopped imp, cut here to two fields, and refuses --builders as a
+  // usage error, exit 2, in one JSON line on stderr (apps/cli/src/commands/list-command.test.ts and
+  // apps/cli/src/main.ts in zgeoff/impz, read 2027-01-02)
+  const buildersRefusal = toShellArg(
+    `${JSON.stringify({ error: { kind: 'usage', message: 'unknown flag --builders for list (see --help)' } })}\n`,
+  );
 
   return [
     '#!/bin/bash',
     'case "$*" in',
-    ...answers,
+    `  "list") ${listing} ;;`,
+    `  "list --builders") printf '%s' ${buildersRefusal} >&2; exit 2 ;;`,
+    `  "images builds") printf '%s' ${builds} ;;`,
+    `  "stop "*) printf '{"name":"%s","state":"stopped"}\\n' "$2" ;;`,
     '  *) echo "unexpected: $*" >&2; exit 97 ;;',
     'esac',
     '',
   ].join('\n');
-}
-
-function buildUsageRefusal(message: string): string {
-  return toShellArg(`${JSON.stringify({ error: { kind: 'usage', message } })}\n`);
 }

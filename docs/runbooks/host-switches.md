@@ -59,7 +59,7 @@ steps 1 and 6 only to switch by hand.
    When the plan lists a running guest, stop it by name with
    `bun run ops:host -- 'podman exec imp-host impz stop <name>'`. In a switch by hand you can
    instead pass `--stop-ordinary-page-imps` in step 6, which stops every guest in the plan, the
-   sleeping ones too. If an image builder blocks the plan, wait for the build to finish. If stopping
+   sleeping ones too. If a running image build blocks the plan, wait for it to finish. If stopping
    guests fails partway, review a fresh plan before resuming.
 
 6. Wait for any running `switch-host` job to end, because the activation takes the host's switch

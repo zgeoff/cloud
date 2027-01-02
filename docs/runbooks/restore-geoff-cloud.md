@@ -34,7 +34,9 @@ covers.
 1. When you roll back, you discard later metadata and revoked tokens can work again. Record the
    current generation, guest inventory and changes to access since the copy. Choose a copy in
    `/root/imp-db-backups/` and a NixOS generation that runs imp-host under Podman. Check for an
-   integrity result of `ok`. Match the image digest in `imp-host.service` to `COPY-INFO`.
+   integrity result of `ok`. Match the image digest in `imp-host.service` to `COPY-INFO`. When
+   `COPY-INFO` shows an `impVersion` before 9.0.0-rc.17, run step 3 with the `restore-impd-db` of
+   the system that took the copy, at `<system>/sw/bin/restore-impd-db`.
 2. Ask the owner while impd still runs: "May I restore impd's database from `<copy>`? Every change
    made in impd since that copy is lost." Then pause other host switches because switching
    generations can start impd. Block callers and run `systemctl stop imp-host`. Expect the container

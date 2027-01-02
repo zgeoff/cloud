@@ -25,7 +25,11 @@ in
 import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
   name = "impd-restore-reset-rehearsal";
   subtests =
-    { image28, image29 }:
+    {
+      image28,
+      image29,
+      memoryTables,
+    }:
     ''
       import re
 
@@ -578,7 +582,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           machine.succeed("install -d -m 0700 /mnt/imp/secrets")
           machine.succeed("printf 'dummy-secret-value\\n' > /mnt/imp/secrets/glm && chmod 0600 /mnt/imp/secrets/glm")
           machine.succeed(
-              "sqlite3 /mnt/imp/db/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('original');\""
+              "sqlite3 /mnt/imp/db/imp.sqlite 'PRAGMA journal_mode=WAL;' '.dbconfig no_ckpt_on_close on' 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' '${memoryTables}' \"INSERT INTO marker VALUES ('original');\""
           )
           machine.succeed("umount /mnt/imp")
           write_copy("/root/imp-db-backups/pre-0.29-20261004T000000", ["0001_init", "0002_tokens"], "copy", "${image28.digestRef}")
@@ -653,7 +657,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           machine.succeed("install -d -m 0700 /mnt/imp/secrets")
           machine.succeed("printf 'dummy-secret-value\\n' > /mnt/imp/secrets/glm && chmod 0600 /mnt/imp/secrets/glm")
           machine.succeed(
-              "sqlite3 /mnt/imp/db/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' \"INSERT INTO marker VALUES ('original');\""
+              "sqlite3 /mnt/imp/db/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t'),('0002_tokens','t'),('0003_leases','t');\" 'CREATE TABLE marker (v TEXT);' '${memoryTables}' \"INSERT INTO marker VALUES ('original');\""
           )
           machine.succeed("umount /mnt/imp")
           write_copy("/root/imp-db-backups/pre-0.29-20261004T000000", ["0001_init", "0002_tokens"], "copy", "${image29.digestRef}")
@@ -680,6 +684,8 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "== mount tank/imp",
               "== preserve the stopped database",
               f"saved: {saved_before[0]}",
+              "== mark the memories used since the copy",
+              "imps that lose the memory they slept with, and boot from their disks: 0",
               "== stage and check the copy",
           ], out_before
           assert len(mounts_before) == 1, f"tank/imp was mounted at {mounts_before}"

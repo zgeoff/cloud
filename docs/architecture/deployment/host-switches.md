@@ -59,9 +59,8 @@ recovers.
 During a window to change the huge page pool, pass `--stop-ordinary-page-imps` to stop the running
 and sleeping guests that the command finds on ordinary pages before activation reserves the pool.
 The guests lose their running state and keep their disks. With that flag, the switch aborts before
-stopping any guest if it finds a running or sleeping builder on ordinary pages, because the stop
-command cannot stop builders. See [Guest memory](../compute/guest-memory.md) for which guests can
-use the pool.
+stopping any guest while impd runs an image build, because the stop command cannot stop the build's
+guest. See [Guest memory](../compute/guest-memory.md) for which guests can use the pool.
 
 The command takes the host's switch lock, sets the system profile to the copied store path and
 records the commit beside that path for the host's build lag check. It then activates the same path

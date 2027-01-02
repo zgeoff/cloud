@@ -20,11 +20,11 @@
 # leaves it as it is.
 #
 # An imp that was asleep at the copy can have run since, and its old memory over its newer disk
-# would corrupt the disk. impd takes the 'sleep' tag off a memory before a guest runs from it or
-# boots without it, so a memory that the replaced database still tags was never used. The script
-# marks every other one as used in the database it puts back, the way impd does, and impd then
-# boots those imps from their disks. A disk that grew since is no match for the memory either. When
-# it cannot read the replaced database's memories, it says so and marks them all.
+# would corrupt the disk. impd takes the 'sleep' label off the hold of a memory before a guest runs
+# from it or boots without it, so a memory that the replaced database still labels was never used.
+# The script marks every other one as used in the database it puts back, the way impd does, and impd
+# then boots those imps from their disks. A disk that grew since is no match for the memory either.
+# When it cannot read the replaced database's memories, it says so and marks them all.
 #
 # impd finishes an operation that its database holds open before it looks at any of that, so a wake
 # that the copy caught halfway would run again from its memory. The operation has ended or been cut
@@ -97,14 +97,16 @@ step "check the copy"
 [ -f "$copy/COPY-INFO" ] || fail "$copy/COPY-INFO is missing; only a copy-impd-db.sh copy is restorable"
 [ "$("$sqlite" "$copy/imp.sqlite" 'PRAGMA integrity_check;')" = ok ] || fail "the copy fails integrity_check"
 copy_image="$(sed -n 's/^image //p' "$copy/COPY-INFO")"
-# lastMigration, as `impz system copy-database` names it (imp #171); copies from before that rename say migration
+# lastMigration, as `impz system copy-database` names it
 copy_migration="$(sed -n 's/^lastMigration //p' "$copy/COPY-INFO")"
-if [ -z "$copy_migration" ]; then
-  copy_migration="$(sed -n 's/^migration //p' "$copy/COPY-INFO")"
-fi
 [ -n "$copy_image" ] && [ -n "$copy_migration" ] || fail "COPY-INFO lacks the image or the migration"
 [ "$("$sqlite" "$copy/imp.sqlite" 'SELECT name FROM kysely_migration ORDER BY name DESC LIMIT 1;')" = "$copy_migration" ] ||
   fail "the copy's newest migration differs from COPY-INFO"
+# one "imp:<imp> <artifact> <disk size> <grow pending>" line for each imp that sleeps with a memory
+read_memories="SELECT file_holds.holder || ' ' || file_holds.artifact_id || ' ' || imps.disk_bytes || ' ' || imps.disk_grow_pending
+FROM file_holds JOIN imps ON file_holds.holder = 'imp:' || imps.id WHERE file_holds.label = 'sleep';"
+copy_memories="$("$sqlite" "$copy/imp.sqlite" "$read_memories")" ||
+  fail "cannot read the memories of the copy's sleeping imps; to restore a copy from before impd 9.0.0-rc.17, run the restore-impd-db of the system that took it"
 
 step "check the host"
 if [ -n "$roll_back" ]; then
@@ -240,41 +242,26 @@ state="the original database is saved in $saved; nothing was started or switched
 
 source="$copy/imp.sqlite"
 marks=""
-# Before the migrations that the two tests below name, impd kept no artifact for a sleeping imp's
-# memory, and no operations. A copy that has one and not its tables fails here, with nothing changed.
-if grep -qx '053_add_artifacts' <<< "$copy_migrations"; then
-  step "mark the memories used since the copy"
-  # one "imp:<imp> <artifact> <disk size> <grow pending>" line for each imp that sleeps with a memory
-  read_memories="SELECT artifact_tags.scope || ' ' || artifact_tags.artifact_id || ' ' || imps.disk_bytes || ' ' || imps.disk_grow_pending
-FROM artifact_tags JOIN imps ON artifact_tags.scope = 'imp:' || imps.id WHERE artifact_tags.name = 'sleep';"
-  copy_memories="$("$sqlite" "$copy/imp.sqlite" "$read_memories")"
-  copy_to_scratch
-  # impd 9 keeps the 'sleep' tag as the label of a hold in file_holds, and takes it off at the same
-  # points. Its migration 103 drops artifact_tags.
-  read_unused_memories="$read_memories"
-  if [ "$("$sqlite" "$scratch/imp.sqlite" "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'file_holds';")" = file_holds ]; then
-    read_unused_memories="SELECT file_holds.holder || ' ' || file_holds.artifact_id || ' ' || imps.disk_bytes || ' ' || imps.disk_grow_pending
-FROM file_holds JOIN imps ON file_holds.holder = 'imp:' || imps.id WHERE file_holds.label = 'sleep';"
-  fi
-  if ! unused_memories="$("$sqlite" "$scratch/imp.sqlite" "$read_unused_memories")"; then
-    unused_memories=""
-    echo "cannot read which memories the replaced database left unused, so every memory of the copy counts as used"
-  fi
-  used_count=0
-  while read -r memory; do
-    if [ -z "$memory" ] || grep -qxF -- "$memory" <<< "$unused_memories"; then
-      continue
-    fi
-    [[ "$memory" =~ ^imp:[A-Za-z0-9_-]+\ [A-Za-z0-9_-]+\ [0-9]+\ [0-9]+$ ]] || fail "a memory of the copy has an ID that this script does not know"
-    read -r holder artifact _ <<< "$memory"
-    # what impd writes when a guest resumes from the memory: the imp holds it, and no tag names it
-    marks+="INSERT OR IGNORE INTO artifact_holders (artifact_id, holder) VALUES ('$artifact', '$holder');
-DELETE FROM artifact_tags WHERE scope = '$holder' AND name = 'sleep';
-"
-    used_count=$((used_count + 1))
-  done <<< "$copy_memories"
-  echo "imps that lose the memory they slept with, and boot from their disks: $used_count"
+step "mark the memories used since the copy"
+copy_to_scratch
+if ! unused_memories="$("$sqlite" "$scratch/imp.sqlite" "$read_memories")"; then
+  unused_memories=""
+  echo "cannot read which memories the replaced database left unused, so every memory of the copy counts as used"
 fi
+used_count=0
+while read -r memory; do
+  if [ -z "$memory" ] || grep -qxF -- "$memory" <<< "$unused_memories"; then
+    continue
+  fi
+  [[ "$memory" =~ ^imp:[A-Za-z0-9_-]+\ [A-Za-z0-9_-]+\ [0-9]+\ [0-9]+$ ]] || fail "a memory of the copy has an ID that this script does not know"
+  read -r holder artifact _ <<< "$memory"
+  # what impd writes when a guest resumes from the memory: the imp holds it, with no label
+  marks+="INSERT OR IGNORE INTO file_holds (artifact_id, holder) VALUES ('$artifact', '$holder');
+DELETE FROM file_holds WHERE holder = '$holder' AND label = 'sleep';
+"
+  used_count=$((used_count + 1))
+done <<< "$copy_memories"
+echo "imps that lose the memory they slept with, and boot from their disks: $used_count"
 if grep -qx 'durable_002_create_operations' <<< "$copy_migrations"; then
   step "end the operations that were open at the copy"
   open_count="$("$sqlite" "$copy/imp.sqlite" "SELECT count(*) FROM operations WHERE state IN ('queued', 'running');")"
