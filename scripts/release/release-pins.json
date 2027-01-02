@@ -44,11 +44,11 @@
     "commit": "91d4c4cea8d05836ec8d1aafdb41f4bd64064cc0"
   },
   "pepys-host": {
-    "version": "0.6.10",
-    "sum": "a6d275adced457feb8421dc60397ef2505329f5c383958bfb92a6b2d767c0c73"
+    "version": "0.6.11",
+    "sum": "c0568a15cfa9b11b76e0c75cd1591e43e05deb5f4218f6ba79d5693461310ff7"
   },
   "pepys-packages": {
-    "version": "0.6.10"
+    "version": "0.6.11"
   },
   "stickybeak": {
     "version": "0.1.2",

@@ -5,12 +5,12 @@
     "": {
       "name": "@zgeoff/cloud-pepys-deployment",
       "dependencies": {
-        "@pepys/api": "0.6.10",
-        "@pepys/cli": "0.6.10",
-        "@pepys/ingest": "0.6.10",
-        "@pepys/kit": "0.6.10",
-        "@pepys/source-github": "0.6.10",
-        "@pepys/source-telemetry": "0.6.10",
+        "@pepys/api": "0.6.11",
+        "@pepys/cli": "0.6.11",
+        "@pepys/ingest": "0.6.11",
+        "@pepys/kit": "0.6.11",
+        "@pepys/source-github": "0.6.11",
+        "@pepys/source-telemetry": "0.6.11",
         "@zgeoff/boxxy-pepys": "2.0.0",
         "@zgeoff/std": "0.8.5",
       },
@@ -25,7 +25,7 @@
     "scriptc",
   ],
   "overrides": {
-    "@pepys/kit": "0.6.10",
+    "@pepys/kit": "0.6.11",
   },
   "packages": {
     "@better-auth/core": ["@better-auth/core@1.7.30", "", { "dependencies": { "@standard-schema/spec": "^1.1.0", "zod": "^4.6.6" }, "peerDependencies": { "@better-auth/utils": "^0.4.2 || ^0.5.0", "@better-fetch/fetch": "1.3.3", "@opentelemetry/api": "^1.9.0", "better-call": "~1.4.5", "jose": "^6.1.0", "kysely": "^0.28.5 || ^0.29.0", "nanostores": "^1.0.1" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-Pt9k3Ovf23BTkBIJWmcC0DQtnE+5tkL6Tw5mIRCBQcd3qEos+Bfac23FYYlRM+vN3h8T3Fk6vuAuUGdInPNV/w=="],
@@ -126,25 +126,25 @@
 
     "@peculiar/x509": ["@peculiar/x509@2.2.0", "", { "dependencies": { "@peculiar/asn1-cms": "^2.11.0", "@peculiar/asn1-csr": "^2.11.0", "@peculiar/asn1-ecc": "^2.11.0", "@peculiar/asn1-pkcs9": "^2.11.0", "@peculiar/asn1-rsa": "^2.11.0", "@peculiar/asn1-schema": "^2.11.0", "@peculiar/asn1-x509": "^2.11.0", "@peculiar/asn1-x509-post-quantum": "^2.11.0", "pvtsutils": "^1.3.6", "tslib": "^2.8.1", "tsyringe": "^4.10.0" } }, "sha512-adpW58ySPQMOUPv8pTKT3RIyCFqfUFt8X05ukPdtkQToXDVr8dMtxuenik1yx8tNFTbpApWsM/Hi5SzlIx48+Q=="],
 
-    "@pepys/api": ["@pepys/api@0.6.10", "", { "dependencies": { "@huggingface/tokenizers": "0.2.0", "@modelcontextprotocol/server": "2.4.0", "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "@orpc/openapi": "2.0.0-beta.55", "@orpc/server": "2.0.0-beta.55", "@pepys/contract": "0.6.10", "@pepys/kit": "0.6.10", "@pepys/schema": "0.6.10", "@pepys/store-turso": "0.6.10", "@tursodatabase/database": "0.8.4", "@zgeoff/mcp-auth": "0.5.13", "@zgeoff/std": "0.8.5", "elysia": "2.0.0-rc.7", "exact-mirror": "1.2.8", "kysely": "0.29.9", "onnxruntime-node": "1.31.1", "openapi-types": "12.1.3", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "typebox": "1.4.8", "xstate": "5.33.5", "zod": "4.6.7" } }, "sha512-e0iQmb6LJBserDgQgt43/j3cwBnnEmkhtS5pk6Ur67MF60hkJcgVElBvLYlHBXlPoC9PrXHkjkMJ60QOp41VQQ=="],
+    "@pepys/api": ["@pepys/api@0.6.11", "", { "dependencies": { "@huggingface/tokenizers": "0.2.0", "@modelcontextprotocol/server": "2.4.0", "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "@orpc/openapi": "2.0.0-beta.55", "@orpc/server": "2.0.0-beta.55", "@pepys/contract": "0.6.11", "@pepys/kit": "0.6.11", "@pepys/schema": "0.6.11", "@pepys/store-turso": "0.6.11", "@tursodatabase/database": "0.8.4", "@zgeoff/mcp-auth": "0.5.14", "@zgeoff/std": "0.8.5", "elysia": "2.0.0-rc.7", "exact-mirror": "1.2.8", "kysely": "0.29.9", "onnxruntime-node": "1.31.1", "openapi-types": "12.1.3", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "typebox": "1.4.8", "xstate": "5.33.5", "zod": "4.6.7" } }, "sha512-Gog1pHgpmyZ8s06VMtGxrQxjvssPB1xDUkAU+S5Pz1aE2Cvraf4s7YUcYFnuB7+Iobxiaaekbr+X6Ie99nOiJQ=="],
 
-    "@pepys/cli": ["@pepys/cli@0.6.10", "", { "dependencies": { "@pepys/api": "0.6.10", "@pepys/command-subprocess": "0.6.10", "@pepys/ingest": "0.6.10", "@pepys/kit": "0.6.10", "@pepys/schema": "0.6.10", "@scriptc/runtime-wasm32-wasi": "0.4.5", "@zgeoff/std": "0.8.5", "scriptc": "0.4.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "xstate": "5.33.5" }, "bin": { "pepys": "src/main.ts" } }, "sha512-nUlqHs4DXSD3XMKDKTV+a9aQ1D8cpUdMayloBj4LaRkTBe9DqpiO99h1KCjH9aUxoBtrPAQiVg/Af5lO6YNmKw=="],
+    "@pepys/cli": ["@pepys/cli@0.6.11", "", { "dependencies": { "@pepys/api": "0.6.11", "@pepys/command-subprocess": "0.6.11", "@pepys/ingest": "0.6.11", "@pepys/kit": "0.6.11", "@pepys/schema": "0.6.11", "@scriptc/runtime-wasm32-wasi": "0.4.5", "@zgeoff/std": "0.8.5", "scriptc": "0.4.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "xstate": "5.33.5" }, "bin": { "pepys": "src/main.ts" } }, "sha512-VZenz8auX3ajsFg2HmTYKpAiFLKSeepcf+b+uymJ05W0K/Md5LW14gAbKybO4S/UwqBnrOVGWCNDunankqKCwQ=="],
 
-    "@pepys/command-subprocess": ["@pepys/command-subprocess@0.6.10", "", {}, "sha512-GBqe09rRLZjKPaEn2PvluTJGjREPrUaLsaMvXjI2gKkb7qkB6gh60+ruAG/D7/lxePxtcuYMq7R4/88npw5POQ=="],
+    "@pepys/command-subprocess": ["@pepys/command-subprocess@0.6.11", "", {}, "sha512-un0aT2jjqj19jreKGPdHNxMQvJ5y24y2PXMq17bJDq9ZRHKL9X4MiBWeVOFBcCvC9raudBlaarhntMSTEQuC9g=="],
 
-    "@pepys/contract": ["@pepys/contract@0.6.10", "", { "dependencies": { "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "@orpc/openapi": "2.0.0-beta.55", "@pepys/kit": "0.6.10", "zod": "4.6.7" } }, "sha512-0aNLPIk/0vh49zqa7wm7KvE6h77JRzir8+Bwc5Bbk+tTRnsykX+4b9W3Gw59FOJlZO3e+95wNtNCamPgRNxD6A=="],
+    "@pepys/contract": ["@pepys/contract@0.6.11", "", { "dependencies": { "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "@orpc/openapi": "2.0.0-beta.55", "@pepys/kit": "0.6.11", "zod": "4.6.7" } }, "sha512-e+2sMa6B97yyMKeYZbcVoktzZT35ChgqFZmrMNsBnDYUqvTYAnk7iXorPch4vqem1NrJmfh0XlP9XWPYPdReXw=="],
 
-    "@pepys/ingest": ["@pepys/ingest@0.6.10", "", { "dependencies": { "@impz/client": "8.25.0", "@pepys/kit": "0.6.10", "@pepys/schema": "0.6.10", "@s2-dev/streamstore": "0.33.1", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2" } }, "sha512-2LsI2gG+PT67bJEDwB1OmYtDWLRZidk0iNDqd+bD43YxURMTKLRH/Y3v7ND1RC0myoxo2U4cfDSIpITSFzuJnA=="],
+    "@pepys/ingest": ["@pepys/ingest@0.6.11", "", { "dependencies": { "@impz/client": "8.25.0", "@pepys/kit": "0.6.11", "@pepys/schema": "0.6.11", "@s2-dev/streamstore": "0.33.1", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2" } }, "sha512-OSgbUD2tIYQR+zwTTI6wdEfgwyNYjEvLoLH2f8XT5jHngmf25qYij7A/d5/S9q7S8iUCUoPGSndgbNTeAu+3xA=="],
 
-    "@pepys/kit": ["@pepys/kit@0.6.10", "", { "dependencies": { "@zgeoff/std": "0.8.5", "kysely": "0.29.9", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "zod": "4.6.7" } }, "sha512-oVupdyaZ1ojJvNhNFDsUzbWPueokKLYXR5sA1EUr+N7Bpsmj26asJYhDqUIpV6p3KxAhuCmhfEvEbbsoazvdAA=="],
+    "@pepys/kit": ["@pepys/kit@0.6.11", "", { "dependencies": { "@zgeoff/std": "0.8.5", "kysely": "0.29.9", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "zod": "4.6.7" } }, "sha512-p8lY/UxOwm0FJD4NLO3Kvd6KktKBIZvlZ1PMrqAox+IYR38ZiobCpcCBjzESiQHQzcN4D2QtGgOyrrY7U1fZlw=="],
 
-    "@pepys/schema": ["@pepys/schema@0.6.10", "", { "dependencies": { "@pepys/kit": "0.6.10", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-M0xDnK1XUv9V4LcWfuNtokCiRXP9hIgv0h7HhYsr47FsSjX81Sin+BfG13UV4uWMqzTzMvTyZg+uAkaRW07TAg=="],
+    "@pepys/schema": ["@pepys/schema@0.6.11", "", { "dependencies": { "@pepys/kit": "0.6.11", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-uOg11TPu5dEuyM5c9JpTbaP5lu7/X+nhSvT976NfnhVCf0SEqzrWUTSd99LOqNWv7omiAtAOQmRa9HU5Rv4leA=="],
 
-    "@pepys/source-github": ["@pepys/source-github@0.6.10", "", { "dependencies": { "@pepys/kit": "0.6.10", "@zgeoff/std": "0.8.5", "kysely": "0.29.9", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-YffDVAs2j0MAKPvNEiza1x9D5qI2X6puv8RWCzDh/769RFogk0SGHOXoInh/43/a9LQbVDY0YF31SdCiAYZ30w=="],
+    "@pepys/source-github": ["@pepys/source-github@0.6.11", "", { "dependencies": { "@pepys/kit": "0.6.11", "@zgeoff/std": "0.8.5", "kysely": "0.29.9", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-Cq2YgsOTg4DJ1f99wxGAngv0PEuD4lMDy1SxT5Q2Vr1T/2ZPFdWZRLP075IadwZ/HEUidbPTeDfAoR99R6BdIw=="],
 
-    "@pepys/source-telemetry": ["@pepys/source-telemetry@0.6.10", "", { "dependencies": { "@pepys/kit": "0.6.10", "@zgeoff/std": "0.8.5", "kysely": "0.29.9", "tiny-invariant": "1.3.3", "zod": "4.6.7" } }, "sha512-/4KKcWkXnk/lN7DJubvvIAnqBX0THfSuL92nDgYJw1V6J3OT/VYLb+Xjn7v+sFUYnHPeo2E9lsc8YUGFRbYsBw=="],
+    "@pepys/source-telemetry": ["@pepys/source-telemetry@0.6.11", "", { "dependencies": { "@pepys/kit": "0.6.11", "@zgeoff/std": "0.8.5", "kysely": "0.29.9", "tiny-invariant": "1.3.3", "zod": "4.6.7" } }, "sha512-ZJH5/Px/RXHLKFyFcgTn/WkUhYLWU6Tfty8fSMPH+2dGCTmPC4PdWO5sahvMOI1aKOPVW7AbjhqjEUN4RYn/3w=="],
 
-    "@pepys/store-turso": ["@pepys/store-turso@0.6.10", "", { "dependencies": { "@tursodatabase/database": "0.8.4", "kysely": "0.29.9", "tiny-invariant": "1.3.3" } }, "sha512-Am7SUrIgdBrbMnWq8dpK0gxyfWbZt356fHUB0P4z2Nr3kwad83L8ROIvxCFPJpEV8Kd2rKNHUCj8iIhdBfEyRw=="],
+    "@pepys/store-turso": ["@pepys/store-turso@0.6.11", "", { "dependencies": { "@tursodatabase/database": "0.8.4", "kysely": "0.29.9", "tiny-invariant": "1.3.3" } }, "sha512-0HylnQhvGLFWCeShZYeEJi8Bnou2+w3tmZw+qTZgfyEE6xikBXepGeMi1Wm0sKKy/Ta2LDCJpxu1/ihyzQq8Kw=="],
 
     "@protobuf-ts/runtime": ["@protobuf-ts/runtime@2.11.1", "", {}, "sha512-KuDaT1IfHkugM2pyz+FwiY80ejWrkH1pAtOBOZFuR6SXEFTsnb/jiQWQ1rCIrcKx2BtyxnxW6BWwsVSA/Ie+WQ=="],
 
@@ -262,7 +262,7 @@
 
     "@zgeoff/kysely-bun-sqlite": ["@zgeoff/kysely-bun-sqlite@0.5.9", "", { "dependencies": { "@zgeoff/std": "0.8.5" }, "peerDependencies": { "kysely": ">=0.29.5 <0.30.0" } }, "sha512-6Ya8cYM0eNH/4+ysqKv9Fx/D0DUKJskDSkAmRX+47YIyV1m/HOAVnxajnW7SLRRqbk4MGySJGJZtLjFGrvl9XQ=="],
 
-    "@zgeoff/mcp-auth": ["@zgeoff/mcp-auth@0.5.13", "", { "dependencies": { "@better-auth/mcp": "1.7.30", "@better-auth/oauth-provider": "1.7.30", "@simplewebauthn/server": "14.2.0", "@zgeoff/kysely-bun-sqlite": "0.5.9", "@zgeoff/std": "0.8.5", "better-auth": "1.7.30", "reflect-metadata": "0.2.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "zod": "4.6.7" }, "peerDependencies": { "elysia": ">=2.0.0-rc.3 <3.0.0", "kysely": ">=0.29.5 <0.30.0" }, "optionalPeers": ["elysia"] }, "sha512-SUUeDn960ESKBOVQVW+E4XGGJPrwRJhUjeiMbfBwdkhhE4a1RDVirFMINZsShtjlWmxJ07ooKo3NLtebB1u+jw=="],
+    "@zgeoff/mcp-auth": ["@zgeoff/mcp-auth@0.5.14", "", { "dependencies": { "@better-auth/mcp": "1.7.30", "@better-auth/oauth-provider": "1.7.30", "@simplewebauthn/server": "14.2.0", "@zgeoff/kysely-bun-sqlite": "0.5.9", "@zgeoff/std": "0.8.5", "better-auth": "1.7.30", "reflect-metadata": "0.2.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "zod": "4.6.7" }, "peerDependencies": { "elysia": ">=2.0.0-rc.3 <3.0.0", "kysely": ">=0.29.5 <0.30.0" }, "optionalPeers": ["elysia"] }, "sha512-kL2QgwlhOLK3X5ivuR+e9RMjizQ+Hpxr66ZWTVdzH86Rs2KPKABLVEJ5/sHMSaG5j2PRsawxbX5N50nzFMAOCQ=="],
 
     "@zgeoff/std": ["@zgeoff/std@0.8.5", "", {}, "sha512-neBJvzBWDlvOgajtOhZAkYQDJlYT3UmNdvHQ7sOkR95uuXFgCsxcgKg3xkJPuyM9Asksmm9rSfCSbS2U2meEYA=="],
 
