@@ -41,14 +41,90 @@ test('it records the provider as protected, and a protected namespace under it, 
 
   const provider = 'urn:pulumi:test::garden-shed::pulumi:providers:kubernetes::cluster';
 
-  expect(state.deployment.resources).toMatchObject([
-    { type: 'pulumi:pulumi:Stack' },
-    { urn: provider, protect: true },
-    { id: 'garden/gardener' },
-    { id: 'garden/seeds' },
+  // widened, because the inferred type of an object's inputs holds none of its kind's fields
+  const resources: readonly unknown[] = state.deployment.resources;
+
+  expect(resources).toStrictEqual([
+    {
+      urn: 'urn:pulumi:test::garden-shed::pulumi:pulumi:Stack::garden-shed-test',
+      custom: false,
+      type: 'pulumi:pulumi:Stack',
+    },
+    {
+      urn: provider,
+      custom: true,
+      id: 'afba5b92-92d9-425f-82a7-d5af38a05bb0',
+      type: 'pulumi:providers:kubernetes',
+      inputs: { version: packageJSON.version },
+      outputs: { version: packageJSON.version },
+      parent: 'urn:pulumi:test::garden-shed::pulumi:pulumi:Stack::garden-shed-test',
+      protect: true,
+    },
+    {
+      urn: 'urn:pulumi:test::garden-shed::kubernetes:core/v1:ServiceAccount::gardener',
+      custom: true,
+      id: 'garden/gardener',
+      type: 'kubernetes:core/v1:ServiceAccount',
+      inputs: {
+        apiVersion: 'v1',
+        kind: 'ServiceAccount',
+        metadata: { name: 'gardener', namespace: 'garden' },
+      },
+      outputs: {
+        apiVersion: 'v1',
+        kind: 'ServiceAccount',
+        metadata: { name: 'gardener', namespace: 'garden' },
+        __initialApiVersion: 'v1',
+        __inputs: {
+          apiVersion: 'v1',
+          kind: 'ServiceAccount',
+          metadata: { name: 'gardener', namespace: 'garden' },
+        },
+      },
+      parent: 'urn:pulumi:test::garden-shed::pulumi:pulumi:Stack::garden-shed-test',
+      provider: `${provider}::afba5b92-92d9-425f-82a7-d5af38a05bb0`,
+    },
+    {
+      urn: 'urn:pulumi:test::garden-shed::kubernetes:core/v1:PersistentVolumeClaim::seeds',
+      custom: true,
+      id: 'garden/seeds',
+      type: 'kubernetes:core/v1:PersistentVolumeClaim',
+      inputs: {
+        apiVersion: 'v1',
+        kind: 'PersistentVolumeClaim',
+        metadata: { name: 'seeds', namespace: 'garden' },
+        spec: { accessModes: ['ReadWriteOnce'], resources: { requests: { storage: '1Gi' } } },
+      },
+      outputs: {
+        apiVersion: 'v1',
+        kind: 'PersistentVolumeClaim',
+        metadata: { name: 'seeds', namespace: 'garden' },
+        spec: { accessModes: ['ReadWriteOnce'], resources: { requests: { storage: '1Gi' } } },
+        __initialApiVersion: 'v1',
+        __inputs: {
+          apiVersion: 'v1',
+          kind: 'PersistentVolumeClaim',
+          metadata: { name: 'seeds', namespace: 'garden' },
+          spec: { accessModes: ['ReadWriteOnce'], resources: { requests: { storage: '1Gi' } } },
+        },
+      },
+      parent: 'urn:pulumi:test::garden-shed::pulumi:pulumi:Stack::garden-shed-test',
+      provider: `${provider}::afba5b92-92d9-425f-82a7-d5af38a05bb0`,
+    },
     {
       urn: 'urn:pulumi:test::garden-shed::kubernetes:core/v1:Namespace::greenhouse',
+      custom: true,
       id: 'greenhouse',
+      type: 'kubernetes:core/v1:Namespace',
+      inputs: { apiVersion: 'v1', kind: 'Namespace', metadata: { name: 'greenhouse' } },
+      outputs: {
+        apiVersion: 'v1',
+        kind: 'Namespace',
+        metadata: { name: 'greenhouse' },
+        __initialApiVersion: 'v1',
+        __inputs: { apiVersion: 'v1', kind: 'Namespace', metadata: { name: 'greenhouse' } },
+      },
+      parent: 'urn:pulumi:test::garden-shed::pulumi:pulumi:Stack::garden-shed-test',
       provider: `${provider}::afba5b92-92d9-425f-82a7-d5af38a05bb0`,
       protect: true,
     },

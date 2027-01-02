@@ -97,7 +97,6 @@ async function setupTest(program: 'cluster-provider-program' | 'port-forward-gua
     });
   };
 
-  // the steps of a preview that goes through, each with the protection it leaves the resource
   const readSteps = async (...args: Parameters<typeof runPreviewOfState>) => {
     const result = await runPreviewOfState(...args);
 
@@ -115,7 +114,6 @@ async function setupTest(program: 'cluster-provider-program' | 'port-forward-gua
   const errorSchema = z.object({ severity: z.string(), message: z.string() });
   const refusalSchema = z.object({ diagnostics: z.array(errorSchema) });
 
-  // the exit code of a preview that fails, and the first line of the error that fails it
   const readRefusal = async (...args: Parameters<typeof runPreviewOfState>) => {
     const result = await runPreviewOfState(...args);
 

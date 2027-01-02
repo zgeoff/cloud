@@ -6,10 +6,8 @@ interface MockClusterStateOptions {
   // the provider's recorded inputs, beside the plugin version
   readonly providerInputs: Readonly<Record<string, string>>;
 
-  // whether the state records the provider as protected
   readonly isProviderProtected?: boolean;
 
-  // a protected namespace that the state records beside the other objects
   readonly protectedNamespace?: string;
 }
 
