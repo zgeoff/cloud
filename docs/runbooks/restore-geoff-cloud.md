@@ -72,8 +72,8 @@ covers.
    original ownership and root-only access. Check SQLite integrity with the WAL present. Flush and
    unmount the dataset before activating the original generation. Expect SQLite to report `ok` and
    impd to show the pre-restore inventory. If you lack a complete saved pair, keep imp-host down,
-   pick a checked recovery point, and ask step 2's question of
-   [the database rollback](#2-roll-impds-database-back) for it.
+   pick a checked recovery point, and ask the question in step 2 of
+   [the database rollback](#2-roll-impds-database-back) about it.
 
 ## 3. Roll the host back one generation
 
@@ -254,8 +254,8 @@ steps has been rehearsed on the server.
    store. With the recovery flag unset, run `bun run ops:preview -- --refresh --diff`. Review and
    apply any remaining service-account token Secret change through the manual procedure. Run
    `bun run ops:store-nixie-verify-kubeconfig` once the verification account exists. Expect the new
-   verification credential and a clean preview apart from recorded recovery differences. Restore
-   workload data before you resolve them.
+   verification credential and a clean preview apart from recorded recovery holds. Restore workload
+   data before removing those holds.
 
 ## Restore the backed-up workload stores
 

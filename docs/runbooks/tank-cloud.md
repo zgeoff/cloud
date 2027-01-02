@@ -34,14 +34,15 @@ Run the host commands as root on `geoffcloud-ovh`. See
    `/dev/zvol/tank/cloud/rancher` with `readlink -f`. Verify that the resolved `/dev/zdN` points to
    the volume you created in this recovery. Check for mounts and signatures with `lsblk` and
    `wipefs --no-act`. Stop if you find either. Ask the owner: "May I format `<device_path>`?
-   Anything on it is lost."
+   Anything on it is lost." Format it only after a yes.
 
    ```bash
    mkfs.ext4 -q -L rancher /dev/zvol/tank/cloud/rancher
    ```
 
    Expect `blkid` to report `TYPE="ext4"` and `LABEL="rancher"`. After an interrupted format,
-   inspect any filesystem you find. Before you format again, ask the owner the same question.
+   inspect any filesystem you find. Before you format again, ask the owner the same question and
+   wait for a yes.
 
 4. Resume [Recover the data pool](./restore-geoff-cloud.md#recover-the-data-pool) at the mount step.
    Expect the datasets and bind mounts in place before you restore state. Services can create new

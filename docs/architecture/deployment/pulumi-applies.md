@@ -2,10 +2,10 @@
 
 The `release` job in `Main` applies eligible changes to the `prod` stack after the applicable checks
 for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
-next apply overwrites drift. The job stops for no approval, which happens on the pull request, and
-never waits for the host's checks, and goes ahead whatever they find. It does wait while a
-[host switch](host-switches.md#the-unattended-switch) is running. After the apply, the job advances
-`deployed/prod`.
+next apply overwrites drift. The job waits for no approval, because approval happens on the pull
+request. It never waits for the host's checks either, and goes ahead whatever they find. It does
+wait while a [host switch](host-switches.md#the-unattended-switch) is running. After the apply, the
+job advances `deployed/prod`.
 
 ```mermaid
 flowchart TD
@@ -46,15 +46,15 @@ cancelled before its doctor finished still gets checked.
 
 The release previews the candidate before it changes anything, and fails when the preview reports an
 error. The job's log is public, so the preview's JSON plan stays on the runner and only the messages
-of its error diagnostics print. Pulumi's `Acl` writes the whole tailnet policy file, so a merged
-policy change replaces any edit made in the Tailscale console.
+of its error diagnostics print. Pulumi's `Acl` writes the whole tailnet policy file, so an apply
+replaces any edit made in the Tailscale console.
 
 Pulumi refuses to delete or replace a protected namespace or cluster provider, and `createNamespace`
 and `createClusterProvider` set `protect` on them. It starts refusing once an apply has recorded the
-flag in the stack's state. The refusal fails the preview, and the log names the resource. Deleting a
-namespace deletes its workloads and volume claims, and replacing the provider replaces every
-resource under it. pulumi-kubernetes replaces the provider when its `clusterIdentifier` changes, so
-keep the value when you rename the host.
+flag in the stack's state. The refusal fails the preview. Find the resource's name in the log.
+Deleting a namespace deletes its workloads and volume claims, and replacing the provider replaces
+every resource under it. pulumi-kubernetes replaces the provider when its `clusterIdentifier`
+changes, so keep the value when you rename the host.
 
 A delete reads only the flag that the state records, so a change can remove a resource only after an
 apply has unprotected it. A replacement is refused only while the program also sets the flag, so one
@@ -62,7 +62,7 @@ change can unprotect a resource and replace it. To delete or replace one on purp
 [Remove or replace a protected resource](../../runbooks/prod-apply.md#remove-or-replace-a-protected-resource).
 
 Pulumi still declares the Onidel VM, which geoff.cloud no longer runs on, until the owner cancels
-its plan. Expect the apply to fail on a change to any VM input but its name, its IPv6 setting and
+its plan. Expect the preview to fail on a change to any VM input but its name, its IPv6 setting and
 its firewall group, such as its CPU count. A change to any of those inputs replaces the VM, and the
 VM sets `protect`, so Pulumi refuses the replacement. The VM also sets `retainOnDelete`, so a
 replacement without `protect` would leave the old VM running in Onidel.
@@ -102,5 +102,5 @@ disappears before cleanup, clear the abandoned update with `bun run ops:cancel-p
 
 Both `bun run ops:up` and `bun run ops:cancel-prod-lock` check GitHub for unfinished `Main` push
 runs. Neither checks for a `Host` run, so wait for that one yourself. The manual commands take no
-Kubernetes lease. Keep your own drift checks and preview around a manual apply because the manual
-commands leave those checks to you and leave the tag in place.
+Kubernetes lease. Check for drift and read a preview yourself around a manual apply. The manual
+commands leave those checks to you, and leave the tag in place.

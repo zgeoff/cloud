@@ -1,10 +1,12 @@
 # Switch the geoff.cloud host
 
-The `Host` workflow switches the host when a merged change touches a host input, an imp upgrade, a
-disk layout, boot or access change included, with no step from you. The `Main` workflow deploys the
-apps on its own, in no set order with the switch. When an app needs a change to the host, merge the
-host's change first, and merge the app's once the host runs it. The workflow fails an imp upgrade
-while the host fails a health check. Fix the host, and the workflow switches it on the next push.
+The `Host` workflow switches the host when a merged change touches a host input, including an imp
+upgrade and a change to the disk layout, boot or access, with no step from you. The `Main` workflow
+deploys the apps on its own, in no set order with the switch. When an app needs a change to the
+host, merge the host's change first, and merge the app's once the host runs it. The workflow fails
+an imp upgrade while the host fails a health check. Fix the host, and the workflow switches it on
+the next push.
+
 Switch by hand to recover a failed switch or to roll the host back, from a clean checkout of `main`.
 Neither switch warns when the cluster runs an atc gateway or a nixie that the new host can't talk
 to, or when the activation stops or restarts k3s. Expect downtime until the cluster catches up. See
@@ -16,25 +18,27 @@ To test NixOS on a pushed branch before merging, run
 `gh workflow run host.yml -R zgeoff/cloud --ref <branch>` with GitHub workflow access. A run on a
 branch runs the checks and switches nothing.
 
+Do steps 2 to 5 before you merge a change that they cover, because the merge starts the switch. Do
+steps 1 and 6 only to switch by hand.
+
 1. Find the merge's `Host` run with `gh run list --workflow host.yml --branch main --event push`,
    and read its `nixos-checks` job. The switch by hand doesn't read that job, so it can switch a
    commit whose NixOS checks failed.
 
-2. The gateway loses access to the daemon when the host runs another atc major, and nixie loses impd
-   when the host runs an impd major it doesn't accept. To keep them up, roll the cluster out first.
-   Follow [the gateway rollout](./atc-gateway.md#roll-out-an-atc-release) through the pod image
-   check, and [deploy a nixie release](./nixie.md#deploy-or-upgrade) that accepts both impd majors.
-   If impd adds a secret kind, pin an atc daemon that accepts it. The switch checks none of these
-   first. See what each
-   [mismatch does](../architecture/deployment/host-switches.md#release-compatibility).
+2. The gateway loses access to the daemon while the two run different atc majors, so follow
+   [the gateway rollout](./atc-gateway.md#roll-out-an-atc-release) in one window. nixie loses impd
+   when the host runs an impd major it doesn't accept, so first
+   [deploy a nixie release](./nixie.md#deploy-or-upgrade) that accepts both impd majors. If impd
+   adds a secret kind, pin an atc daemon that accepts it. The switch checks none of these first. See
+   what each [mismatch does](../architecture/deployment/host-switches.md#release-compatibility).
 
    A nixie that doesn't accept the new impd major stops being ready, so the switch rolls back when
    the checks passed before it, and `deployed/host` stays where it was.
 
 3. An imp migration can prevent the previous impd from opening the database. Before an imp change,
-   leave the old impd running. The switch in step 6 copies its database to
-   `/root/imp-db-backups/pre-<commit>-<time>`, and switches nothing when the copy fails. When step 6
-   rolls back from an impd that migrated the database, it puts that copy back, and
+   leave the old impd running. The switch copies its database to
+   `/root/imp-db-backups/pre-<commit>-<time>`, and switches nothing when the copy fails. When the
+   switch rolls back from an impd that migrated the database, it puts that copy back, and
    [drops what changed in impd since](../architecture/data/backup-and-recovery.md#imp-disks-and-the-impd-database).
    Keep the matching host generation for a
    [database restore](./restore-geoff-cloud.md#2-roll-impds-database-back).
@@ -52,12 +56,11 @@ branch runs the checks and switches nothing.
    huge page pool change, run
    `bash scripts/stop-ordinary-page-imps.sh --plan root@<geoffcloud_tailnet_address>`. Leave the
    sleeping guests in the plan alone, because they hold no memory and the switch doesn't check them.
-   When the plan lists a running guest, pass `--stop-ordinary-page-imps` in step 6, which stops
-   every guest in the plan, the sleeping ones too. To spare the sleeping guests, leave out the flag
-   and stop each running guest by name with
-   `bun run ops:host -- 'podman exec imp-host impz stop <name>'`. If an image builder blocks the
-   plan, wait for the build to finish. If stopping guests fails partway, review a fresh plan before
-   resuming.
+   When the plan lists a running guest, stop it by name with
+   `bun run ops:host -- 'podman exec imp-host impz stop <name>'`. In a switch by hand you can
+   instead pass `--stop-ordinary-page-imps` in step 6, which stops every guest in the plan, the
+   sleeping ones too. If an image builder blocks the plan, wait for the build to finish. If stopping
+   guests fails partway, review a fresh plan before resuming.
 
 6. Wait for any running `switch-host` job to end, because the activation takes the host's switch
    lock and refuses while another switch holds it. Then, from a clean checkout of `main` at
@@ -70,8 +73,9 @@ branch runs the checks and switches nothing.
 ## Grow the huge page pool
 
 A host that has run for weeks holds few free blocks of 2 MiB, so a switch that grows the pool can
-come up short and roll back. Reboot first, then switch while memory is still free. The reboot starts
-the system the host already runs, so `deployed/host` and the host's record stay right.
+come up short and roll back. When one does, reboot, then switch by hand while memory is still free.
+The reboot starts the system the host already runs, so `deployed/host` and the host's record stay
+right.
 
 1. Do steps 1 to 4 of [Prepare and switch](#prepare-and-switch). The reboot puts running guests to
    sleep.
@@ -128,9 +132,9 @@ the system the host already runs, so `deployed/host` and the host's record stay 
    If the huge page pool is short, check the boot profile, then reboot. Expect the pool check to
    pass on retry. Restoring impd's database discards changes made after the copy. If you need to
    roll back, follow
-   [Restore geoff.cloud](./restore-geoff-cloud.md#3-roll-the-host-back-one-generation). Before you
-   restore a database, ask the owner: "May I restore the database from the copy? What was written
-   since the copy is lost."
+   [Restore geoff.cloud](./restore-geoff-cloud.md#3-roll-the-host-back-one-generation). When that
+   restores a database, first ask the owner: "May I restore the database from the copy? What was
+   written since the copy is lost."
 
 4. If only the tag push failed, confirm that the host still runs the verified build and that no
    other switch is underway. Your switch and the workflow's switch each push the tag with a lease on

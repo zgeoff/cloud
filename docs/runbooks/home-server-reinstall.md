@@ -9,9 +9,10 @@ Before you format `rpool`, save the root-only files in `/var/lib/atc-daemon-secr
 them. Stop if you cannot recover the credentials. impd retains the tokens on `fast` but cannot
 return their values.
 
-While the server still runs, ask the owner: "May I destroy `rpool` on `geoffcloud-home`? The old
-system, and each file on it that I haven't saved, are lost." Start only after a yes. Skip the
-question on new drives.
+Ask the owner while the server still runs, and start only after a yes. Unless the drives are new,
+ask: "May I destroy `rpool` on `geoffcloud-home`? The old system, and each file on it that I haven't
+saved, are lost." When step 9 will make `bulk`, also ask: "May I erase the hard drive `<drive_id>`
+on `geoffcloud-home`? Everything on it is lost."
 
 1. Start the server from a NixOS installer that has ZFS and your SSH key. Check the drives' serial
    numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
@@ -60,8 +61,8 @@ question on new drives.
 9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
    without `fast`. Check first that the hard drive is the one you mean, because `create-pools`
    erases it. The command refuses a drive with a partition table, a filesystem or data in its first
-   1 MiB, but can't see data further in. Before you run it, ask the owner: "May I erase the hard
-   drive `<drive_id>` on `geoffcloud-home`? Everything on it is lost."
+   1 MiB, but can't see data further in. Run it only with the owner's yes to erase that drive, from
+   the question before step 1.
 
    ```bash
    create-pools

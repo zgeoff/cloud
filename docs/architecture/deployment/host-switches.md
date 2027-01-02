@@ -160,11 +160,11 @@ changed.
 
 ### What stops a switch
 
-The unattended switch waits for nobody. It switches a change to the disk layout, to how the host
-boots or to who can reach it as merged, because approval happens on the pull request. The rollback
-undoes a switch that fails the checks. The provider takes no disk snapshot, so nothing undoes a
-wrong disk layout. A host that no longer boots, or that nothing can reach over the network, comes
-back from the boot menu in its remote console.
+The unattended switch waits for nobody. It switches the host to the merged commit, a change to the
+disk layout, the boot or the access to the host included, because any approval happens on the pull
+request. The rollback undoes a switch that fails the checks. The provider takes no disk snapshot, so
+nothing undoes a wrong disk layout. A host that no longer boots, or that nothing can reach over the
+network, comes back from the boot menu in its remote console.
 
 A switch that moves the imp pin fails before it changes anything when the host already fails a
 health check, because without a rollback a newer impd's migration would stay. The next push tries
@@ -213,8 +213,8 @@ The server differs from geoffcloud in these ways:
 
 - Its tag is `deployed/home`, and its inputs are `scripts/home-inputs.txt`. With no `deployed/home`
   tag the job switches nothing and passes.
-- Its switch stops in the cases that [What stops a switch](#what-stops-a-switch) gives, and a change
-  to its disk layout or pool script goes ahead as merged.
+- [What stops a switch](#what-stops-a-switch) applies to it too, and a change to its disk layout or
+  pool script goes ahead as merged.
 - It runs no k3s and no nixie. Its checks are impd's artifacts, the huge page pool, a throwaway imp
   on the `agent` image, and an `atc-daemon.service` that is active and listens on its port.
 - It has no host alert unit, so a failed switch shows only as a failed `Host` run.

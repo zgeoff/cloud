@@ -98,7 +98,7 @@ op read --no-newline '<token_reference>' |
 3. A manual backup can prune the chosen snapshot. To preserve current uploads, create a Job from
    `cronjob/files-backup` while the service is stopped and the claim is intact. Expect the Job to
    complete. Record the saved snapshot ID from the Job logs. If backup retention removed the
-   rehearsed snapshot, rehearse another one and ask the question of step 1 for it.
+   rehearsed snapshot, rehearse another one and ask the question in step 1 about it.
 4. A failed restore can leave the claim partly changed. In a temporary copy of the restore manifest,
    set `claimName` to `data-files-0` and `SNAPSHOT` to the rehearsed ID. Submit it with
    `args: [restore]`. Expect the Job to complete and log `integrity_check ok`. If the Job fails,

@@ -98,10 +98,10 @@ it:
 | the oldest commit that waits for an apply | `prod-behind-main.service`                                      | `ProdBehindMain`, `ProdBehindMainStale`                         |
 | the agent image's newest and good commit  | `agent-image-build.service`                                     | `AgentImageStale`                                               |
 
-The `Main` and `Host` runs post nothing. A failed apply or switch fails its job, and the failed run
-joins the red-main break of its workflow: red-main files one item when the workflow starts failing
-on `main`, and none while that item is open. See [Pulumi applies](../deployment/pulumi-applies.md)
-for what fails an apply.
+The `Main` and `Host` runs post nothing. A failed apply or switch shows as a failed run, which joins
+the red-main break of its workflow: red-main files one item when the workflow starts failing on
+`main`, and none while that item is open. See [Pulumi applies](../deployment/pulumi-applies.md) for
+what fails an apply.
 
 ## Where alerts go
 

@@ -131,7 +131,7 @@ data, and the cluster writes into the rest of the reservation.
 3. If `usedbysnapshots` isn't zero, list the snapshots with
    `zfs list -t snapshot tank/cloud/rancher`. The run removes its own `home-copy-*` snapshots.
    Before you destroy any other, ask the owner: "May I destroy snapshot `<snapshot>`? What only it
-   holds is lost."
+   holds is lost." Destroy it only after a yes.
 4. If the volume's own data fills the reservation, run `fstrim -v /var/lib/rancher` to return the
    blocks of deleted files. If that frees too little,
    [grow the volume](./tank-cloud.md#grow-the-rancher-zvol).

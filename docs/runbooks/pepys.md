@@ -182,8 +182,8 @@ name.
 2. Check the host log and run a query against a remaining consumer. If you need rollback, release
    any conflicting tables and redeploy the original build before purging. Match its version hash to
    reuse the kept database. A new hash starts a full replay.
-3. Ask the owner: "May I purge the retired databases of this consumer? They can't be restored." Then
-   run the following command, and expect `purged` and a count. You keep the source facts and
+3. Ask the owner: "May I purge the retired databases of `<consumer>`? They can't be restored." After
+   a yes, run the following command, and expect `purged` and a count. You keep the source facts and
    backups. A rollback that lists a purged hash stops the whole host at startup. If that happens,
    deploy without that consumer, then use a new build to replay its facts.
 
@@ -245,9 +245,9 @@ sits under `deleted/`, and nothing brings a deleted object back.
 1. Restoring an older log can lose later events, and the R2 copy can contain objects from different
    times. Ask the owner: "May I restore the event log from `<source>`, and delete any restored
    `facts.boxxy.work` and `facts.boxxy.runner` streams? Events the source lacks, and those streams,
-   are lost." Pick a known event to verify after replay. Leave the R2 copy intact. R2 deletes each
-   object under `deleted/` 30 days after it moved there. A backup that ran after Garage lost data
-   moved what Garage lost to `deleted/`.
+   are lost." Start only after a yes. Pick a known event to verify after replay. Leave the R2 copy
+   intact. R2 deletes each object under `deleted/` 30 days after it moved there. A backup that ran
+   after Garage lost data moved what Garage lost to `deleted/`.
 2. Pause deploys because a deploy can restart a writer during restore. If `cronjob/pepys-backup`
    exists, suspend it. Wait for any active backup to finish. Scale `deployment/pepys-ingest` to zero
    and wait for its pods to exit. Scale `statefulset/pepys-host` and `deployment/pepys-s2` to zero.
@@ -271,6 +271,7 @@ sits under `deleted/`, and nothing brings a deleted object back.
    that time, and keeps the old files that they had not moved. If this step is interrupted, keep the
    workloads stopped and retry from the same source. If unexpected objects remain, stop. Before you
    empty the target bucket, ask the owner: "May I empty `<bucket>`? The objects in it are lost."
+   Empty it only after a yes.
 
 4. Add back what backups moved to `deleted/`. s2-lite removes old files while a backup copies, so
    the live copy can name a file that the same backup moved away. Each backup that moved something

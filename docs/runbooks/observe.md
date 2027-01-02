@@ -186,4 +186,5 @@ when you rotate the token, and when the item or the token is lost.
 
    Expect the number of alerts, and exit status 0. The command exits non-zero on a failed read, an
    HTTP error or a reply that isn't an alert list. Check that the stu watcher's next pass reads
-   Grafana. Then delete the old token from the service account.
+   Grafana. Then ask the owner: "May I delete the old `stu-watch` token? It can't be restored."
+   Delete it from the service account.

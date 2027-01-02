@@ -10,11 +10,11 @@ sessions would lose work. See
 ## Stage the build token
 
 1. If you lost the existing token's value or need to replace it, first ask the owner: "May I revoke
-   the `agent-image-build` token? It can't be restored." Then revoke the token and remove any stale
-   file. Revoking the token blocks builds that still use it. Use
-   `bun run ops:host -- 'podman exec imp-host impz tokens remove agent-image-build'` to revoke the
-   token. Remove any stale file. Check that both the token record and the file are gone before you
-   create a replacement.
+   the `agent-image-build` token? It can't be restored." Revoking the token blocks builds that still
+   use it. After a yes, revoke it with
+   `bun run ops:host -- 'podman exec imp-host impz tokens remove agent-image-build'`, and remove any
+   stale file. Check that both the token record and the file are gone before you create a
+   replacement.
 2. The token grants host-wide access. Run this with root SSH access. Wait for impd and the host
    secrets mount. Confirm the token record and file are absent.
 

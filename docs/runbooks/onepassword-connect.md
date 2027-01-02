@@ -53,7 +53,7 @@ pod and host probes before investigating the guest. See
 7. Expect [the guest read](#check-access) to exit with status `0` in a session on the home server.
 
 8. Revoking a token cannot be undone. After you verify a guest read during rotation, ask the owner:
-   "May I revoke the old Connect token? It can't be restored." Then
+   "May I revoke the old Connect token? It can't be restored." After a yes,
    [revoke the old token](https://www.1password.dev/connect/manage-connect#revoke-a-token) and
    retire the old server if you replaced it. Expect the old credential to be unusable and the guest
    read to still succeed.

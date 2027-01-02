@@ -136,21 +136,19 @@ that each rule fires.
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | cloud's Alertmanager                                            | removed in step 4; its kept rules run in Grafana, and the owner's backup channel is the one contact point that posts                                         |
 | cloud's `Main` posts: apply failed, check failed, switch failed | removed; the run fails, and the red-main source files a bug item                                                                                             |
-| cloud's `Main` posts: apply held, switch held, host behind      | removed; a held run fails its job, so red-main files an item, and its agent asks the owner through the item                                                  |
+| cloud's `Main` posts: apply held, switch held, host behind      | removed; nothing holds a merged change for a person, so a run that can't apply or switch fails, and red-main files an item                                   |
 | the host's scheduled drift check                                | the textfile metric and the two host rules above                                                                                                             |
 | the host switch's failure unit                                  | the textfile metric and `HostSwitchFailed`                                                                                                                   |
 | the Cloudflare health-check Worker                              | retired in step 4; its R2 state is deleted only once the owner names the bucket; the stu watcher's `public-gateway` check probes the same route from outside |
-| vers's CI posts (main failed, infra held, retention failed)     | removed in step 9, once a held infra apply fails its run as cloud's does; red-main covers `main`, and step 6 widens it to scheduled workflows                |
+| vers's CI posts (main failed, infra held, retention failed)     | removed in step 9, once its infra apply holds for nobody, as cloud's; red-main covers `main`, and step 6 widens it to scheduled workflows                    |
 | vers's Axiom notifier                                           | removed in step 9 with the Axiom monitors, once each ported rule has shown it fires                                                                          |
 | vers's Bugsink                                                  | replaced by the cluster's Bugsink, whose feed files bug items, as [Errors and vers](./errors-and-vers.md) says                                               |
 
 ## Designer's calls and assumptions
 
-- **A held `Main` run fails its job.** With the posts gone, red-main sees only a failed run, so each
-  hold has to end the run red to reach anyone. Before step 4 removes a post, the builder checks each
-  hold path (apply held, switch held, host behind) ends the run failed, makes it fail where it
-  doesn't, and shows in the pull request that a held run files a red-main item. The job's log names
-  the hold and the action it waits on.
+- **No run holds a merged change for a person.** Approval happens on the pull request, and anything
+  merged applies or its run fails. With the posts gone, red-main sees only a failed run, so a run
+  that leaves production behind `main` has to fail.
 - **A prod apply that falls behind `main` alerts, whatever stopped it.** pepys drops a cancelled
   run, so red-main never sees it, and a cancelled release can leave no lock behind. The host's build
   lag timer also writes the age of the oldest commit on `main` that touches a Pulumi input and that

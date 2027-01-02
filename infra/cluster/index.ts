@@ -39,20 +39,18 @@ export { createClusterProvider } from './create-cluster-provider.ts';
 export { nixieReadinessURL } from './nixie-readiness-url.ts';
 
 interface ClusterInputs {
-  // set only after the owner approves the deploy, with the token of the atc tunnel that the
+  // without it, the stack deploys no gateway. It carries the token of the atc tunnel that the
   // gateway pod's cloudflared sidecar runs
   readonly atcGateway?: { readonly inputs: ATCGatewayInputs; readonly tunnelToken: Output<string> };
 
   readonly onePasswordConnect: OnePasswordConnectInputs;
 
-  // set only after the owner approves the deploy
+  // without one of these, the stack leaves that service out
   readonly nixie?: NixieInputs;
   readonly nixieModelGuest?: Resource;
 
-  // set only after the owner approves the deploy
   readonly files?: FilesInputs;
 
-  // set only after the owner approves the deploy
   readonly pepys?: PepysInputs;
   readonly boxxy?: BoxxyInputs;
   readonly alertFeedGrafana?: BoxxyAlertFeedGrafana;

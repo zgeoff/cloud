@@ -76,7 +76,7 @@ because an older one can hold the only copy. `NixieDegraded` fires once files ha
 If no backup holds a file, look for it in [the home server's copy](./home-copy.md#restore-a-dataset)
 of `cluster-volumes`, which holds nixie's volume. Try each snapshot from between the upload and the
 day the file went missing. If none holds it, ask the owner: "May I have nixie forget file
-`<file_id>`? The file can't be restored." Then ask nixie to forget it by its ID.
+`<file_id>`? The file can't be restored." After a yes, ask nixie to forget it by its ID.
 
 ## Test a backup on scratch storage
 
@@ -176,8 +176,8 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
 
 1. [Test the backup](#test-a-backup-on-scratch-storage).
 2. Step 5 replaces the live store, so ask the owner while nixie still runs: "May I restore nixie
-   from snapshot `<snapshot_id>`? Everything nixie wrote after it is lost." Then pause automatic
-   releases, so no apply starts nixie halfway. Stop the backups, then nixie.
+   from snapshot `<snapshot_id>`? Everything nixie wrote after it is lost." After a yes, pause
+   automatic releases, so no apply starts nixie halfway. Stop the backups, then nixie.
 
    ```bash
    nixie_kube patch cronjob nixie-store-backup -p "'{\"spec\":{\"suspend\":true}}'"
@@ -204,9 +204,8 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
 
    Expect `refused unconfirmed:` and exit code 2. Nothing has changed yet.
 
-5. This step replaces the live store. Once the owner says yes to step 2's question, run the command
-   again with `--yes`. Expect a last line that starts with
-   `restored /data/nixie.db from /restore/nixie`.
+5. This step replaces the live store. Run the command again with `--yes`. Expect a last line that
+   starts with `restored /data/nixie.db from /restore/nixie`.
 6. Delete the pod, then start nixie.
 
    ```bash

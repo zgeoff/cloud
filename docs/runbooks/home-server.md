@@ -20,17 +20,18 @@ Merge to `main`. When a commit after `deployed/home` changes a path in
 [`scripts/home-inputs.txt`](../../scripts/home-inputs.txt), the `switch-home` job of the `Host` run
 builds the system, activates it, checks the server and moves `deployed/home`. For any other commit,
 expect the run to skip the job. A switch that changes imp-host's unit restarts it, which stops every
-running imp, and the job doesn't wait for agents. While the server is off, the job fails on that
-push and on each later one, until a switch passes. The job is skipped when `nixos-checks` fails, or
-when `switch-host` fails. See [host switches](../architecture/deployment/host-switches.md).
+running imp, and the job doesn't wait for agents. A switch doesn't apply a disk layout change to the
+drives. While the server is off, the job fails on that push and on each later one, until a switch
+passes. The job is skipped when `nixos-checks` fails, or when `switch-host` fails. See
+[host switches](../architecture/deployment/host-switches.md).
 
 ## Read a failed switch
 
 1. Open the `switch-home` job of the `Host` push run, and read the log of the failed step.
 2. When the job could not SSH to the server, check that the server is on and in the tailnet. Then
    rerun the job.
-3. When the log says that the switch moves imp and the checks failed before it, nothing switched.
-   Fix the failed check, and the next push tries again.
+3. When the log shows `the switch moves imp, and the checks failed before it`, nothing switched. Fix
+   the failed check, and the next push tries again.
 4. At the end of a failed switch's log, read the reason, then what the rollback did. After
    `rolled back to <commit>, which passes the checks`, fix the change in a new pull request. After
    any other outcome, check the server:
@@ -122,9 +123,9 @@ switches nothing until step 6 makes the `deployed/home` tag.
    ```
 
    Expect no failed unit. To go back, first ask the owner: "May I restore the impd and atc databases
-   from before the switch? What they saved since the copy is lost." Put the databases back first.
-   The commands stop the atc daemon and imp-host, and each replaces its database only when the new
-   release migrated it.
+   from before the switch? What they saved since the copy is lost." After a yes, put the databases
+   back first. The commands stop the atc daemon and imp-host, and each replaces its database only
+   when the new release migrated it.
 
    ```bash
    <system_path>/sw/bin/atc-daemon-database roll-back <switch_time>
@@ -222,8 +223,8 @@ ssh root@"$server" podman exec imp-host impz tokens create "$name" --scope manag
 If storage fails, check for the item and token before retrying. To rotate, run the same commands
 with fresh names for both `name` and `item`. Point the server's variable in `.env` at the new item's
 `credential` field through a PR. After a successful refresh, release and drift check with the new
-token, ask the owner: "May I revoke the old `cloud-prod-apply` token? It can't be restored." Then
-revoke it. Set `old` to the previous name.
+token, ask the owner: "May I revoke the old impd token `<old_name>`? It can't be restored." After a
+yes, revoke it. Set `old` to that name.
 
 ```bash
 old=cloud-prod-apply

@@ -118,8 +118,8 @@ When the server no longer starts, follow step 6 below to read the old system fro
    ```
 
    Then run `umount /mnt && zpool export rpool` there, and ask the owner the question in
-   [Save the host's own files](#save-the-hosts-own-files) if you haven't yet. The script destroys
-   `rpool` alone.
+   [Save the host's own files](#save-the-hosts-own-files) if you haven't yet. Go on only after a
+   yes. The script destroys `rpool` alone.
 
    ```bash
    ssh -i /key root@51.161.199.147 bash -s < nixos/hosts/geoffcloud-ovh/destroy-rpool.sh

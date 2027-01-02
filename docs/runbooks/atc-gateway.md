@@ -75,8 +75,8 @@ the gateway offline. See [Coding sessions](../architecture/compute/coding-sessio
 ## Rotate the daemon's imp token
 
 1. Revoking `atc-cloud` cuts off imp operations until the daemon loads its replacement. Ask the
-   owner: "May I revoke the `atc-cloud` token? It can't be restored." Then revoke the record and
-   remove the mounted `imp-token` file. Once you have removed both, run
+   owner: "May I revoke the `atc-cloud` token? It can't be restored." After a yes, revoke the record
+   and remove the mounted `imp-token` file. Once you have removed both, run
    `bun scripts/install-atc-gateway-credentials.ts` with matching gateway bearer copies and root SSH
    access. If the installer finds only the record or the file, follow its recovery instructions.
    Expect a replacement for `atc-cloud`.
@@ -189,9 +189,9 @@ last token in use until it expires.
    need to preserve the current state,
    [back it up before stopping the gateway](#back-up-before-changing-gateway-state). After the
    backup, list snapshots again to confirm that the chosen snapshot still exists. Ask the owner:
-   "May I restore the gateway from snapshot `<snapshot_id>`? Grants issued after it are lost."
-   Prevent deploys, backups and other Jobs from using the claim during the restore. If a backup is
-   due before the gateway is ready, suspend the backup CronJob until the gateway is ready.
+   "May I restore the gateway from snapshot `<snapshot_id>`? Grants issued after it are lost." After
+   a yes, prevent deploys, backups and other Jobs from using the claim during the restore. If a
+   backup is due before the gateway is ready, suspend the backup CronJob until the gateway is ready.
 
    ```sh
    bun run ops:host -- 'k3s kubectl -n atc scale deploy/atc-gateway --replicas=0' &&

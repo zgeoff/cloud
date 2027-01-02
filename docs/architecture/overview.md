@@ -124,8 +124,8 @@ the host. stickybeak has no backup, because it can deploy its previews again. Se
 
 Choose versions for later deployment with [release pins](deployment/release-pins.md). Pulumi changes
 edge, tailnet, cluster and impd resources and keeps stack state in R2. The release job takes the
-production lock and applies merged changes, and waits for nobody. Before you delete or replace the
-Kubernetes provider or a namespace, read
+production lock and applies merged changes with no stop for approval. Before you delete or replace
+the Kubernetes provider or a namespace, read
 [what fails the preview](deployment/pulumi-applies.md#what-fails-the-preview). A host switch
 activates the new build without checking that the cluster can talk to it. Use
 [the deployed stack revision](deployment/pulumi-applies.md) and

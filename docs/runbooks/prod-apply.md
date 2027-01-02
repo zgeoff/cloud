@@ -110,7 +110,7 @@ the provider's `clusterIdentifier`.
    since `deployed/host` touched a host input, the run skips the job. When `nixos-checks` failed,
    the run skips the job too, so fix the check.
 2. A failed switch fails the job. Expect a red-main item for the break that the run starts, or the
-   open item of a break it joins. Each later push checks every commit since `deployed/host` again.
+   open item of a break it joins. Each later push tries the switch again.
 3. Read the first error in the job's log. When it says that the switch moves imp and the checks
    failed before it, nothing switched. Fix the failed check, and the next push tries again. When the
    activation or the checks after it failed, the job's summary also shows the switch's last line,

@@ -68,14 +68,13 @@ another way to get back in.
    mounted system pool. Keep `/var/lib/tailscale/authkey` and boot the installed system. Expect a
    new device with `tag:cloud`. If the device fails to join, check Tailscale enrollment from the
    console. If the single-use key was consumed, stage a fresh one before retrying.
-4. If the imp-host identity leaked, stop imp-host and remove its device, which puts awake imps to
-   sleep. First ask the owner: "May I remove the `imp-geoffcloud` device? Its identity can't be
-   restored." For a lost or untrusted pool, follow
-   [data pool recovery](./restore-geoff-cloud.md#recover-the-data-pool). On a trusted pool, use that
-   procedure to stage its fresh key. Stop imp-host and remove its old device in Tailscale.
-   Temporarily mount `tank/imp` on the host and remove only `tailscale/tailscaled.state` from that
-   mount. Unmount before starting imp-host. Expect a new `imp-geoffcloud` device with `tag:imp`.
-   Check its container logs if enrollment fails.
+4. If the imp-host identity leaked, first ask the owner: "May I remove the `imp-geoffcloud` device?
+   Its identity can't be restored." Stopping imp-host puts awake imps to sleep. For a lost or
+   untrusted pool, follow [data pool recovery](./restore-geoff-cloud.md#recover-the-data-pool). On a
+   trusted pool, use that procedure to stage its fresh key. Stop imp-host and remove its old device
+   in Tailscale. Temporarily mount `tank/imp` on the host and remove only
+   `tailscale/tailscaled.state` from that mount. Unmount before starting imp-host. Expect a new
+   `imp-geoffcloud` device with `tag:imp`. Check its container logs if enrollment fails.
 
 ### Keep the tailnet addresses
 
