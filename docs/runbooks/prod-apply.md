@@ -96,17 +96,14 @@ production. Check again at the applied revision before moving `deployed/prod`. S
 Deleting a namespace deletes its workloads and volume claims, and replacing the Kubernetes provider
 replaces every resource under it. Get the owner's approval for the exact effect before you merge.
 
-`createClusterProvider` sets `protect` on the provider, and `createNamespace` sets it on every
-namespace. To unprotect one namespace, make `createNamespace` set `protect: false` for that name
-alone.
-
 ### Delete a protected namespace or provider
 
 Follow these steps to rename a namespace too, because Pulumi treats a new name without an alias as a
 delete and a create.
 
-1. Set `protect: false` on that resource alone where the program declares it, and merge. Expect the
-   release to apply the merge and leave the resource in place.
+1. Set `protect: false` on that resource alone, and merge. Change `createClusterProvider` for the
+   provider. For a namespace, change `createNamespace` for that name only, because it sets the flag
+   on every namespace. Expect the release to apply the merge and leave the resource in place.
 2. After that apply, remove the resource in a second pull request. For a rename, declare the
    namespace under its new name in the same pull request. Expect the release to hold the run.
 3. [Answer the held run](#answer-a-held-run).
@@ -117,7 +114,8 @@ Follow these steps when the replacement keeps the resource's Pulumi name, such a
 the provider's `clusterIdentifier`.
 
 1. In the pull request that makes the replacing change, set `protect: false` on the resource. A
-   replacement of the provider replaces every namespace too, so set it on each of them as well.
+   replacement of the provider replaces everything under it, so set it on every namespace and on
+   nixie's `nixie-data` claim too.
 2. Merge. Expect the release to hold the run.
 3. [Answer the held run](#answer-a-held-run).
 4. Once the replacement is applied, set `protect: true` again in a second pull request.
