@@ -91,10 +91,16 @@ your agent's own install, because this repo keeps no copy of them.
   [Tailnet ingress and host ports](docs/architecture/network/traffic.md#tailnet-ingress-and-host-ports).
 - Never tar impd's live `imp.sqlite*` files, because the copy can tear. Take a copy with
   `bash scripts/copy-impd-db.sh <label>`.
-- Get the owner's approval before you restore impd's database, because a restore drops every change
-  made in impd since the copy. Follow
+- Before you restore impd's database, ask the owner: "May I restore impd's database from the copy?
+  Every change made in impd since the copy is lost." Follow
   [Restore geoff.cloud](docs/runbooks/restore-geoff-cloud.md#2-roll-impds-database-back). The
   automatic rollback of a failed switch needs no approval.
+
+## Changes that need approval before the merge
+
+Anything merged deploys, with no later stop. Get the owner's approval on the pull request before you
+merge a change to the tailnet policy, the open ports or the disk layout, or a change that removes a
+`protect`.
 
 ## Host switches
 
@@ -104,7 +110,7 @@ change to the host, merge the host's change first, and merge the app's once the 
 [how host switches work](docs/architecture/deployment/host-switches.md). For the home server, follow
 [Run the home server](docs/runbooks/home-server.md). The rules below are for the host, geoffcloud.
 
-- Switch by hand only to clear a held switch, recover a failed one or roll the host back. Follow
+- Switch by hand only to recover a failed switch or roll the host back. Follow
   [the host switch runbook](docs/runbooks/host-switches.md), and run `bun run ops:switch-host` from
   a clean checkout of `main`. The one exception is
   [the rollback by one generation](docs/runbooks/restore-geoff-cloud.md#3-roll-the-host-back-one-generation),
@@ -118,19 +124,19 @@ change to the host, merge the host's change first, and merge the app's once the 
 ## Pulumi applies
 
 The `release` job of the `Main` run applies merged changes to Pulumi inputs, deletes and
-replacements included. It holds a change to the tailnet policy, and a delete or replacement of the
-Kubernetes provider or a namespace, for the owner. See
+replacements included, and waits for nobody. See
 [how applies work](docs/architecture/deployment/pulumi-applies.md).
 
 - Preview every live change first, as
   [Preview a change before merging](docs/runbooks/prod-apply.md#preview-a-change-before-merging)
   says.
-- Get the owner's review of the diff before an apply that changes the tailnet policy, because
-  Pulumi's `Acl` replaces the whole Tailscale policy file.
+- Read the whole diff of a change to the tailnet policy, because Pulumi's `Acl` replaces the whole
+  Tailscale policy file.
 - Change a declared resource in code, because the next apply reverts a change made by hand.
-- Read [the plan guard](docs/architecture/deployment/pulumi-applies.md#the-plan-guard) before you
-  change a VM input, or a Secret or ConfigMap with a fixed name. Some of those changes fail the
-  apply.
+- Read
+  [what fails the preview](docs/architecture/deployment/pulumi-applies.md#what-fails-the-preview)
+  before you change a VM input, or a Secret or ConfigMap with a fixed name. Some of those changes
+  fail the apply.
 - Never apply while a `Main` or `Host` run of a push is unfinished. `bun run ops:up` refuses only
   for a `Main` run.
 - When you apply by hand, follow [the runbook](docs/runbooks/prod-apply.md#apply-by-hand). It checks

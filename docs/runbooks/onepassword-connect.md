@@ -12,11 +12,11 @@ pod and host probes before investigating the guest. See
    drift check. Expect zero drift on a running stack. Keep merges and other applies paused until the
    guest read succeeds so a release cannot pick up a partial rotation.
 
-2. For setup or server replacement, have the owner
+2. For setup or server replacement,
    [create a Connect server](https://www.1password.dev/connect/get-started) for `imp`. Name it
-   `imp-connect` on first setup. Have the owner issue a read-only token scoped to `imp` for the
-   server you will deploy or keep running. A token issued for another server will fail. Expect a
-   token paired with that server's `1password-credentials.json`.
+   `imp-connect` on first setup. Issue a read-only token scoped to `imp` for the server you will
+   deploy or keep running. A token issued for another server will fail. Expect a token paired with
+   that server's `1password-credentials.json`.
 
 3. Keep the previous pair in 1Password for recovery. Use the references in `.env` to store each
    changed value in `cloud-deploy`, the only vault that holds them. Before applying, check that the
@@ -46,14 +46,14 @@ pod and host probes before investigating the guest. See
    mismatched. To roll back a rotation, restore the old values in `cloud-deploy`. Reconcile partial
    changes through the manual apply procedure. Then repeat the guest read on both servers.
 
-6. Use an imp that has the `op-connect` grant. If you need a test imp, get the owner's approval
-   before running `impz grants add <imp_name> op-connect` in `imp-host` because the grant gives the
-   imp read access to the vault. Expect [the guest read](#check-access) to exit with status `0`.
+6. Use an imp that has the `op-connect` grant. If you need a test imp, run
+   `impz grants add <imp_name> op-connect` in `imp-host`, which gives the imp read access to the
+   vault. Expect [the guest read](#check-access) to exit with status `0`.
 
 7. Expect [the guest read](#check-access) to exit with status `0` in a session on the home server.
 
-8. Revoking a token cannot be undone. After you verify a guest read during rotation, get the owner's
-   approval to
+8. Revoking a token cannot be undone. After you verify a guest read during rotation, ask the owner:
+   "May I revoke the old Connect token? It can't be restored." Then
    [revoke the old token](https://www.1password.dev/connect/manage-connect#revoke-a-token) and
    retire the old server if you replaced it. Expect the old credential to be unusable and the guest
    read to still succeed.
@@ -98,5 +98,5 @@ and host probes as root on `geoffcloud-ovh`.
    the home server's grant to port 18086 in
    [the tailnet policy](../../infra/tailnet/tailnet-policy.ts). If access is denied, use
    `impz grants list <imp_name>` in `imp-host` to check the grant and its scope. If the grant covers
-   the read, have the owner check that the token is valid for the running server and that the token
-   and server both have access to `imp`.
+   the read, check that the token is valid for the running server and that the token and server both
+   have access to `imp`.

@@ -11,16 +11,14 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 
 ## Change and check API access
 
-1. Tailnet callers can use the private route for typed queries without a Pepys credential. Get the
-   owner's approval for the proposed exposure. Before enabling the public route through
-   `apiHostname`, confirm the gateway's Access owner email. Before enabling the private route
-   through `tailnetHostname`, [deploy Nixie](./nixie.md#deploy-or-upgrade) and check the exposure
-   registry. Run `bun run ops:preview` on the proposed stack change. Expect only the intended
-   changes to exposure.
+1. Tailnet callers can use the private route for typed queries without a Pepys credential. Before
+   enabling the public route through `apiHostname`, confirm the gateway's Access owner email. Before
+   enabling the private route through `tailnetHostname`,
+   [deploy Nixie](./nixie.md#deploy-or-upgrade) and check the exposure registry. Run
+   `bun run ops:preview` on the proposed stack change. Expect only the intended changes to exposure.
 2. If you remove the tailnet route, callers using that hostname lose access. The release applies the
-   DNS and tunnel changes with no hold once the approved PR merges.
-   [Read the run](./prod-apply.md#read-a-run). Expect the intended routes to change. If the apply
-   stops partway, review a refreshed plan before retrying.
+   DNS and tunnel changes once the PR merges. [Read the run](./prod-apply.md#read-a-run). Expect the
+   intended routes to change. If the apply stops partway, review a refreshed plan before retrying.
 3. If the public route is enabled, send an unauthenticated `POST /mcp` to `pepys.geoff.cloud` from
    outside the tailnet. Run the query below against the same hostname. Expect `401` for `/mcp` and
    `404` for the query.
@@ -37,7 +35,7 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 
 5. If you removed the private route, check for the `pepys-api-tailnet` Ingress in Kubernetes. Expect
    `NotFound`. If either hostname serves an unexpected path, stop sign-in and review the route
-   change with the owner.
+   change.
 
 ## Sign the owner in to Pepys from Claude Code
 
@@ -184,10 +182,10 @@ name.
 2. Check the host log and run a query against a remaining consumer. If you need rollback, release
    any conflicting tables and redeploy the original build before purging. Match its version hash to
    reuse the kept database. A new hash starts a full replay.
-3. Once the owner approves permanent removal of these derived versions, expect `purged` and a count
-   from the following command. You keep the source facts and backups. A rollback that lists a purged
-   hash stops the whole host at startup. If that happens, deploy without that consumer, then use a
-   new build to replay its facts.
+3. Ask the owner: "May I purge the retired databases of this consumer? They can't be restored." Then
+   run the following command, and expect `purged` and a count. You keep the source facts and
+   backups. A rollback that lists a purged hash stops the whole host at startup. If that happens,
+   deploy without that consumer, then use a new build to replay its facts.
 
    ```sh
    bun run ops:host -- 'k3s kubectl -n pepys exec pepys-host-0 -c host -- /usr/local/bin/pepys-host purge harbour_vessel'
@@ -245,11 +243,11 @@ sits under `deleted/`, and nothing brings a deleted object back.
 ## Restore the event log
 
 1. Restoring an older log can lose later events, and the R2 copy can contain objects from different
-   times. Get the owner's approval for the source, outage and data you will replace. Pick a known
-   event to verify after replay. Include permanent deletion of any restored `facts.boxxy.work` and
-   `facts.boxxy.runner` streams in that approval. Leave the R2 copy intact. R2 deletes each object
-   under `deleted/` 30 days after it moved there. A backup that ran after Garage lost data moved
-   what Garage lost to `deleted/`.
+   times. Ask the owner: "May I restore the event log from `<source>`, and delete any restored
+   `facts.boxxy.work` and `facts.boxxy.runner` streams? Events the source lacks, and those streams,
+   are lost." Pick a known event to verify after replay. Leave the R2 copy intact. R2 deletes each
+   object under `deleted/` 30 days after it moved there. A backup that ran after Garage lost data
+   moved what Garage lost to `deleted/`.
 2. Pause deploys because a deploy can restart a writer during restore. If `cronjob/pepys-backup`
    exists, suspend it. Wait for any active backup to finish. Scale `deployment/pepys-ingest` to zero
    and wait for its pods to exit. Scale `statefulset/pepys-host` and `deployment/pepys-s2` to zero.
@@ -271,8 +269,8 @@ sits under `deleted/`, and nothing brings a deleted object back.
    If the listing fails, run it again before you copy. An empty `kept.txt` passes the check. Add
    `--files-from kept.txt` to the copy and the check. That leaves out what backups uploaded after
    that time, and keeps the old files that they had not moved. If this step is interrupted, keep the
-   workloads stopped and retry from the same source. If unexpected objects remain, stop and get
-   approval for a clean target before proceeding.
+   workloads stopped and retry from the same source. If unexpected objects remain, stop. Before you
+   empty the target bucket, ask the owner: "May I empty `<bucket>`? The objects in it are lost."
 
 4. Add back what backups moved to `deleted/`. s2-lite removes old files while a backup copies, so
    the live copy can name a file that the same backup moved away. Each backup that moved something
@@ -331,7 +329,7 @@ sits under `deleted/`, and nothing brings a deleted object back.
    done
    ```
 
-   Run only the approved line for each retired stream that returned a tail, even if it was empty.
+   Run only the line for each retired stream that returned a tail, even if it was empty.
 
    ```sh
    curl -fsS -X DELETE -H "$basin" "$streams/facts.boxxy.work"

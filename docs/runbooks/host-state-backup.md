@@ -51,8 +51,7 @@ without the password.
    an error from restic, such as a refused key.
 
 2. If two folders match one volume pattern, an old claim left its folder behind. Check which folder
-   the live claim uses with `k3s kubectl get pv`, then move the other folder aside with the owner's
-   approval.
+   the live claim uses with `k3s kubectl get pv`, then move the other folder aside.
 3. If the journal shows no run, check the three secret files, the timer and the `tank/cloud` mounts.
 4. If the last run succeeded less than 36 hours ago, Prometheus has lost the metric. Check that
    `host_state_backup.prom` is in `/var/lib/node-exporter/textfile` on the host, and that Prometheus
@@ -69,9 +68,10 @@ The host keeps 7 daily and 4 weekly snapshots.
 
 ## Restore a database
 
-A restore drops what the service wrote after the snapshot, so get the owner's approval first. For
-`pepys-auth`, get approval for step 6 too, because it takes the shared tunnel's public routes down.
-Run these commands in a root shell on the host, from `ssh root@geoffcloud-ovh`.
+A restore drops what the service wrote after the snapshot, so ask the owner first: "May I restore
+`<service>` from snapshot `<snapshot>`? What it wrote after that is lost." For `pepys-auth`, step 6
+takes the shared tunnel's public routes down. Run these commands in a root shell on the host, from
+`ssh root@geoffcloud-ovh`.
 
 Merge nothing until the restore is done, and wait for any `Main` or `Host` run to finish, because a
 deploy can start a service that you stopped.
@@ -152,13 +152,15 @@ deploy can start a service that you stopped.
      snapshot is older than boxxy's `boxxy-alert-feed` token, Grafana refuses the alert feed and
      `AlertFeedStale` fires. Run a production apply with `--refresh`, which mints a new token.
    - For `pepys-auth`, list the access in the `api` container of `pepys-host-0` with
-     `pepys-api grants`, `pepys-api clients` and `pepys-api passkeys`. Review each list with the
-     owner. Remove what was revoked, and everything the owner can't account for, with
+     `pepys-api grants`, `pepys-api clients` and `pepys-api passkeys`. Before you remove anything,
+     ask the owner: "May I remove these grants, clients and passkeys? They can't be restored." Name
+     what was revoked, and everything you can't account for. Remove those with
      `pepys-api grants --revoke=<grant_id>`, `pepys-api clients remove <name>` or
      `pepys-api passkeys remove <id>`. Then open the route with
      `k3s kubectl -n ingress scale deploy/cloudflared --replicas=2`.
-9. Remove the restored copies with `rm -rf /run/host-state-restore`. Once the owner is happy with
-   the restored data, remove the `.before-restore` files too.
+9. Remove the restored copies with `rm -rf /run/host-state-restore`. Once the restored data checks
+   out, ask the owner: "May I delete the `.before-restore` files? The data from before the restore
+   is lost." Then remove them.
 
 ## Restore after you lose the host
 

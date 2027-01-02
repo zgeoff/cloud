@@ -33,15 +33,15 @@ Run the host commands as root on `geoffcloud-ovh`. See
 3. Formatting erases the named device. After `udevadm settle`, resolve
    `/dev/zvol/tank/cloud/rancher` with `readlink -f`. Verify that the resolved `/dev/zdN` points to
    the volume you created in this recovery. Check for mounts and signatures with `lsblk` and
-   `wipefs --no-act`. Stop if you find either. Give the owner the device path and get approval to
-   erase it.
+   `wipefs --no-act`. Stop if you find either. Ask the owner: "May I format `<device_path>`?
+   Anything on it is lost."
 
    ```bash
    mkfs.ext4 -q -L rancher /dev/zvol/tank/cloud/rancher
    ```
 
    Expect `blkid` to report `TYPE="ext4"` and `LABEL="rancher"`. After an interrupted format,
-   inspect any filesystem you find. Get approval before formatting again.
+   inspect any filesystem you find. Before you format again, ask the owner the same question.
 
 4. Resume [Recover the data pool](./restore-geoff-cloud.md#recover-the-data-pool) at the mount step.
    Expect the datasets and bind mounts in place before you restore state. Services can create new
@@ -51,9 +51,8 @@ Run the host commands as root on `geoffcloud-ovh`. See
 
 1. On OVH, raise `services.clusterStorage.minimumSizeGiB` in
    [the host configuration](../../nixos/hosts/geoffcloud-ovh/cluster-storage.nix) to the new
-   **total** in GiB. Get the owner's approval for that size on the pull request. The
-   [host switch](../architecture/deployment/host-switches.md) grows the mounted filesystem online. A
-   lower minimum leaves the disk at its current size.
+   **total** in GiB. The [host switch](../architecture/deployment/host-switches.md) grows the
+   mounted filesystem online. A lower minimum leaves the disk at its current size.
 
 2. Check `journalctl -b -u grow-cluster-storage`,
    `zfs get volsize,reservation,refreservation tank/cloud/rancher` and `df -h /var/lib/rancher`.
@@ -72,13 +71,13 @@ Run the host commands as root on `geoffcloud-ovh`. See
 
 4. If growth stops partway, leave the larger volume in place. Check the journal and resolve the
    failure. If the host rolled back, retry the [host switch](./host-switches.md). Otherwise run
-   `systemctl restart grow-cluster-storage`. Repeat step 2. Get approval to stop k3s and unmount
-   ext4 if it needs offline repair.
+   `systemctl restart grow-cluster-storage`. Repeat step 2. If ext4 needs offline repair, stop k3s
+   and unmount it.
 
 ## Stage the key
 
-Send the approved `zfs-tank-key` password over SSH standard input because Tailscale logs remote
-command lines. Run the command from a checkout on a workstation with vault access.
+Send the `zfs-tank-key` password over SSH standard input because Tailscale logs remote command
+lines. Run the command from a checkout on a workstation with vault access.
 
 ```bash
 set -o pipefail

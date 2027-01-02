@@ -1,9 +1,8 @@
 # Maintain the files service
 
 Change upload tokens, enable public downloads, or recover uploads at `files.geoff.cloud`. Rehearse
-the chosen snapshot on a scratch claim before restoring production. Get the owner's approval before
-publishing the route or stopping the service for a live restore. See
-[Uploaded files](../architecture/data/uploaded-files.md) and
+the chosen snapshot on a scratch claim before restoring production. A live restore replaces uploads,
+so ask the owner before it. See [Uploaded files](../architecture/data/uploaded-files.md) and
 [Backup and recovery](../architecture/data/backup-and-recovery.md#cluster-databases-and-uploaded-files).
 
 ## Change agent tokens
@@ -25,8 +24,8 @@ publishing the route or stopping the service for a live restore. See
    `CLOUD_FILES_TOKEN_REF` names to the new token, because boxxy's sessions can load an older upload
    skill that reads it. Remove the old digest in a PR and keep at least one agent digest. After the
    apply and rollout, expect HTTP `401` with the old token and `200` with a retained token, again
-   from your own machine. Keep each vault item until both checks pass. Get the owner's approval
-   before deleting the staged item and the copy of the old token.
+   from your own machine. Keep each vault item until both checks pass, then delete the staged item
+   and the copy of the old token.
 
 ## Replace the copies in impd
 
@@ -63,10 +62,10 @@ op read --no-newline '<token_reference>' |
 1. Before the first deploy, set the values in `cloud-deploy` for the files owner and backup items
    named in `.env`. Set `image`, `hostname` and `agentTokenDigests` under `geoff-cloud:files` in
    [the production stack](../../infra/Pulumi.prod.yaml).
-2. Before making downloads reachable from the internet, get the owner's approval for the route and
-   DNS changes in the [preview](./prod-apply.md#preview-a-change-before-merging) before you merge,
-   because the release applies them with no hold. Expect `https://files.geoff.cloud/healthz` to
-   return `ok` and an unauthenticated `GET /api/files/` to return HTTP `401`.
+2. Merging makes downloads reachable from the internet, so check the route and DNS changes in the
+   [preview](./prod-apply.md#preview-a-change-before-merging) before you merge. After the release,
+   expect `https://files.geoff.cloud/healthz` to return `ok` and an unauthenticated
+   `GET /api/files/` to return HTTP `401`.
 
 ## Rehearse a restore on a scratch claim
 
@@ -91,22 +90,22 @@ op read --no-newline '<token_reference>' |
 ## Restore the live claim
 
 1. A live restore takes the service offline and can discard uploads missing from the selected
-   snapshot. Give the owner the rehearsed snapshot ID and the expected data loss. Proceed once the
-   owner approves the restore and decides whether to save a pre-restore snapshot.
+   snapshot. Ask the owner: "May I restore files from snapshot `<snapshot_id>`? Uploads made after
+   it are lost unless I save them first."
 2. Pause production deploys because a deploy can restart the service during a restore. Suspend the
    `files-backup` CronJob. Scale `statefulset/files` to zero. Wait for `files-0` to disappear and
    for existing backup Jobs to finish. Expect no active workload or backup on the live claim.
-3. A manual backup can prune the chosen snapshot. If the owner wants to preserve current uploads,
-   create a Job from `cronjob/files-backup` while the service is stopped and the claim is intact.
-   Expect the Job to complete. Record the saved snapshot ID from the Job logs. If backup retention
-   removed the rehearsed snapshot, get approval for another snapshot and rehearse it before
-   restoring.
+3. A manual backup can prune the chosen snapshot. To preserve current uploads, create a Job from
+   `cronjob/files-backup` while the service is stopped and the claim is intact. Expect the Job to
+   complete. Record the saved snapshot ID from the Job logs. If backup retention removed the
+   rehearsed snapshot, rehearse another one and ask the question of step 1 for it.
 4. A failed restore can leave the claim partly changed. In a temporary copy of the restore manifest,
    set `claimName` to `data-files-0` and `SNAPSHOT` to the rehearsed ID. Submit it with
    `args: [restore]`. Expect the Job to complete and log `integrity_check ok`. If the Job fails,
    keep the service stopped and backups and deploys paused. Inspect the Job logs. After fixing the
-   cause, retry the restore with the same snapshot or get approval to restore the pre-restore
-   snapshot.
+   cause, retry the restore with the same snapshot. Before you restore the pre-restore snapshot
+   instead, ask the owner: "May I restore the pre-restore snapshot? What the failed restore wrote is
+   lost."
 5. After the restore succeeds, start one replica. Expect a ready rollout and HTTP `200` when you
    download a known unexpired file from the restored snapshot. If that check fails, keep backups and
    deploys paused. Stop the service again before any retry of the restore. Record the snapshot ID

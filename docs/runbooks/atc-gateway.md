@@ -1,9 +1,9 @@
 # Operate the atc gateway
 
 Check the guest image and the running gateway after the `Host` run switches the atc daemon on
-`geoffcloud-ovh`. Rotate the gateway and daemon copies of the bearer token in one approved window.
-Run a brokered smoke turn after either change. To recover gateway state, choose a snapshot before
-taking the gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.md) and
+`geoffcloud-ovh`. Rotate the gateway and daemon copies of the bearer token in one window. Run a
+brokered smoke turn after either change. To recover gateway state, choose a snapshot before taking
+the gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.md) and
 [Backup and recovery](../architecture/data/backup-and-recovery.md#cluster-databases-and-uploaded-files).
 
 ## Roll out an atc release
@@ -13,14 +13,14 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
    behind `agent` as `<image_commit>` in
    `git show <image_commit>:images/agent/Dockerfile | grep '^ARG ATC_VERSION='`. Expect the intended
    daemon release.
-2. For a new atc major, agree on a cutover window with the owner before you merge the bump, because
-   a gateway and a daemon of different majors can't serve sessions. The bump's `Host` push run
-   switches the host to the new daemon, and the new gateway goes live only when its pin PR merges.
-   Check `switch-host` in the `Host` run, and `store-images` and `pin-atc-gateway-images` in the
-   `Main` run. Expect the host to run the new daemon pin, and the pull request from
-   `release-check/atc-gateway-images` to pin the intended gateway and backup digests. After you fix
-   a temporary failure, run `gh run rerun <run_id> --failed` on the push run that failed. Once the
-   host runs the new daemon, merge the pin in the same window, then
+2. For a new atc major, pick a cutover window before you merge the bump, because a gateway and a
+   daemon of different majors can't serve sessions. The bump's `Host` push run switches the host to
+   the new daemon, and the new gateway goes live only when its pin PR merges. Check `switch-host` in
+   the `Host` run, and `store-images` and `pin-atc-gateway-images` in the `Main` run. Expect the
+   host to run the new daemon pin, and the pull request from `release-check/atc-gateway-images` to
+   pin the intended gateway and backup digests. After you fix a temporary failure, run
+   `gh run rerun <run_id> --failed` on the push run that failed. Once the host runs the new daemon,
+   merge the pin in the same window, then
    [check the production apply](./prod-apply.md#the-images-an-apply-ships).
 3. Check the rollout and every gateway pod's image because old pods can still serve the previous
    protocol.
@@ -41,10 +41,10 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
 
 ## Rotate the gateway bearer
 
-1. If the bearer tokens differ, the gateway loses access to the daemon. Get the owner's approval for
-   one window covering the manual apply and daemon restart. Keep the previous bearer available
-   privately for rollback unless it was exposed. Arrange write access to `cloud-deploy`. Complete
-   the window and baseline steps in [Apply by hand](./prod-apply.md#apply-by-hand).
+1. If the bearer tokens differ, the gateway loses access to the daemon. Pick one window for the
+   manual apply and daemon restart. Keep the previous bearer available privately for rollback unless
+   it was exposed. Arrange write access to `cloud-deploy`. Complete the window and baseline steps in
+   [Apply by hand](./prod-apply.md#apply-by-hand).
 2. Update the `atc-daemon-token` item in `cloud-deploy` during the window. An apply during staging
    can pick up the replacement early. With 1Password access, run these Bash commands from the repo
    root to write the same bearer to the mounted daemon file over standard input.
@@ -74,11 +74,12 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
 
 ## Rotate the daemon's imp token
 
-1. Revoking `atc-cloud` cuts off imp operations until the daemon loads its replacement. Get the
-   owner's approval to revoke the record and remove the mounted `imp-token` file. Once you have
-   removed both, run `bun scripts/install-atc-gateway-credentials.ts` with matching gateway bearer
-   copies and root SSH access. If the installer finds only the record or the file, follow its
-   recovery instructions. Expect a replacement for `atc-cloud`.
+1. Revoking `atc-cloud` cuts off imp operations until the daemon loads its replacement. Ask the
+   owner: "May I revoke the `atc-cloud` token? It can't be restored." Then revoke the record and
+   remove the mounted `imp-token` file. Once you have removed both, run
+   `bun scripts/install-atc-gateway-credentials.ts` with matching gateway bearer copies and root SSH
+   access. If the installer finds only the record or the file, follow its recovery instructions.
+   Expect a replacement for `atc-cloud`.
 2. Restarting the daemon interrupts access to its sessions. Run
    `bun run ops:host -- 'systemctl restart atc-daemon && systemctl is-active atc-daemon'`. Expect
    `active` and a passing [smoke turn](#run-a-brokered-smoke-turn).
@@ -117,11 +118,11 @@ last token in use until it expires.
    `geoffcloud` target and `brokerAuth: true` for both the target and Claude, with `geoffcloud` in
    Claude's `spawnTargets`.
 2. Use a reviewed public checkout pinned to a commit with no project hooks. Claude can use the
-   workspace's project settings and hooks once you trust the workspace. Get the owner's approval to
-   create a fresh imp, run one Claude turn and destroy the test imp and its files. Call
-   `atc_session_spawn` with daemon `geoffcloud-ovh`, target `geoffcloud`, agent `claude`,
-   `detached: true` and a Git workspace. Set `trustClonedWorkspace: true` and omit `cwd`. Use a
-   unique name and idempotency key for the run.
+   workspace's project settings and hooks once you trust the workspace. The test creates a fresh
+   imp, runs one Claude turn, then destroys that imp and its files. Call `atc_session_spawn` with
+   daemon `geoffcloud-ovh`, target `geoffcloud`, agent `claude`, `detached: true` and a Git
+   workspace. Set `trustClonedWorkspace: true` and omit `cwd`. Use a unique name and idempotency key
+   for the run.
 
    Ask Claude to write `gateway-smoke-ok` to `gateway-smoke.txt`, run `cat gateway-smoke.txt`, then
    run `gh api user --jq .login`. Expect a session in the checkout. Record its ID and imp name
@@ -187,10 +188,10 @@ last token in use until it expires.
 2. Restoring replaces the saved databases and can discard grants issued after the snapshot. If you
    need to preserve the current state,
    [back it up before stopping the gateway](#back-up-before-changing-gateway-state). After the
-   backup, list snapshots again to confirm that the chosen snapshot still exists. Get the owner's
-   approval for the chosen snapshot, data loss and downtime. Prevent deploys, backups and other Jobs
-   from using the claim during the restore. If a backup is due before the gateway is ready, suspend
-   the backup CronJob until the gateway is ready.
+   backup, list snapshots again to confirm that the chosen snapshot still exists. Ask the owner:
+   "May I restore the gateway from snapshot `<snapshot_id>`? Grants issued after it are lost."
+   Prevent deploys, backups and other Jobs from using the claim during the restore. If a backup is
+   due before the gateway is ready, suspend the backup CronJob until the gateway is ready.
 
    ```sh
    bun run ops:host -- 'k3s kubectl -n atc scale deploy/atc-gateway --replicas=0' &&

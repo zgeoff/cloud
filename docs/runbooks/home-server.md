@@ -22,19 +22,15 @@ builds the system, activates it, checks the server and moves `deployed/home`. Fo
 expect the run to skip the job. A switch that changes imp-host's unit restarts it, which stops every
 running imp, and the job doesn't wait for agents. While the server is off, the job fails on that
 push and on each later one, until a switch passes. The job is skipped when `nixos-checks` fails, or
-when `switch-host` is held or fails. See
-[host switches](../architecture/deployment/host-switches.md).
+when `switch-host` fails. See [host switches](../architecture/deployment/host-switches.md).
 
-## Read a held or failed switch
+## Read a failed switch
 
 1. Open the `switch-home` job of the `Host` push run, and read the log of the failed step.
 2. When the job could not SSH to the server, check that the server is on and in the tailnet. Then
    rerun the job.
-3. When the log shows `held:` and a reason, the server still runs its last commit. When the reason
-   is a change to the boot, access or disk layout, [switch by hand](#switch-by-hand), because each
-   later push checks every commit since `deployed/home` again and holds until you do. Get the
-   owner's approval before you switch a change to the disk layout. The switch doesn't apply it to
-   the drives.
+3. When the log says that the switch moves imp and the checks failed before it, nothing switched.
+   Fix the failed check, and the next push tries again.
 4. At the end of a failed switch's log, read the reason, then what the rollback did. After
    `rolled back to <commit>, which passes the checks`, fix the change in a new pull request. After
    any other outcome, check the server:
@@ -53,7 +49,8 @@ when `switch-host` is held or fails. See
 
 ## Switch by hand
 
-From a clean checkout of `main`, run:
+Switch by hand to recover a failed switch or to set the server up. From a clean checkout of `main`,
+run:
 
 ```bash
 bun run ops:switch-home
@@ -71,9 +68,8 @@ checks.
 Do this once, in this order. Any other order can lock you out of SSH on the tailnet. The job
 switches nothing until step 6 makes the `deployed/home` tag.
 
-1. Get the owner's review of the tailnet policy change that names `tag:cloud-home`, and
-   [apply it by hand](./prod-apply.md#apply-by-hand), because the `release` job
-   [holds a change to the policy](./prod-apply.md#answer-a-held-run).
+1. Merge the tailnet policy change that names `tag:cloud-home`, and
+   [read the release](./prod-apply.md#read-a-run). Expect the policy applied.
 2. In the Tailscale admin console, give the `geoffcloud-home` device `tag:cloud-home` in place of
    `tag:imp`. Leave `imp-geoffcloud-home` on `tag:imp`.
 3. Switch by hand from `main` over the home network, which turns Tailscale SSH on and opens port
@@ -125,9 +121,10 @@ switches nothing until step 6 makes the `deployed/home` tag.
    systemctl --failed
    ```
 
-   Expect no failed unit. To go back, get the owner's approval, because you lose what impd and atc
-   saved since the copy. Put the databases back first. The commands stop the atc daemon and
-   imp-host, and each replaces its database only when the new release migrated it.
+   Expect no failed unit. To go back, first ask the owner: "May I restore the impd and atc databases
+   from before the switch? What they saved since the copy is lost." Put the databases back first.
+   The commands stop the atc daemon and imp-host, and each replaces its database only when the new
+   release migrated it.
 
    ```bash
    <system_path>/sw/bin/atc-daemon-database roll-back <switch_time>
@@ -177,8 +174,9 @@ Change [home impd](../../infra/impd/create-home-impd.ts) through a PR. The `Main
 the same prod stack to both servers. The scheduled drift check on OVH reads both. If home is down,
 restore it before retrying the failed run. Never remove the provider to get a release through.
 
-Before adoption, apply the [reviewed tailnet policy](./prod-apply.md#answer-a-held-run). Give the
-release its [own token](#give-pulumi-access). On home, recheck the inventory.
+Before adoption, merge the tailnet policy change it needs, and
+[read the release](./prod-apply.md#read-a-run). Give the release its
+[own token](#give-pulumi-access). On home, recheck the inventory.
 
 ```bash
 podman exec imp-host impz secrets list --human
@@ -200,7 +198,7 @@ setup token and [ChatGPT login](#sign-codex-in) with their holders.
 
 ### Give Pulumi access
 
-Get the owner's approval first. The
+The
 [provider](https://github.com/zgeoff/impz/blob/v9.0.0-rc.16/apps/pulumi/src/provider/configure-impd.ts)
 requires manage access to every imp. A narrower token hides resources from the refresh. Give each
 server its own `cloud-prod-apply` token with no grantable secrets. Never replace a working token
@@ -224,7 +222,8 @@ ssh root@"$server" podman exec imp-host impz tokens create "$name" --scope manag
 If storage fails, check for the item and token before retrying. To rotate, run the same commands
 with fresh names for both `name` and `item`. Point the server's variable in `.env` at the new item's
 `credential` field through a PR. After a successful refresh, release and drift check with the new
-token, get the owner's approval to revoke the old one. Set `old` to the previous name.
+token, ask the owner: "May I revoke the old `cloud-prod-apply` token? It can't be restored." Then
+revoke it. Set `old` to the previous name.
 
 ```bash
 old=cloud-prod-apply

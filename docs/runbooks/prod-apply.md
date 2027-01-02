@@ -1,17 +1,16 @@
 # Apply changes to production
 
 Preview production changes before merging. The release applies every merged change to a Pulumi
-input, deletes and replacements included. It holds a change to the tailnet policy, and a delete or
-replacement of an unprotected Kubernetes provider or namespace. Pulumi refuses to delete or replace
-a protected one, so the release fails. To make such a change on purpose, follow
-[Remove or replace a protected resource](#remove-or-replace-a-protected-resource). The `Host`
-workflow switches the host in a run of its own, and the release never waits for its checks. When an
-app needs a change to the host, merge the host's change first, and merge the app's once the host
-runs it. The Onidel VM is protected too, so a change that replaces it fails the apply.
+input, deletes and replacements included, and waits for nobody. Pulumi refuses to delete or replace
+a protected Kubernetes provider or namespace, so the release fails. To make such a change on
+purpose, follow [Remove or replace a protected resource](#remove-or-replace-a-protected-resource).
+The `Host` workflow switches the host in a run of its own, and the release never waits for its
+checks. When an app needs a change to the host, merge the host's change first, and merge the app's
+once the host runs it. The Onidel VM is protected too, so a change that replaces it fails the apply.
 
-If the release holds the apply or the apply stops partway, recover from the exact revision you
-reviewed. When you apply by hand, check for drift at the deployed revision before changing
-production. Check again at the applied revision before moving `deployed/prod`. See
+If the release fails or the apply stops partway, recover from the exact revision you reviewed. When
+you apply by hand, check for drift at the deployed revision before changing production. Check again
+at the applied revision before moving `deployed/prod`. See
 [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
@@ -29,21 +28,21 @@ production. Check again at the applied revision before moving `deployed/prod`. S
 
 2. A replacement or deletion can interrupt service or remove data. Replacing the protected VM fails
    the apply. Deleting or replacing a protected Kubernetes provider or namespace fails the release
-   at its preview. The release holds a deletion or replacement for review only when the resource is
-   an unprotected provider or namespace. Check each replacement and deletion, and resolve every
-   unexpected operation before merging. If the plan changes the Tailscale policy, the release holds
-   the apply, so have the owner review the full diff, because Pulumi replaces the whole policy.
-   Expect a plan that matches the intended change.
+   at its preview. The release applies the rest of the plan as merged, so check each replacement and
+   deletion, and resolve every unexpected operation before merging. If the plan changes the
+   Tailscale policy, read the full diff, because Pulumi replaces the whole policy. Expect a plan
+   that matches the intended change. Before you merge, get the approval that
+   [AGENTS.md](../../AGENTS.md#changes-that-need-approval-before-the-merge) asks for.
 3. After the merge, [read the push run](#read-a-run). Expect a release outcome for a revision that
    includes your change.
 
 ### Change production stack config
 
-1. Have the owner enter secrets at the prompt because command arguments can reach shell history or
-   process logs. From `infra/`, run
-   `op run --env-file=../.env -- pulumi config set --stack prod <key> <value>` for a public value.
-   For a secret, run `op run --env-file=../.env -- pulumi config set --stack prod --secret <key>`
-   and wait for the prompt. Expect the change in `infra/Pulumi.prod.yaml`.
+1. Enter secrets at the prompt because command arguments can reach shell history or process logs.
+   From `infra/`, run `op run --env-file=../.env -- pulumi config set --stack prod <key> <value>`
+   for a public value. For a secret, run
+   `op run --env-file=../.env -- pulumi config set --stack prod --secret <key>` and wait for the
+   prompt. Expect the change in `infra/Pulumi.prod.yaml`.
 2. [Preview the branch](#preview-a-change-before-merging) and land the change through a PR. Expect
    the preview to show the intended effect of the config change.
 
@@ -51,12 +50,11 @@ production. Check again at the applied revision before moving `deployed/prod`. S
 
 1. Read the summary of the `release` job in the `Main` push run for the merge. When the merge
    changed the host too, read its `Host` run, as
-   [Read a held, failed or skipped switch](#read-a-held-failed-or-skipped-switch) says. If a later
-   push superseded the run, use the later run that includes the change. Find the revision considered
-   for release and the reason for any skip or hold in the summary. For a completed apply, verify the
-   tag moved.
-2. If the release held the apply, [answer the held run](#answer-a-held-run). If the release failed,
-   read the first error. Check the [lease holder](#find-the-prod-lease-holder) for a lease error or
+   [Read a failed or skipped switch](#read-a-failed-or-skipped-switch) says. If a later push
+   superseded the run, use the later run that includes the change. Find the revision considered for
+   release and the reason for any skip in the summary. For a completed apply, verify the tag moved.
+2. If the release failed, read the first error. Check the
+   [lease holder](#find-the-prod-lease-holder) for a lease error or
    [identify the writer](#clear-a-stale-pulumi-lock) for a Pulumi lock error. Identify the last
    completed stage before retrying.
 3. A failed apply can leave live changes. If the apply stopped partway, check whether the remote tag
@@ -78,23 +76,11 @@ production. Check again at the applied revision before moving `deployed/prod`. S
    for the merge, verify the digest at the deployed revision. Expect the deployed revision to pin
    the rebuilt image's digest.
 
-## Answer a held run
-
-1. The release holds a run for a change to the tailnet policy, or for a delete or replacement of an
-   unprotected Kubernetes provider or namespace. Fetch `main` and the remote tag. Compare the tag
-   with the held revision from the release summary. If the tag points to the held revision or a
-   descendant, go to step 3. If the tag does not cover the held revision, continue to step 2.
-2. A held revision can include earlier changes that never reached production. Review the full
-   refreshed plan through [Apply by hand](#apply-by-hand). To withdraw the change, revert it through
-   a PR and check that push run for any remaining hold. Expect a clean apply and tag move, or a push
-   run for the revert.
-3. After the tag covers the held revision, run `gh run rerun <run_id> --failed`. Expect the release
-   to skip the apply.
-
 ## Remove or replace a protected resource
 
 Deleting a namespace deletes its workloads and volume claims, and replacing the Kubernetes provider
-replaces every resource under it. Get the owner's approval for the exact effect before you merge.
+replaces every resource under it. Before you merge, ask the owner one question that names what is
+destroyed, such as "May I delete the `<namespace>` namespace? Its volumes and their data are lost."
 
 ### Delete a protected namespace or provider
 
@@ -105,8 +91,7 @@ delete and a create.
    provider. For a namespace, change `createNamespace` for that name only, because it sets the flag
    on every namespace. Expect the release to apply the merge and leave the resource in place.
 2. After that apply, remove the resource in a second pull request. For a rename, declare the
-   namespace under its new name in the same pull request. Expect the release to hold the run.
-3. [Answer the held run](#answer-a-held-run).
+   namespace under its new name in the same pull request. Expect the release to apply the removal.
 
 ### Replace a protected namespace or provider
 
@@ -116,30 +101,26 @@ the provider's `clusterIdentifier`.
 1. In the pull request that makes the replacing change, set `protect: false` on the resource. A
    replacement of the provider replaces everything under it, so set it on every namespace and on
    nixie's `nixie-data` claim too.
-2. Merge. Expect the release to hold the run.
-3. [Answer the held run](#answer-a-held-run).
-4. Once the replacement is applied, set `protect: true` again in a second pull request.
+2. Merge. Expect the release to apply the replacement.
+3. Once the replacement is applied, set `protect: true` again in a second pull request.
 
-## Read a held, failed or skipped switch
+## Read a failed or skipped switch
 
 1. Open the `switch-host` job of the merge's `Host` push run, and read its summary. When no commit
    since `deployed/host` touched a host input, the run skips the job. When `nixos-checks` failed,
    the run skips the job too, so fix the check.
-2. A held switch fails the job with `held:` and its reason in the log. Expect a red-main item for
-   the break that the run starts, or the open item of a break it joins. Each later push checks every
-   commit since `deployed/host` again. When the reason is about the change, such as a new disk
-   layout or a new kernel, every later push holds until you switch the host by hand. When it is
-   about the host, such as SSH access, the hold clears on the next push after you fix it. Do what
-   the reason names, then [switch the host by hand](./host-switches.md#switch-a-held-change) when
-   the change needs it. After a switch by hand, expect the next push run to switch nothing.
-3. A failed switch fails the job. Read the first error in the job's log. When the activation or the
-   checks after it failed, the job's summary also shows the switch's last line, which ends with the
-   outcome, such as `rolled back to <commit>, which passes the checks`. If the activation unit
-   failed, the host recorded the failure, and `HostSwitchFailed` fires once that record stays newer
-   than the last passed switch for a minute, so a retry that passes within the minute leaves it
-   quiet. Follow [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you
-   rerun the job with `gh run rerun <run_id> --failed`.
-4. When the job held with "cannot ssh to" the host's address, it has no access to the host yet.
+2. A failed switch fails the job. Expect a red-main item for the break that the run starts, or the
+   open item of a break it joins. Each later push checks every commit since `deployed/host` again.
+3. Read the first error in the job's log. When it says that the switch moves imp and the checks
+   failed before it, nothing switched. Fix the failed check, and the next push tries again. When the
+   activation or the checks after it failed, the job's summary also shows the switch's last line,
+   which ends with the outcome, such as `rolled back to <commit>, which passes the checks`. If the
+   activation unit failed, the host recorded the failure, and `HostSwitchFailed` fires once that
+   record stays newer than the last passed switch for a minute, so a retry that passes within the
+   minute leaves it quiet. Follow
+   [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job
+   with `gh run rerun <run_id> --failed`.
+4. When the job failed with "cannot ssh to" the host's address, it has no access to the host yet.
    Check each step of the [identity set-up](#set-up-the-host-switch-identity), and that the tailnet
    policy change is applied.
 5. When a run switched the host but did not move `deployed/host`, the tag stays behind the host.
@@ -147,28 +128,28 @@ the provider's `clusterIdentifier`.
 
 ## Apply by hand
 
-1. Agree with the owner to pause merges and other manual updates through the tag move because a
-   manual apply takes no Kubernetes lease. Wait for every unfinished `Main` and `Host` push run to
-   finish and for any active [prod lease](#find-the-prod-lease-holder) to clear. Use
-   `systemctl list-timers` to check when the host next runs `drift-check.timer`. Choose a window
-   that avoids that run. Use clean checkouts and meet the
-   [access requirements for a preview](#preview-a-change-before-merging). Expect a window free of
-   other stack operations.
+1. Pause merges and other manual updates through the tag move because a manual apply takes no
+   Kubernetes lease. Wait for every unfinished `Main` and `Host` push run to finish and for any
+   active [prod lease](#find-the-prod-lease-holder) to clear. Use `systemctl list-timers` to check
+   when the host next runs `drift-check.timer`. Choose a window that avoids that run. Use clean
+   checkouts and meet the [access requirements for a preview](#preview-a-change-before-merging).
+   Expect a window free of other stack operations.
 2. Find the baseline revision with `git ls-remote origin refs/tags/deployed/prod`. If the tag is
    missing, use the last verified applied revision. For a verified empty stack, skip the baseline
    check. Otherwise fetch the baseline revision and run `bun run drift` from it. Expect zero
    changes. Record the baseline revision and result. If you find drift or partial changes, account
-   for each difference with the owner before proceeding. Resolve errors and unexplained differences
-   first. See [Resolve production drift](#resolve-production-drift).
-3. Preview the held or failed revision, or current `main` for other applies. Verify that it includes
-   the baseline revision. Build the SDK with `bun run sdk:build`, then run
+   for each difference before proceeding. Resolve errors and unexplained differences first. See
+   [Resolve production drift](#resolve-production-drift).
+3. Preview the failed revision, or current `main` for other applies. Verify that it includes the
+   baseline revision. Build the SDK with `bun run sdk:build`, then run
    `bun run ops:preview -- --refresh --diff`. Check the [image pins](#the-images-an-apply-ships).
-   Expect only the reviewed changes that still need to apply.
-4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
-   review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
-   money, delete data or cannot be undone. If the plan replaces Grafana's `mcp-viewer` service
+   Expect only the merged changes that still need to apply.
+4. A policy change can cut off access, and destructive changes can be irreversible. Read any full
+   Tailscale policy diff. If the plan destroys a volume or a backup, or revokes a credential, ask
+   the owner one question that names what is lost, such as "May I apply the delete of the
+   `<claim_name>` volume? Its data is lost." If the plan replaces Grafana's `mcp-viewer` service
    account, expect the MCP server's token to stop working during the apply, and mint its replacement
-   in step 8. Confirm that you have approval and the credentials for the reviewed plan.
+   in step 8. Confirm that you have the credentials for the plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
    `bun run ops:up -- --yes --refresh` with the same resource selection or replacement flags as the
    preview. Expect a successful apply. On failure, keep the tag in place. Inspect live changes and
@@ -217,9 +198,8 @@ the provider's `clusterIdentifier`.
    Verify that the writer's runner or process has stopped. Check even if the run failed or the
    Kubernetes lease expired.
 2. Cancelling a live update can leave production partly applied. Wait for unfinished `Main` push
-   runs and confirm with other operators that no manual update is running. After the owner approves
-   clearing the abandoned lock, run `bun run ops:cancel-prod-lock -- --yes`. Expect the lock to
-   clear.
+   runs and check that no manual update is running. Then run
+   `bun run ops:cancel-prod-lock -- --yes`. Expect the lock to clear.
 3. Run `bun run drift` from `deployed/prod`. Expect Pulumi to read the stack. Account for every
    partial change before you retry. See
    [the lease and update lock](../architecture/deployment/pulumi-applies.md#the-prod-lease-and-the-pulumi-update-lock).
@@ -232,12 +212,11 @@ the provider's `clusterIdentifier`.
 2. Run `bun run drift` from a clean checkout of remote `deployed/prod` with dependencies installed
    and access to `cloud`. Expect a full comparison with deployed code. Use the host plan to check
    differences against recorded state.
-3. Review each difference with the owner because a refresh can record an unwanted live change as
-   state. The next release applies the code's state over the live state, so it undoes each live
-   change that the code doesn't match. For an unwanted change, reverse it at its source or restore
-   the declared value through [Apply by hand](#apply-by-hand). To keep a change, land matching code
-   through a PR before the next release, and read its release. Expect a clean full check after
-   reconciliation.
+3. Review each difference because a refresh can record an unwanted live change as state. The next
+   release applies the code's state over the live state, so it undoes each live change that the code
+   doesn't match. For an unwanted change, reverse it at its source or restore the declared value
+   through [Apply by hand](#apply-by-hand). To keep a change, land matching code through a PR before
+   the next release, and read its release. Expect a clean full check after reconciliation.
 4. Start the check with `bun run ops:host -- 'systemctl start drift-check.service'`. Read its
    journal with `bun run ops:host -- 'journalctl -u drift-check.service -n 200 --no-pager'`. Expect
    a fresh `run-host-drift-check: no drift` before closing the alert. If systemd skips the check for
@@ -245,9 +224,9 @@ the provider's `clusterIdentifier`.
 
 ## Set up host drift credentials
 
-1. Anyone with both the state credential and passphrase can decrypt production state. Have the owner
-   provision the credentials under the installer's item and field names, in `cloud` except the prod
-   stack passphrase and the production alert webhook, which stay in `cloud-deploy`.
+1. Anyone with both the state credential and passphrase can decrypt production state. Provision the
+   credentials under the installer's item and field names, in `cloud` except the prod stack
+   passphrase and the production alert webhook, which stay in `cloud-deploy`.
 
    - Grant R2 Object Read only on the state bucket. Use the production backend URL.
    - Grant Cloudflare account read access to tunnels, Access apps and policies, Access
@@ -279,10 +258,10 @@ the provider's `clusterIdentifier`.
    vault read-only through them.
 2. Restrict the GitHub `release` environment to `main`. Set its `OP_SERVICE_ACCOUNT_TOKEN` secret.
    Expect the release job to read `cloud-deploy`.
-3. If production lacks `tag:cloud-deploy` access, get the owner's policy review and
-   [apply by hand](#apply-by-hand). Create the Tailscale GitHub OpenID Connect credential for
-   `repo:zgeoff@3013783/cloud@1401220477:environment:release` with Auth Keys write access and only
-   `tag:cloud-deploy`. Set the `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE` variables in
+3. If production lacks `tag:cloud-deploy` access, the release can't reach it, so merge the policy
+   change and [apply by hand](#apply-by-hand). Create the Tailscale GitHub OpenID Connect credential
+   for `repo:zgeoff@3013783/cloud@1401220477:environment:release` with Auth Keys write access and
+   only `tag:cloud-deploy`. Set the `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE` variables in
    `release`. Expect the release runner to reach production over the tailnet.
 4. Install `zgeoff-cloud-deploy-tag` on this repo with Contents and Workflows write access. Set the
    `DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY` secrets in `release`. If the tag is
@@ -311,18 +290,18 @@ the provider's `clusterIdentifier`.
    reinstall and verify the [host credentials](#set-up-host-drift-credentials). Expect each affected
    consumer to work before revocation.
 3. To rotate the release service account, replace `OP_SERVICE_ACCOUNT_TOKEN` in `release` with a new
-   read-only account's token. Expect a release that needs an apply to read the deploy vault before
-   the owner revokes the old account.
+   read-only account's token. After a release that needs an apply reads the deploy vault, ask the
+   owner: "May I revoke the old release service account? Its token stops working for good." Then
+   revoke it.
 
 ## Set up the host-switch identity
 
 Do these in order, so the job never runs before its access exists. Rebuild the identity this way
 after you lose the environment or the Tailscale credential.
 
-1. Get the owner's review of the tailnet policy change that adds `tag:cloud-host-switch`, and
-   [apply it by hand](#apply-by-hand), because the release holds a change to the policy. Expect that
-   tag to be the only tag that may SSH to `tag:cloud` and `tag:cloud-home`, as root, and the
-   `tag:cloud-deploy` tag to have no SSH.
+1. Merge the tailnet policy change that adds `tag:cloud-host-switch`, and
+   [read the release](#read-a-run). Expect that tag to be the only tag that may SSH to `tag:cloud`
+   and `tag:cloud-home`, as root, and the `tag:cloud-deploy` tag to have no SSH.
 2. Create the GitHub environment `host-switch`, and restrict it to the branch `main`. Only the
    `switch-host` and `switch-home` jobs use it. Check the rule with
    `gh api repos/zgeoff/cloud/environments/host-switch/deployment-branch-policies --jq '[.branch_policies[] | {name,type}]'`.
@@ -353,7 +332,7 @@ after you lose the environment or the Tailscale credential.
 1. Reserve a window for the manual apply and record the clean baseline from steps 1 and 2 of
    [Apply by hand](#apply-by-hand) before changing the vault. Expect zero changes at the deployed
    revision.
-2. Keep the old token active because k3s still uses it for pulls. Have the owner create an expiring
+2. Keep the old token active because k3s still uses it for pulls. Create an expiring
    [classic GitHub token](https://github.com/settings/tokens) with only `read:packages` for the
    account in the `ghcr-pull` item's `username` field. Expect the new token to have read access to
    the private packages.
@@ -381,8 +360,8 @@ after you lose the environment or the Tailscale credential.
 7. Check that the pod is the one you created before deleting it. Run
    `bun run ops:host -- 'k3s kubectl -n atc delete pod ghcr-pull-check'`. Expect the test pod to be
    gone. Repeat the pull check if it failed.
-8. Revocation cannot be undone. Have the owner revoke the old token only after a fresh pull
-   succeeds. Expect the replacement to be the only active token from the rotation.
+8. After a fresh pull succeeds, ask the owner: "May I revoke the old GHCR pull token? It can't be
+   restored." Then revoke it. Expect the replacement to be the only active token from the rotation.
 
 ## Find an operator command
 

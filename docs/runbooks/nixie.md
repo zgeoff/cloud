@@ -75,8 +75,8 @@ because an older one can hold the only copy. `NixieDegraded` fires once files ha
 
 If no backup holds a file, look for it in [the home server's copy](./home-copy.md#restore-a-dataset)
 of `cluster-volumes`, which holds nixie's volume. Try each snapshot from between the upload and the
-day the file went missing. If none holds it, ask nixie to forget the file by its ID, with the
-owner's approval. You can't undo that.
+day the file went missing. If none holds it, ask the owner: "May I have nixie forget file
+`<file_id>`? The file can't be restored." Then ask nixie to forget it by its ID.
 
 ## Test a backup on scratch storage
 
@@ -174,10 +174,8 @@ mounts the live claim.
 
 You lose everything nixie wrote after the backup, and items the owner forgot since then come back.
 
-1. Get the owner's approval for the restore point and the outage.
-   [Test the backup](#test-a-backup-on-scratch-storage).
-2. Pause automatic releases with the owner, so no apply starts nixie halfway. Stop the backups, then
-   nixie.
+1. [Test the backup](#test-a-backup-on-scratch-storage).
+2. Pause automatic releases, so no apply starts nixie halfway. Stop the backups, then nixie.
 
    ```bash
    nixie_kube patch cronjob nixie-store-backup -p "'{\"spec\":{\"suspend\":true}}'"
@@ -204,8 +202,9 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
 
    Expect `refused unconfirmed:` and exit code 2. Nothing has changed yet.
 
-5. This step replaces the live store. Run the command again with `--yes`. Expect a last line that
-   starts with `restored /data/nixie.db from /restore/nixie`.
+5. This step replaces the live store, so ask the owner: "May I restore nixie from snapshot
+   `<snapshot_id>`? Everything nixie wrote after it is lost." Then run the command again with
+   `--yes`. Expect a last line that starts with `restored /data/nixie.db from /restore/nixie`.
 6. Delete the pod, then start nixie.
 
    ```bash
@@ -214,8 +213,8 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
    ```
 
 7. nixie starts held, with every device signed out. Check the restore point, the files and the
-   pending work with the owner before you resume it. Then set `suspend` back to `false` on
-   `nixie-store-backup`, and let releases run again.
+   pending work before you resume it. Then set `suspend` back to `false` on `nixie-store-backup`,
+   and let releases run again.
 
 ## Restore from the old repositories
 

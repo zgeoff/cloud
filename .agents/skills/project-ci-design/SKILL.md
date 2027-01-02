@@ -72,10 +72,8 @@ and only checks them each night and on a dispatch.
   check app, and merge them through `release-bump-merge.yml`. Never commit to `main` from a push
   run, so each pin is a reviewed change that CI runs on, and the `release` job applies what `main`
   holds.
-- Fail the push run of `main.yml` when the `release` job's guard holds the plan, in its last
-  step, `Fail the held run`. This departs from failing a job only over its own work: a later push
-  holds on an earlier commit's unanswered change, and fails too.
-  A held run that passed looked like a deployed commit while prod stayed behind main.
+- Stop the `release` job and the host switches for nobody. Approval happens on the pull request, and
+  anything merged deploys, so a step of theirs either passes or fails.
 - Move the `deployed/prod` tag in the `release` job with a token minted from the `zgeoff-cloud-deploy-tag`
   app (`DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY`, in the `release` environment),
   and use it for that step only. `GITHUB_TOKEN` cannot move a tag across a commit that changed

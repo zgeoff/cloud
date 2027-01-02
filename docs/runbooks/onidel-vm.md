@@ -10,9 +10,10 @@ its dataset isn't encrypted, and fetches public repositories into that dataset a
 timers run too, and none of them writes to the encrypted data. A reboot ends `geoffcloud-old`, and
 then only Onidel's console reaches the VM.
 
-Go back only on the owner's word, and only for a loss that nothing on the server or in the backups
-covers, because you lose every write since that time. Two hosts must never run the services or hold
-the server's tailnet identity at once. These steps are untested.
+Go back only for a loss that nothing on the server or in the backups covers, because you lose every
+write since that time. Ask the owner first: "May I go back to the Onidel VM's data? Everything
+written since the move is lost." Two hosts must never run the services or hold the server's tailnet
+identity at once. These steps are untested.
 
 1. Stop every switch. Disable the `Host` workflow, which switches the server, and the `Main`
    workflow, which applies to it. Wait until neither has an unfinished run, and check that no switch

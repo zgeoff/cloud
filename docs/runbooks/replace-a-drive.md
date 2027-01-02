@@ -20,10 +20,10 @@ tested on this server.
    `nixos/hosts/geoffcloud-ovh/disko.nix`, and its partition IDs from `zpool status`. **Stop if the
    other drive isn't `ONLINE` in both pools**, because taking this one out can then lose `tank`.
 
-2. Check that the last backups succeeded. Then get the owner's approval for the swap and its outage.
-   When the drive is gone from `lsblk`, you can't erase it, so treat it as
-   [a copied drive](./leak-response.md#decide-what-leaked), then go on to step 4. Otherwise take it
-   out of use. `<boot_path>` is `/boot` for drive `a` and `/boot-fallback` for drive `b`.
+2. Check that the last backups succeeded. When the drive is gone from `lsblk`, you can't erase it,
+   so treat it as [a copied drive](./leak-response.md#decide-what-leaked), then go on to step 4.
+   Otherwise take it out of use. `<boot_path>` is `/boot` for drive `a` and `/boot-fallback` for
+   drive `b`.
 
    ```bash
    zpool offline rpool <old_system_partition_id> && zpool offline tank <old_tank_partition_id> &&
@@ -33,10 +33,10 @@ tested on this server.
    Expect both halves of the old drive `OFFLINE`, and both halves of the other drive `ONLINE`.
    **Stop here if a command failed or the other drive shows an error.**
 
-3. The drive holds the data and the ZFS key together. When it still answers, get the owner's
-   approval to erase it. The erase destroys everything on the drive you name, so first check that
-   `<old_drive_id>` ends in the serial number from step 1, and that its second and third partitions
-   have the IDs that `zpool status` now shows as `OFFLINE`. **Stop if either differs.**
+3. The drive holds the data and the ZFS key together. When it still answers, erase it. The erase
+   destroys everything on the drive you name, so first check that `<old_drive_id>` ends in the
+   serial number from step 1, and that its second and third partitions have the IDs that
+   `zpool status` now shows as `OFFLINE`. **Stop if either differs.**
 
    ```bash
    ls /dev/disk/by-id
@@ -44,7 +44,8 @@ tested on this server.
    zpool status
    ```
 
-   Then erase it.
+   Then ask the owner: "May I erase drive `<old_drive_id>`? Everything on it is lost." Then erase
+   it.
 
    ```bash
    nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#nvme-cli --command \
@@ -84,10 +85,9 @@ tested on this server.
    server running until then.
 
 7. In a pull request, change the drive's serial, and its model if it differs, in
-   `nixos/hosts/geoffcloud-ovh/disko.nix` and `nixos/checks/geoffcloud-ovh-eval.nix`. The switch
-   holds, because the file sets the disk layout, so
-   [switch by hand](./host-switches.md#switch-a-held-change). That installs the boot loader on the
-   new drive. Expect `grub/grub.cfg` under both `/boot` and `/boot-fallback`.
+   `nixos/hosts/geoffcloud-ovh/disko.nix` and `nixos/checks/geoffcloud-ovh-eval.nix`. Merge it, and
+   expect the `Host` run to switch the server. That switch installs the boot loader on the new
+   drive. Expect `grub/grub.cfg` under both `/boot` and `/boot-fallback`.
 
 ## Change the system while a drive is missing
 

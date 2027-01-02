@@ -84,11 +84,12 @@ return their values.
 
 ## Recover lost credentials
 
-Use this only after losing the database or a credential file. Stop releases. Get the owner's
-approval before restoring a database or revoking a token. A restore discards later changes. Prefer
-the last good copy from before the switch and its matching secret files. Check which records
-survived with [the home inventory](./home-server.md#manage-home-impd). Keep every working token.
-Never remove one to change its grants.
+Use this only after losing the database or a credential file. Stop releases. Before you restore a
+database, ask the owner: "May I restore this database copy? What was written after it is lost."
+Before you revoke a token, ask: "May I revoke this token? It can't be restored." Prefer the last
+good copy from before the switch and its matching secret files. Check which records survived with
+[the home inventory](./home-server.md#manage-home-impd). Keep every working token. Never remove one
+to change its grants.
 
 If you cannot recover the database, first
 [restore Pulumi access](./home-server.md#give-pulumi-access) with a fresh item. Restore the
@@ -113,7 +114,7 @@ For static secrets use `--kind static --hosts <host>` and include `--upstream <u
 Check the new [issuer keys](./pepys.md#trust-an-imp-host).
 
 On the server, run only the commands for missing credentials. If a token record survived but you
-lost the file, get approval to revoke that specific token before making its replacement. Set
+lost the file, ask about that specific token, and revoke it before making its replacement. Set
 `grants` to the complete comma-separated list of secrets in the home daemon declaration. Check it
 against the inventory before continuing.
 
