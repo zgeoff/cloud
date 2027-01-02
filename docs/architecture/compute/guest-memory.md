@@ -31,10 +31,12 @@ slow down many times over on a host that is itself a virtual machine.
 
 At admission, the imp daemon saves the unused share of `IMP_PRIORITY_RAM_MIB` for requests with a
 name that matches `IMP_PRIORITY_IMPS`. On geoff.cloud, the daemon reserves room for `nixie-*` in
-both the whole budget and the pool. The daemon accounts for those shares separately, so a priority
-guest on ordinary pages can use its share of the whole budget while leaving the pool share intact.
-When you reserve memory for sandboxes that use the pool, keep `IMP_PRIORITY_ORDINARY_RAM_MIB` at
-zero so an elastic guest that finds the pool full can use the ordinary-page budget.
+both the whole budget and the pool. The host switch's check imp, `switch-check-*`, shares that room,
+so a host full of awake imps doesn't hold the switch. The daemon accounts for those shares
+separately, so a priority guest on ordinary pages can use its share of the whole budget while
+leaving the pool share intact. When you reserve memory for sandboxes that use the pool, keep
+`IMP_PRIORITY_ORDINARY_RAM_MIB` at zero so an elastic guest that finds the pool full can use the
+ordinary-page budget.
 
 The build of a boot template counts as a non-priority guest of the same size, so it can't take the
 priority share. If the build doesn't fit, the daemon skips it and boots the guest without a
