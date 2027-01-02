@@ -66,7 +66,7 @@ export const tailnetPolicy = {
     [tags.cloudDeploy]: ['autogroup:admin', tags.cloudDeploy],
 
     // the server at the owner's home, a tag of its own because imps' impd nodes carry tag:imp too,
-    // and none of them may get an SSH rule. Three grants have it as a source, one per relay
+    // and none of them may get an SSH rule. Separate grants have it as a source, one per relay
     [tags.cloudHome]: ['autogroup:admin', tags.cloudHome],
 
     // the switch-host and switch-home jobs' runners join with a federated identity of their own
@@ -170,6 +170,16 @@ export const tailnetPolicy = {
     // The release runner and OVH's drift check reach home impd. Append so no other grant moves.
     { src: [tags.cloudDeploy], dst: ['geoffcloud-home'], ip: [homeImpdPort] },
     { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [homeImpdPort] },
+    {
+      src: ['geoffcloud'],
+      dst: ['geoffcloud-home'],
+      ip: [`tcp:${topology.nodeExporter.homePort}`],
+    },
+    {
+      src: ['geoffcloud-home'],
+      dst: ['geoffcloud'],
+      ip: [`tcp:${getExposurePort(exposure, 'home-journal-relay')}`],
+    },
   ],
   ssh: [
     {

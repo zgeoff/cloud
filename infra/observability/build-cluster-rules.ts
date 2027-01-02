@@ -1,4 +1,5 @@
 import { cloudflaredNames } from '../ingress/index.ts';
+import { alertHost } from './alert-host.ts';
 import { defineRule } from './define-rule.ts';
 import { nixieProbeTargets } from './nixie-probe-targets.ts';
 import { prometheusJob } from './prometheus-job.ts';
@@ -9,7 +10,11 @@ import { volumeFillingQuery } from './volume-filling-query.ts';
 const cloudflaredTargets = `up{namespace="${cloudflaredNames.namespace}", pod=~"${cloudflaredNames.name}-.*"}`;
 
 // the chart's jobs whose series most rules read, so each one's loss blinds the rules
-const requiredJobs = ['node-exporter', 'kube-state-metrics'];
+const requiredTargets = [
+  'job="node-exporter",host!="geoffcloud-home"',
+  'job="node-exporter",host="geoffcloud-home"',
+  'job="kube-state-metrics"',
+];
 
 // a CronJob's interval, from its last scheduled run to its next
 const cronJobInterval =
@@ -80,15 +85,15 @@ const clusterRules: readonly WatchedRule[] = [
     repo: 'zgeoff/cloud',
     target:
       'each disk and ZFS pool keeps 10% free, and would not fill within 2 days at the rate of the last 2 days and of the last 12 hours',
-    summary:
-      '{{ $labels.volume }} on geoffcloud-ovh is {{ $value | humanizePercentage }} full, and has under 10% free or fills within 2 days',
+    summary: `{{ $labels.volume }} on ${alertHost} is {{ $value | humanizePercentage }} full, and has under 10% free or fills within 2 days`,
     impact: 'Every service that writes to this disk or pool fails its writes once it fills.',
     firstStep:
       'Find what grew, with `du -xh --max-depth=3` on a disk or `zfs list -o space -r` on a pool, and stop the growth or raise the size in code.',
     dashboard: 'General / Node Exporter / Nodes / Disk Space Usage',
     clears: 'The disk or pool has 10% free and its trend no longer fills it within 2 days.',
     ownerIf: 'The fix needs a bigger disk that costs money.',
-    runbook: 'docs/runbooks/tank-cloud.md',
+    runbook:
+      '{{ if $labels.host }}docs/runbooks/home-server.md{{ else }}docs/runbooks/tank-cloud.md{{ end }}',
   }),
   defineRule({
     name: 'CertificateExpiresSoon',
@@ -114,7 +119,7 @@ const clusterRules: readonly WatchedRule[] = [
     firstStep:
       "Read k3s's journal for its certificate rotation, and rotate the certificate as k3s documents.",
     dashboard: 'General / Kubernetes / Kubelet / Running Kubelets',
-    logQuery: '{job="journal", unit="k3s.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="k3s.service"}`,
     clears: 'The certificate has 14 days left.',
     ownerIf: 'The rotation needs a restart of k3s that takes the cluster down.',
   }),
@@ -174,7 +179,7 @@ const clusterRules: readonly WatchedRule[] = [
       `or (${cloudflaredNames.replicas} - count by (job) (${cloudflaredTargets}))`,
       `or label_replace(${cloudflaredNames.replicas} * absent(${cloudflaredTargets}),`,
       `"job", "${cloudflaredNames.name}", "", "")`,
-      ...requiredJobs.map((job) => `or absent(up{job="${job}"})`),
+      ...requiredTargets.map((selector) => `or absent(up{${selector}})`),
     ].join(' '),
     threshold: { op: '>', value: 0 },
     for: '5m',
@@ -182,7 +187,8 @@ const clusterRules: readonly WatchedRule[] = [
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target: 'every target each scrape job declares is up',
-    summary: 'scrape job {{ $labels.job }} has {{ $value }} target(s) down or missing',
+    summary:
+      'scrape job {{ $labels.job }}{{ with $labels.host }} on {{ . }}{{ end }} has {{ $value }} target(s) down or missing',
     impact: 'The rules that read this job go blind, so its own faults raise no alert.',
     firstStep:
       "Check that the job's pods run and that its ServiceMonitor or PodMonitor selects them, then read the target's error on Prometheus's targets page.",

@@ -1,3 +1,4 @@
+import { alertHost } from './alert-host.ts';
 import { defineRule } from './define-rule.ts';
 import { toAgeSeconds } from './to-age-seconds.ts';
 import type { WatchedRule } from './types.ts';
@@ -5,9 +6,9 @@ import type { WatchedRule } from './types.ts';
 // a daily run, and half a day of room, so one missed run fires
 const daySeconds = 24 * 60 * 60;
 const dailyStaleSeconds = 1.5 * daySeconds;
-const driftLogQuery = '{job="journal", unit="drift-check.service"}';
+const driftLogQuery = `{job="journal", host="${alertHost}", unit="drift-check.service"}`;
 const driftRunbook = 'docs/runbooks/prod-apply.md';
-const prodLagLogQuery = '{job="journal", unit="prod-behind-main.service"}';
+const prodLagLogQuery = `{job="journal", host="${alertHost}", unit="prod-behind-main.service"}`;
 
 // Only a verdict written after the unit was last seen outside the failed state can
 // explain its failure. A previous run's verdict survives a broken outcome recorder.
@@ -85,8 +86,8 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     name: 'HostSwitchFailed',
     folder: 'host',
     query: [
-      'max(host_switch_last_failure_timestamp_seconds)',
-      '- (max(host_switch_last_success_timestamp_seconds) or vector(0))',
+      'max by (host) (host_switch_last_failure_timestamp_seconds)',
+      'unless max by (host) (host_switch_last_success_timestamp_seconds) >= max by (host) (host_switch_last_failure_timestamp_seconds)',
     ].join(' '),
     threshold: { op: '>', value: 0 },
     for: '1m',
@@ -94,15 +95,15 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target: 'each activation of a host switch passes, or the next one does',
-    summary: "geoffcloud-ovh's last host switch activation failed, and none has passed since",
+    summary: `${alertHost}'s last host switch activation failed, and none has passed since`,
     impact: 'The host may run a half-activated system, and merged host changes stay off it.',
-    firstStep:
-      'Read journalctl -u switch-geoffcloud -b on geoffcloud-ovh, then recover the switch as the host switch runbook says.',
+    firstStep: `Read journalctl -u switch-geoffcloud -b on ${alertHost} and follow the recovery steps for that server.`,
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: '{job="journal", unit="switch-geoffcloud.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="switch-geoffcloud.service"}`,
     clears: 'An activation passes.',
     ownerIf: 'Recovering the switch needs the host rolled back, which waits on the owner.',
-    runbook: 'docs/runbooks/host-switches.md',
+    runbook:
+      '{{ if $labels.host }}docs/runbooks/home-server.md{{ else }}docs/runbooks/host-switches.md{{ end }}',
   }),
 
   // the series exists only while a commit waits
@@ -152,9 +153,9 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     name: 'AgentImageStale',
     folder: 'host',
     query: [
-      'time() - max(agent_image_newest_commit_timestamp_seconds)',
-      'and on () (max(agent_image_newest_commit_timestamp_seconds)',
-      '> (max(agent_image_good_commit_timestamp_seconds) or vector(0)))',
+      'time() - max by (host) (agent_image_newest_commit_timestamp_seconds)',
+      'unless max by (host) (agent_image_good_commit_timestamp_seconds)',
+      '>= max by (host) (agent_image_newest_commit_timestamp_seconds)',
     ].join(' '),
     threshold: { op: '>', value: 7200 },
     for: '5m',
@@ -165,12 +166,11 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     repo: 'zgeoff/cloud',
     target: 'the newest commit on main that changes images/agent has a good build within 2 hours',
     summary:
-      'the newest commit that changes images/agent has had no good agent image build for {{ humanizeDuration $value }}',
+      'the newest commit that changes images/agent{{ with $labels.host }} on {{ . }}{{ end }} has had no good agent image build for {{ humanizeDuration $value }}',
     impact: 'New agent sessions start on an older agent image than main describes.',
-    firstStep:
-      'Read journalctl -u agent-image-build on geoffcloud-ovh, fix the cause, then remove the failed record the journal names so the next run builds again.',
+    firstStep: `Read journalctl -u agent-image-build on ${alertHost}, fix the cause, then remove the failed record the journal names so the next run builds again.`,
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: '{job="journal", unit="agent-image-build.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="agent-image-build.service"}`,
     clears: 'A build of the newest commit passes.',
     runbook: 'docs/runbooks/agent-image.md',
   }),
@@ -189,7 +189,7 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     impact: 'The host state that no other backup covers has no fresh copy.',
     firstStep: "Follow 'Find why a backup is missing' in the host state backup runbook.",
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: '{job="journal", unit="host-state-backup.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="host-state-backup.service"}`,
     clears: 'A backup succeeds.',
     runbook: 'docs/runbooks/host-state-backup.md',
   }),
@@ -218,11 +218,11 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target: 'no systemd unit on the host stays failed',
-    summary: 'the unit {{ $labels.name }} on geoffcloud-ovh has failed',
+    summary: `the unit {{ $labels.name }} on ${alertHost} has failed`,
     impact: 'The work the unit does, such as a timer that writes a metric, has stopped.',
-    firstStep: "Read the unit's journal on geoffcloud-ovh and fix why it fails.",
+    firstStep: `Read the unit's journal on ${alertHost} and fix why it fails.`,
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: '{job="journal", unit="{{ $labels.name }}"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="{{ $labels.name }}"}`,
     clears: 'The unit leaves the failed state.',
   }),
 ];

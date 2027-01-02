@@ -69,7 +69,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     const quoted = args.map((arg) => (arg === '' ? "''" : arg)).join(' ');
     const environment = `TEXTFILE_DIR=${options.textfileDir ?? '/var/lib/node-exporter/textfile'} ${home ? 'IMPD_DATASET=fast/imp ' : ''}`;
     const passed = `-E TEXTFILE_DIR ${home ? '-E IMPD_DATASET ' : ''}`;
-    const onFailure = home ? '' : '-p OnFailure=switch-geoffcloud-alert.service ';
+    const onFailure = '-p OnFailure=switch-geoffcloud-alert.service ';
 
     return ssh(
       `script="$(cat)"; since="$(date +%s)"; ${environment}NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK ${passed}--collect --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud ${onFailure}bash -c "$script" activate-system ${quoted} ; status=$?; journalctl --sync; journalctl -q -o cat --since "@$since" _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit "$status"`,

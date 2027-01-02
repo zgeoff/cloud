@@ -14,6 +14,7 @@ export function buildDashboard(
   title: string,
   datasourceType: 'loki' | 'prometheus',
   panels: readonly DashboardPanel[],
+  selectHost = false,
 ): Record<string, unknown> {
   // a variable, so the dashboard does not depend on a generated datasource uid
   const datasource = { type: datasourceType, uid: '$datasource' };
@@ -28,7 +29,19 @@ export function buildDashboard(
     refresh: '1m',
     time: { from: 'now-24h', to: 'now' },
     templating: {
-      list: [{ name: 'datasource', type: 'datasource', query: datasourceType, hide: 2 }],
+      list: [
+        { name: 'datasource', type: 'datasource', query: datasourceType, hide: 2 },
+        ...(selectHost
+          ? [
+              {
+                name: 'host',
+                type: 'custom',
+                query: 'geoffcloud-ovh,geoffcloud-home',
+                current: { text: 'geoffcloud-ovh', value: 'geoffcloud-ovh' },
+              },
+            ]
+          : []),
+      ],
     },
     panels: panels.map((panel, index) => ({
       id: index + 1,

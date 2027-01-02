@@ -124,7 +124,8 @@ export const topologySchema = z.strictObject({
   // the children of geoffcloud's tank/cloud that the nightly copy sends to the home server, and the
   // home server's pools whose health it reports
   homeCopy: z.strictObject({ datasets: nameListSchema, pools: nameListSchema }),
-  nodeExporter: z.strictObject({ textfileDir: z.string().startsWith('/') }),
+  homeJournalIP: z.ipv4(),
+  nodeExporter: z.strictObject({ homePort: portSchema, textfileDir: z.string().startsWith('/') }),
 });
 
 export type Topology = z.infer<typeof topologySchema>;

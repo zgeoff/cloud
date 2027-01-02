@@ -43,6 +43,26 @@ test('it gives each daemon a rule, which reaches an agent only for a critical da
   ]);
 });
 
+test("it links to the journal of the server at each daemon's address even under another name", () => {
+  const rules = buildGrafanaRules({
+    atcDaemons: [
+      { name: 'west', address: '100.69.47.33:8415', acts: 'agent' },
+      { name: 'east', address: '100.77.108.100:8415', acts: 'agent' },
+      { name: 'desk', address: '100.67.122.120:8415', acts: 'none' },
+    ],
+  });
+
+  expect(
+    rules
+      .filter((rule) => rule.name.startsWith('ATCDaemonUnreachable'))
+      .map((rule) => rule.logQuery),
+  ).toStrictEqual([
+    '{job="journal", host="geoffcloud-ovh", unit=~"atc.*"}',
+    '{job="journal", host="geoffcloud-home", unit=~"atc.*"}',
+    undefined,
+  ]);
+});
+
 test('it leaves out the nixie rules when no readiness URL is set', () => {
   const workload = buildGrafanaRules().find((rule) => rule.name === 'WorkloadUnavailable');
 

@@ -51,6 +51,8 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       { src: ['tag:cloud-home'], dst: ['geoffcloud'], ip: ['tcp:18091'] },
       { src: ['tag:cloud-deploy'], dst: ['geoffcloud-home'], ip: ['tcp:7071'] },
       { src: ['tag:cloud'], dst: ['geoffcloud-home'], ip: ['tcp:7071'] },
+      { src: ['geoffcloud'], dst: ['geoffcloud-home'], ip: ['tcp:9100'] },
+      { src: ['geoffcloud-home'], dst: ['geoffcloud'], ip: ['tcp:18092'] },
     ],
     ssh: [
       {

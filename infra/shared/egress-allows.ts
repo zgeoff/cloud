@@ -34,6 +34,17 @@ const homeServerDaemon = {
 
 // every other pod in a namespace with egress deny is refused the tailnet range and Podman's subnet
 export const egressAllows = {
+  prometheus: {
+    name: 'prometheus-egress',
+    namespace: 'observability',
+    podLabels: { 'app.kubernetes.io/name': 'prometheus' },
+    destinations: [
+      {
+        address: topology.tailnet.nodes.geoffcloudHome.address,
+        port: topology.nodeExporter.homePort,
+      },
+    ],
+  },
   atcGateway: {
     name: 'atc-gateway-egress',
     namespace: 'atc',

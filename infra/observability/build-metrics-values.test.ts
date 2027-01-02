@@ -52,6 +52,22 @@ test("it switches off the chart's alerting rule groups and Alertmanager, drops t
     prometheusOperator: { admissionWebhooks: { enabled: false }, tls: { enabled: false } },
     prometheus: {
       prometheusSpec: {
+        additionalScrapeConfigs: [
+          {
+            job_name: 'home-node-exporter',
+            sample_limit: 50_000,
+            static_configs: [
+              {
+                targets: ['100.77.108.100:9100'],
+                labels: {
+                  job: 'node-exporter',
+                  instance: 'geoffcloud-home',
+                  host: 'geoffcloud-home',
+                },
+              },
+            ],
+          },
+        ],
         retention: '30d',
         retentionSize: '8GB',
         resources: { requests: { cpu: '100m', memory: '512Mi' }, limits: { memory: '1Gi' } },

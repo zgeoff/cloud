@@ -39,6 +39,7 @@ test('it places each allow in the namespace of the pods it selects', () => {
       .filter((manifest) => manifest.metadata.name !== 'egress-deny')
       .map((manifest) => [manifest.metadata.namespace, manifest.metadata.name]),
   ).toStrictEqual([
+    ['observability', 'prometheus-egress'],
     ['atc', 'atc-gateway-egress'],
     ['observability', 'atc-daemon-probe-egress'],
     ['observability', 'imp-health-probe-egress'],

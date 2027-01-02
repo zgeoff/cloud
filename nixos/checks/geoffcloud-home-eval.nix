@@ -22,6 +22,27 @@ let
     );
 
   failures = lib.runTests {
+    testCollectsHostMetricsAndLogs = {
+      expr = {
+        inherit (config.services.prometheus.exporters.node) enable listenAddress port;
+        inherit (config.services.nvme-health) driveCount;
+        journal = config.services.alloy.enable;
+        writers = map (name: config.services.${name}.textfileDir) [
+          "impd-local-health"
+          "host-cgroup-cpu"
+          "boxxy-skills"
+          "agent-image-build"
+        ];
+      };
+      expected = {
+        enable = true;
+        listenAddress = "100.77.108.100";
+        port = 9100;
+        driveCount = 2;
+        journal = true;
+        writers = lib.replicate 4 "/var/lib/node-exporter/textfile";
+      };
+    };
     testHasItsOwnNameAndHostID = {
       expr = { inherit (config.networking) hostName hostId; };
       expected = {
@@ -241,6 +262,7 @@ let
           pepys-ingest-home-relay
           stickybeak-home-relay
           grafana-mcp-agents-home-relay
+          home-journal-relay
           ;
       };
       expected = {
@@ -299,6 +321,14 @@ let
           port = 18090;
           allowedSubnet = "10.88.0.0/16";
           target = "100.69.47.33:18091";
+        };
+        home-journal-relay = {
+          label = "the relay home-journal-relay";
+          interface = "tailscale0";
+          address = "100.69.47.33";
+          port = 18092;
+          allowedSubnet = "100.77.108.100/32";
+          target = "10.43.0.84:18092";
         };
         grafana-mcp-agents-home-relay = {
           label = "the relay grafana-mcp-agents-home-relay";

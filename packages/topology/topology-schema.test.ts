@@ -69,7 +69,8 @@ test('it accepts a complete topology as given', () => {
       directory: '/var/lib/git-mirror',
     },
     homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
-    nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
+    homeJournalIP: '10.43.0.84',
+    nodeExporter: { homePort: 9100, textfileDir: '/var/lib/node-exporter/textfile' },
   };
 
   expect(topologySchema.safeParse(payload).data).toStrictEqual(payload);
@@ -143,7 +144,8 @@ test('it rejects a key that the schema does not name', () => {
       directory: '/var/lib/git-mirror',
     },
     homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
-    nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
+    homeJournalIP: '10.43.0.84',
+    nodeExporter: { homePort: 9100, textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
   expect(result.error?.issues).toPartiallyContain({ code: 'unrecognized_keys', path: ['atc'] });
@@ -217,7 +219,8 @@ test('it rejects a port outside 1 to 65535', () => {
       directory: '/var/lib/git-mirror',
     },
     homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
-    nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
+    homeJournalIP: '10.43.0.84',
+    nodeExporter: { homePort: 9100, textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
   expect(result.error?.issues).toPartiallyContain({ path: ['imp', 'apiPort'] });
@@ -291,7 +294,8 @@ test('it rejects a tag without the tag: prefix', () => {
       directory: '/var/lib/git-mirror',
     },
     homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
-    nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
+    homeJournalIP: '10.43.0.84',
+    nodeExporter: { homePort: 9100, textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
   expect(result.error?.issues).toPartiallyContain({ path: ['tailnet', 'tags', 'cloud'] });
@@ -365,7 +369,8 @@ test('it rejects a CIDR without its prefix length', () => {
       directory: '/var/lib/git-mirror',
     },
     homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
-    nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
+    homeJournalIP: '10.43.0.84',
+    nodeExporter: { homePort: 9100, textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
   expect(result.error?.issues).toPartiallyContain({ path: ['k3s', 'podCIDR'] });
@@ -439,7 +444,8 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       directory: '/var/lib/git-mirror',
     },
     homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
-    nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
+    homeJournalIP: '10.43.0.84',
+    nodeExporter: { homePort: 9100, textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
   expect(result.error?.issues).toPartiallyContain({ path: ['tailnet', 'cidrIPv6'] });

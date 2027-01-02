@@ -1,8 +1,10 @@
 import { topology } from '@zgeoff/cloud-topology';
+import { alertHost } from './alert-host.ts';
 import { defineRule } from './define-rule.ts';
 import { impHealthProbeTarget } from './imp-health-probe-target.ts';
 import { impdLogStream } from './impd-log-stream.ts';
 import { toAgeSeconds } from './to-age-seconds.ts';
+import { toHostAgeSeconds } from './to-host-age-seconds.ts';
 import { toMissingAsZero } from './to-missing-as-zero.ts';
 import type { WatchedRule } from './types.ts';
 
@@ -21,31 +23,30 @@ export const hostRules: readonly WatchedRule[] = [
     noData: 'ok',
     acts: 'agent',
     repo: 'zgeoff/cloud',
-    target: 'impd answers its loopback health check on geoffcloud-ovh each minute',
-    summary: 'impd fails its loopback health check on geoffcloud-ovh',
+    target: `impd answers its loopback health check on ${alertHost} each minute`,
+    summary: `impd fails its loopback health check on ${alertHost}`,
     impact: 'impd may not serve imps, sign-ins or boot requests on the host.',
-    firstStep:
-      "Read impd-local-health's journal and impd's own on geoffcloud-ovh, and compare with ImpHealthUnreachable: when the tailnet probe passes, the loopback check is the fault.",
+    firstStep: `Read impd-local-health's journal and impd's own on ${alertHost}, and check the loopback response. The cluster probes only OVH.`,
     dashboard: 'General / imp / impd errors and warnings',
-    logQuery: '{job="journal", unit="impd-local-health.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="impd-local-health.service"}`,
     clears: 'The loopback check passes for 2 minutes.',
   }),
   defineRule({
     name: 'ImpdLocalHealthStale',
     folder: 'host',
-    query: toAgeSeconds('impd_local_health_last_check_timestamp_seconds'),
+    query: toHostAgeSeconds('impd_local_health_last_check_timestamp_seconds'),
     threshold: { op: '>', value: 300 },
     for: '2m',
     noData: 'alerting',
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target: 'the impd loopback check reports each minute, so 5 minutes is five missed checks',
-    summary: 'the impd loopback check last reported {{ humanizeDuration $value }} ago',
+    summary:
+      'the impd loopback check{{ with $labels.host }} on {{ . }}{{ end }} last reported {{ humanizeDuration $value }} ago',
     impact: 'Nothing watches impd from the host itself, so a loopback fault goes unseen.',
-    firstStep:
-      'Check that the impd-local-health timer runs on geoffcloud-ovh, and that node-exporter reads its textfile folder.',
+    firstStep: `Check that the impd-local-health timer runs on ${alertHost}, and that node-exporter reads its textfile folder.`,
     dashboard: 'General / Node Exporter / Nodes / Memory',
-    logQuery: '{job="journal", unit="impd-local-health.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="impd-local-health.service"}`,
     clears: 'The check writes its metric again.',
   }),
 
@@ -66,7 +67,7 @@ export const hostRules: readonly WatchedRule[] = [
     firstStep:
       'Read the last switch-host run of the Host workflow. When it held the switch, ask the owner through the item to clear the hold; otherwise fix what failed it, as the host switch runbook says.',
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: '{job="journal", unit="host-build-lag.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="host-build-lag.service"}`,
     clears: 'A switch brings the host to the latest green build.',
     runbook: 'docs/runbooks/host-switches.md',
   }),
@@ -84,7 +85,7 @@ export const hostRules: readonly WatchedRule[] = [
     impact: 'Nothing tells whether the host has fallen behind main.',
     firstStep: "Read the host-build-lag unit's journal on geoffcloud-ovh and fix why it fails.",
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: '{job="journal", unit="host-build-lag.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="host-build-lag.service"}`,
     clears: 'The check writes its metric again.',
   }),
 
@@ -93,18 +94,18 @@ export const hostRules: readonly WatchedRule[] = [
   defineRule({
     name: 'BoxxySkillsStale',
     folder: 'host',
-    query: toAgeSeconds('boxxy_skills_last_success_timestamp_seconds'),
+    query: toHostAgeSeconds('boxxy_skills_last_success_timestamp_seconds'),
     threshold: { op: '>', value: 3600 },
     for: '5m',
     noData: 'alerting',
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target: 'the skills folders update every 10 minutes, so an hour is six missed runs',
-    summary: 'the skills folders on geoffcloud-ovh last updated {{ humanizeDuration $value }} ago',
+    summary: `the skills folders on ${alertHost} last updated {{ humanizeDuration $value }} ago`,
     impact: 'A new skills pin can fail to start its agent sessions.',
-    firstStep: "Read the boxxy-skills unit's journal on geoffcloud-ovh and fix why it fails.",
+    firstStep: `Read the boxxy-skills unit's journal on ${alertHost} and fix why it fails.`,
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: '{job="journal", unit="boxxy-skills.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="boxxy-skills.service"}`,
     clears: 'A run updates every folder.',
     runbook: 'docs/runbooks/boxxy.md',
   }),
@@ -144,8 +145,7 @@ export const hostRules: readonly WatchedRule[] = [
     noData: 'ok',
     acts: 'none',
     target: 'under 500 major page faults a second while memory or IO stalls tasks',
-    summary:
-      'geoffcloud-ovh takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks',
+    summary: `${alertHost} takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks`,
     impact:
       'Tasks on the host wait on memory or disk; the symptom rules on nixie and imp say what slows.',
     firstStep: 'Read which cgroup holds the memory on the host CPU dashboard.',
@@ -167,11 +167,11 @@ export const hostRules: readonly WatchedRule[] = [
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target: "the host's clock stays synchronised, with a maximum error under 16 seconds",
-    summary: "geoffcloud-ovh's clock has not synchronised for 5 minutes",
+    summary: `${alertHost}'s clock has not synchronised for 5 minutes`,
     impact: 'Tokens, certificates and metrics with a skewed clock fail or mislead.',
-    firstStep: "Read timesyncd's journal on geoffcloud-ovh and check that it reaches its servers.",
+    firstStep: `Read timesyncd's journal on ${alertHost} and check that it reaches its servers.`,
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: '{job="journal", unit="systemd-timesyncd.service"}',
+    logQuery: `{job="journal", host="${alertHost}", unit="systemd-timesyncd.service"}`,
     clears: 'The clock synchronises.',
   }),
 ];

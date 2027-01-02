@@ -1,6 +1,7 @@
 import { buildDashboard } from './build-dashboard.ts';
 import type { DashboardPanel } from './build-dashboard.ts';
-import { impdLogStream } from './impd-log-stream.ts';
+
+const impdLogStream = '{job="journal", host="$host", unit="imp-host.service"}';
 
 const impPanels: readonly DashboardPanel[] = [
   {
@@ -44,5 +45,5 @@ const impPanels: readonly DashboardPanel[] = [
 ];
 
 export function buildIMPDashboard(): Record<string, unknown> {
-  return buildDashboard('imp', 'loki', impPanels);
+  return buildDashboard('imp', 'loki', impPanels, true);
 }

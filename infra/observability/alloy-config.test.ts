@@ -18,7 +18,7 @@ loki.source.journal "host" {
   // no saved position reads back max_age
   max_age       = "1h"
   relabel_rules = loki.relabel.journal.rules
-  labels        = { job = "journal" }
+  labels        = { job = "journal", host = "geoffcloud-ovh" }
   forward_to    = [loki.write.default.receiver]
 }
 
@@ -28,6 +28,15 @@ loki.relabel "journal" {
     source_labels = ["__journal__systemd_unit"]
     target_label  = "unit"
   }
+}
+
+loki.source.api "home" {
+  use_incoming_timestamp = true
+  http {
+    listen_address = "0.0.0.0"
+    listen_port = 18092
+  }
+  forward_to = [loki.write.default.receiver]
 }
 
 loki.write "default" {

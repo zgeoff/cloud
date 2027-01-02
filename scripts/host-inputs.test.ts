@@ -95,6 +95,7 @@ test('it leaves the checks and the home server out of the host inputs', () => {
     'nixos/hosts/geoffcloud-home',
     'nixos/modules/github-mirror.nix',
     'nixos/modules/github-mirror.sh',
+    'nixos/modules/home-monitoring.nix',
     'nixos/modules/pc-backup.nix',
   ]);
 });
@@ -103,7 +104,9 @@ test('it names an excluded module in no file but the home server’s and the mod
   const ctx = setupTest();
 
   const naming = ctx.nixFiles
-    .filter((file) => /(?:github-mirror\.(?:nix|sh)|pc-backup\.nix)\b/u.test(file.text))
+    .filter((file) =>
+      /(?:github-mirror\.(?:nix|sh)|home-monitoring\.nix|pc-backup\.nix)\b/u.test(file.text),
+    )
     .map((file) => file.path)
     .toSorted();
 

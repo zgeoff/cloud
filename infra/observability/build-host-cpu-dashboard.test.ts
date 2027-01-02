@@ -12,7 +12,15 @@ test("it charts the host's kernel CPU beside each top-level cgroup's CPU from Pr
     refresh: '1m',
     time: { from: 'now-24h', to: 'now' },
     templating: {
-      list: [{ name: 'datasource', type: 'datasource', query: 'prometheus', hide: 2 }],
+      list: [
+        { name: 'datasource', type: 'datasource', query: 'prometheus', hide: 2 },
+        {
+          name: 'host',
+          type: 'custom',
+          query: 'geoffcloud-ovh,geoffcloud-home',
+          current: { text: 'geoffcloud-ovh', value: 'geoffcloud-ovh' },
+        },
+      ],
     },
     panels: [
       {
@@ -25,7 +33,7 @@ test("it charts the host's kernel CPU beside each top-level cgroup's CPU from Pr
           {
             refId: 'A',
             datasource: { type: 'prometheus', uid: '$datasource' },
-            expr: 'sum(rate(host_kernel_cpu_seconds_total[5m]))',
+            expr: 'sum(rate(host_kernel_cpu_seconds_total[5m]) and on (instance) node_uname_info{nodename="$host"})',
             legendFormat: 'kernel threads and interrupts',
           },
         ],
@@ -40,7 +48,7 @@ test("it charts the host's kernel CPU beside each top-level cgroup's CPU from Pr
           {
             refId: 'A',
             datasource: { type: 'prometheus', uid: '$datasource' },
-            expr: 'sum by (cgroup) (rate(host_cgroup_cpu_seconds_total{cgroup=~"/[^/]+"}[5m]))',
+            expr: 'sum by (cgroup) (rate(host_cgroup_cpu_seconds_total{cgroup=~"/[^/]+"}[5m]) and on (instance) node_uname_info{nodename="$host"})',
             legendFormat: '{{cgroup}}',
           },
         ],

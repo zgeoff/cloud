@@ -27,14 +27,12 @@
       workloadModules = [
         disko.nixosModules.disko
         imp.nixosModules.imp
-        ./modules/impd-local-health.nix
+        ./modules/host-monitoring.nix
         ./modules/impd-service-clients.nix
         ./modules/host-build-lag.nix
-        ./modules/switch-alert.nix
         ./modules/prod-behind-main.nix
         ./modules/boxxy-skills.nix
         ./modules/agent-image-build.nix
-        ./modules/host-cgroup-cpu.nix
         ./modules/disk-read-ahead.nix
         ./modules/drift-check.nix
         ./modules/atc-daemon.nix

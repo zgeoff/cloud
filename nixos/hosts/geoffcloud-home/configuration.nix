@@ -27,6 +27,9 @@ in
     ../../modules/boxxy-skills.nix
     ../../modules/bridge-relays.nix
     ../../modules/github-mirror.nix
+    ../../modules/host-monitoring.nix
+    ../../modules/nvme-health.nix
+    ../../modules/home-monitoring.nix
     ../../modules/home-copy-receiver.nix
     ../../modules/pc-backup.nix
   ];
@@ -209,8 +212,6 @@ in
     enable = true;
     impdURL = "http://127.0.0.1:${impdPort}";
     impTokenFile = "/var/lib/agent-image-build-secrets/imp-token";
-    # no collector runs here, so the outcome stays beside the build's own state
-    textfileDir = "/var/lib/agent-image-build";
   };
 
   # An atc daemon of this server's own, so its sessions run with every other machine off. It listens on
@@ -291,11 +292,7 @@ in
   };
 
   # the shared skills that each session above loads
-  services.boxxy-skills = {
-    enable = true;
-    # no collector runs here, so nothing reads the time of the last update
-    textfileDir = "/run";
-  };
+  services.boxxy-skills.enable = true;
 
   # a copy of the owner's GitHub repos on the hard drive (docs/runbooks/github-mirror.md). The App's
   # key is staged by hand.

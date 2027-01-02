@@ -5,7 +5,7 @@ const disks = 'job="node-exporter", fstype!~"zfs|tmpfs|ramfs", mountpoint!="/etc
 // Add every dataset that gets a quota and is mounted on the host.
 const quotaDatasets = 'tank/git-mirror';
 const quotas = `job="node-exporter", device=~"${quotaDatasets}"`;
-const datasets = `job="node-exporter", fstype="zfs", device!~"${quotaDatasets}"`;
+const datasets = `job="node-exporter", host!="geoffcloud-home", fstype="zfs", device!~"${quotaDatasets}"`;
 
 // node-exporter reports no size for a pool. Each figure adds up `zfs list -Hp -o used,avail <pool>`,
 // and changes only with the partitions, 370 GiB in create-tank.sh and 100 GiB in disko.nix. Add
@@ -14,12 +14,14 @@ const poolBytes = { tank: 382_873_000_000, rpool: 103_516_000_000 };
 
 const freeBytes = [
   buildDiskBytes('node_filesystem_avail_bytes'),
-  `or max by (volume) (label_replace(node_filesystem_avail_bytes{${datasets}},`,
+  'or max by (host, volume) (home_pool_avail_bytes)',
+  `or max by (host, volume) (label_replace(node_filesystem_avail_bytes{${datasets}},`,
   '"volume", "ZFS pool $1", "device", "([^/]+).*"))',
 ].join(' ');
 
 const sizeBytes = [
   buildDiskBytes('node_filesystem_size_bytes'),
+  'or max by (host, volume) (home_pool_size_bytes)',
   ...Object.entries(poolBytes).map(
     ([pool, bytes]) => `or label_replace(vector(${bytes}), "volume", "ZFS pool ${pool}", "", "")`,
   ),
@@ -42,7 +44,7 @@ export const volumeFillingQuery = [
 // own alert covers that.
 function buildDiskBytes(metric: string): string {
   return [
-    'max by (volume) (label_replace((',
+    'max by (host, volume) (label_replace((',
     `${metric}{${disks}} or (${metric}{${quotas}} unless node_filesystem_avail_bytes{${quotas}}`,
     `>= scalar(max(node_filesystem_avail_bytes{${datasets}, device=~"tank/.+"}))))`,
     'unless node_filesystem_readonly{job="node-exporter"} == 1,',

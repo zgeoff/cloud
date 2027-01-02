@@ -261,6 +261,40 @@ export const clusterWorkloadRuleCases: readonly GrafanaRuleCase[] = [
     evalTime: '20m',
     alerts: [],
   },
+  {
+    rule: 'VolumeFillingUp',
+    outcome: 'fires',
+    behaviour: 'keeps the two root pools separate when only home has less than ten percent free',
+    series: [
+      {
+        series: 'home_pool_avail_bytes{host="geoffcloud-home",volume="ZFS pool rpool"}',
+        values: '5x40',
+      },
+      {
+        series: 'home_pool_size_bytes{host="geoffcloud-home",volume="ZFS pool rpool"}',
+        values: '100x40',
+      },
+      {
+        series: 'node_filesystem_avail_bytes{job="node-exporter",fstype="zfs",device="rpool/root"}',
+        values: '95000000000x40',
+      },
+    ],
+    evalTime: '20m',
+    alerts: [
+      {
+        labels: {
+          host: 'geoffcloud-home',
+          volume: 'ZFS pool rpool',
+          acts: 'agent',
+          repo: 'zgeoff/cloud',
+        },
+        annotations: {
+          summary:
+            'ZFS pool rpool on geoffcloud-home is 95% full, and has under 10% free or fills within 2 days',
+        },
+      },
+    ],
+  },
   ...volumeRuleCases,
 
   {
