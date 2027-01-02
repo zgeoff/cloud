@@ -3,8 +3,8 @@
 The `release` job in `Main` applies eligible changes to the `prod` stack after the applicable checks
 for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
 next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy,
-or deletes or replaces the Kubernetes provider or a namespace. The job never waits for the host's
-checks, and goes ahead whatever they find. It does wait while a
+or deletes or replaces an unprotected Kubernetes provider or namespace. The job never waits for the
+host's checks, and goes ahead whatever they find. It does wait while a
 [host switch](host-switches.md#the-unattended-switch) is running. After the apply, the job advances
 `deployed/prod`.
 
@@ -14,8 +14,8 @@ flowchart TD
   Inputs -->|No| Skip["Keep deployed/prod"]
   Inputs -->|Yes| Lease["Take the prod lease"]
   Lease --> Guard{"Candidate preview and plan guard"}
-  Guard -->|Tailnet policy, or an unprotected provider or namespace| Hold["Owner review"]
-  Guard -->|Preview fails, as on a protected provider or namespace| Fail["Job fails"]
+  Guard -->|Tailnet policy change, or an unprotected provider or namespace deleted or replaced| Hold["Owner review"]
+  Guard -->|Preview fails, as when a protected provider or namespace is deleted or replaced| Fail["Job fails"]
   Guard -->|Passed| Apply["Refresh state and apply candidate"]
   Apply --> Tag["Advance deployed/prod"]
 ```

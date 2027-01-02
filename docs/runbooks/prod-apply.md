@@ -103,8 +103,8 @@ namespace too.
 
 1. Set `protect: false` on that resource alone where the program declares it, and merge. Expect the
    release to apply the merge and leave the resource in place.
-2. After that apply, remove the resource in a second pull request. Expect the release to hold the
-   run.
+2. After that apply, remove the resource in a second pull request. For a rename, declare the
+   namespace under its new name in the same pull request. Expect the release to hold the run.
 3. [Answer the held run](#answer-a-held-run).
 
 ### Replace a protected namespace or provider
