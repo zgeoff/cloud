@@ -31,7 +31,7 @@ test('it merges a green atc bump at its head', () => {
   ).toStrictEqual({ action: 'merge', number: 7, head: '1111111111111111111111111111111111111111' });
 });
 
-test('it holds a green imp bump until the changes for impz 9.0.0-rc.17 merge', () => {
+test('it merges an imp bump that no nixos checks run covers', () => {
   const pr = buildMockBumpPullRequest({
     number: 9,
     authorLogin: 'app/cloud-release-check',
@@ -57,11 +57,7 @@ test('it holds a green imp bump until the changes for impz 9.0.0-rc.17 merge', (
 
   expect(
     decide({ branch: 'release-check/imp', appLogin: 'app/cloud-release-check', pr }),
-  ).toStrictEqual({
-    action: 'hold',
-    number: 9,
-    reason: 'a maintainer must merge impz 9.0.0-rc.17 with the changes this repo needs for it',
-  });
+  ).toStrictEqual({ action: 'merge', number: 9, head: '2222222222222222222222222222222222222222' });
 });
 
 test.each(['update:patch', 'update:minor', 'update:major'])(
