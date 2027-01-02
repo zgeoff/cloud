@@ -554,11 +554,10 @@ jobs:
         run: bun run --silent ci:pin-cloud-images
 
   # Applies the tested commit to the prod stack with no person involved, over whatever the live
-  # state holds. The guard holds a plan that changes the tailnet policy, or that deletes or replaces
-  # the Kubernetes provider or a namespace. It runs only on a push, after every test job passed or
-  # skipped for its files, and applies infra/Pulumi.prod.yaml as committed, with the images it pins;
-  # it builds nothing. The host switch is in host.yml, so host work holds back no app.
-  # docs/runbooks/prod-apply.md covers a held run.
+  # state holds. It stops for nobody: approval happens on the pull request. It runs only on a push,
+  # after every test job passed or skipped for its files, and applies infra/Pulumi.prod.yaml as
+  # committed, with the images it pins; it builds nothing. The host switch is in host.yml, so host
+  # work holds back no app. docs/runbooks/prod-apply.md covers a failed run.
   release:
     needs:
       [
@@ -589,7 +588,6 @@ jobs:
       cancel-in-progress: false
       queue: max
     outputs:
-      outcome: ${{ steps.outcome.outputs.outcome }}
       nixie-doctor: ${{ steps.nixie_doctor.outcome }}
       nixie-doctor-ran:
         ${{ contains(fromJSON('["success","failure"]'), steps.nixie_doctor.outcome) }}
@@ -703,34 +701,24 @@ jobs:
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
         run: bun run ci:hold-deploy-prod-lock take
 
-      # the guard holds only the steps that collect-plan-holds.ts lists, and prints each one's op and
-      # URN, never a resource's state. Each Pulumi step reads GITHUB_TOKEN, which Pulumi
-      # sends when it downloads a plugin from GitHub, because GitHub limits the runners' shared
-      # address to 60 calls an hour without it. The preview and the refresh before the apply run again after an error that
+      # a plan that Pulumi refuses, such as a delete of a protected namespace, fails here, before the
+      # apply changes anything. Each Pulumi step reads GITHUB_TOKEN, which Pulumi sends when it
+      # downloads a plugin from GitHub, because GitHub limits the runners' shared address to 60 calls
+      # an hour without it. The preview and the refresh before the apply run again after an error that
       # a later try can pass, which retry-transient-pulumi.ts lists; the apply never does.
-      - name: Preview and guard
-        id: guard
+      - name: Preview
         if: steps.decide.outputs.apply == 'true'
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           PROGRAM: program
-        run: bun run --silent ci:preview-and-guard-prod
-
-      # apply, or held for a person: a held run skips every step up to the lock's release, then
-      # fails at the job's last step
-      - name: Decide the outcome
-        id: outcome
-        if: steps.decide.outputs.apply == 'true'
-        env:
-          VERDICT: ${{ steps.guard.outputs.verdict }}
-        run: bun run --silent ci:decide-prod-outcome
+        run: bun run --silent ci:preview-prod
 
       # the refresh writes only what it reads into the state and changes no resource, so it runs
       # apart from the apply, where a second try is safe
       - name: Refresh before the apply
         id: refresh
-        if: steps.outcome.outputs.outcome == 'apply'
+        if: steps.decide.outputs.apply == 'true'
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -739,7 +727,7 @@ jobs:
 
       - name: Apply
         id: apply
-        if: steps.outcome.outputs.outcome == 'apply'
+        if: steps.decide.outputs.apply == 'true'
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -750,7 +738,7 @@ jobs:
       # which the move needs when the commits it crosses changed .github/workflows/ files
       - name: Mint the deploy tag app token
         id: deploy-tag-token
-        if: steps.outcome.outputs.outcome == 'apply'
+        if: steps.decide.outputs.apply == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.DEPLOY_TAG_APP_CLIENT_ID }}
@@ -760,7 +748,7 @@ jobs:
 
       # force=false makes GitHub refuse a move that is not a fast-forward of the tag
       - name: Move deployed/prod
-        if: steps.outcome.outputs.outcome == 'apply'
+        if: steps.decide.outputs.apply == 'true'
         env:
           GH_TOKEN: ${{ steps.deploy-tag-token.outputs.token }}
           REVISION: ${{ steps.decide.outputs.revision }}
@@ -775,9 +763,7 @@ jobs:
       # tag moved can have cut it off.
       - name: Check nixie with its doctor
         id: nixie_doctor
-        if: >-
-          steps.outcome.outputs.outcome == 'apply' || (steps.decide.outputs.apply == 'false' &&
-          steps.decide.outputs.check == 'true')
+        if: steps.decide.outputs.check == 'true'
         continue-on-error: true
         # the calls' timeouts, the 4-minute pull of the doctor's base and the doctor's 3 tries among
         # them, their SIGKILLs and the waits between the tries
@@ -804,22 +790,14 @@ jobs:
           PROGRAM: program
         run: bun run --silent ci:cancel-deploy-prod-update
 
-      # whatever the run's outcome, a held, failed or cancelled run included; it releases only this
-      # run's hold, and does nothing when the job never took the lock
+      # whatever the run's outcome, a failed or cancelled run included; it releases only this run's
+      # hold, and does nothing when the job never took the lock
       - name: Release the prod lock
         if: always() && steps.decide.outputs.check == 'true'
         env:
           RUN_ID: ${{ github.run_id }}
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
         run: bun run ci:hold-deploy-prod-lock release
-
-      # the job's last step: a held run fails here, after the lock's release, so its commit shows a
-      # red X while prod is behind main, and red-main files the held run as an item
-      - name: Fail the held run
-        if: ${{ !cancelled() && steps.outcome.outputs.outcome == 'held' }}
-        env:
-          OUTCOME: ${{ steps.outcome.outputs.outcome }}
-        run: bun run --silent ci:fail-held-prod-apply
 
   # the release's check stage, after a release whose step ran nixie's doctor: it fails when the
   # doctor failed, so the run shows the check failing and the apply passing
