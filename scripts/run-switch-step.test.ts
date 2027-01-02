@@ -53,40 +53,14 @@ test('it passes a command that succeeds and writes nothing', async () => {
   expect(summaryText).toBe('');
 });
 
-test('it marks a command that exits 3 as held and keeps its status', async () => {
-  const ctx = await setupTest();
-  const result = await runBashScript({ ...ctx, args: ['step', 'hold', '3'] });
-
-  expect(result).toStrictEqual({
-    exitCode: 3,
-    stdout:
-      'step printed hold\n::error::The host switch is held, so the host stays on its last commit. Switch it by hand: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.\n',
-    stderr: 'step said hold\n',
-  });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['step', 'hold', '3']]);
-
-  const outputText = await Bun.file(ctx.output).text();
-
-  expect(outputText).toBe('outcome=held\n');
-
-  const summaryText = await Bun.file(ctx.summary).text();
-
-  expect(summaryText).toBe(
-    'The host switch is held, so the host stays on its last commit. Switch it by hand: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.\n',
-  );
-});
-
-test('it marks a command that exits with another status as failed and keeps its status', async () => {
+test('it marks a command that exits with a non-zero status as failed and keeps its status', async () => {
   const ctx = await setupTest();
   const result = await runBashScript({ ...ctx, args: ['step', 'fail', '70'] });
 
   expect(result).toStrictEqual({
     exitCode: 70,
     stdout:
-      "step printed fail\n::error::The host switch failed (exit 70). Read the step's log: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.\n",
+      "step printed fail\n::error::The host switch failed (exit 70). Read the step's log: docs/runbooks/prod-apply.md#read-a-failed-or-skipped-switch.\n",
     stderr: 'step said fail\n',
   });
 
@@ -112,35 +86,27 @@ test('it fails with a usage error when it gets no command', async () => {
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
 });
 
-test.each([
-  [
-    '3',
-    'held',
-    "The home server's switch is held, so the server stays on its last commit. Switch it by hand: docs/runbooks/home-server.md#read-a-held-or-failed-switch.",
-  ],
-  [
-    '1',
-    'failed',
-    "The home server's switch failed (exit 1). Read the step's log: docs/runbooks/home-server.md#read-a-held-or-failed-switch.",
-  ],
-])("it names the home server's runbook when its step exits %s", async (status, outcome, line) => {
+test("it names the home server's runbook when its step fails", async () => {
   const ctx = await setupTest();
 
   const result = await runBashScript({
     ...ctx,
-    args: ['step', 'x', status],
+    args: ['step', 'x', '1'],
     env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
   });
 
+  const line =
+    "The home server's switch failed (exit 1). Read the step's log: docs/runbooks/home-server.md#read-a-failed-switch.";
+
   expect(result).toStrictEqual({
-    exitCode: Number(status),
+    exitCode: 1,
     stdout: `step printed x\n::error::${line}\n`,
     stderr: 'step said x\n',
   });
 
   const outputText = await Bun.file(ctx.output).text();
 
-  expect(outputText).toBe(`outcome=${outcome}\n`);
+  expect(outputText).toBe('outcome=failed\n');
 
   const summaryText = await Bun.file(ctx.summary).text();
 

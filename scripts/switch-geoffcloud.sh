@@ -8,11 +8,8 @@
 #   bash scripts/switch-geoffcloud.sh --unattended <revision> <deployed/host commit>  # the Host run's
 #
 # The first three are the operator's switch, from a clean checkout of main. --unattended is the
-# switch-host job's, on a checkout of the commit the Host run tested. It holds only what no agent can
-# undo: it prints "held: <why>" on stderr and exits 3, with the profile untouched, when the commits
-# since the host's change the disk layout (check-switch-sources.sh), when the new system changes how
-# the host boots or who can reach it (host/read-system-manifest.sh), or when the switch moves the imp
-# pin on a host that already fails the health checks.
+# switch-host job's, on a checkout of the commit the Host run tested. It switches whatever that commit
+# changes, the disk layout, the boot and access to the host included.
 #
 # With --stop-ordinary-page-imps it stops each imp on 4 KiB pages before the activation reserves the
 # hugetlb pool (stop-ordinary-page-imps.sh).
@@ -31,8 +28,8 @@
 # which still fails the checks". When the checks failed before the switch too, it rolls nothing
 # back, because the switch may be the fix, and fails with "no rollback, the checks failed before
 # the switch too". It appends that line to $GITHUB_STEP_SUMMARY when that is set. An unattended
-# switch that moves the imp pin holds instead when the checks fail before it, because nothing would
-# undo the newer impd's migration.
+# switch that moves the imp pin fails instead, with nothing switched, when the checks fail before it,
+# because nothing would undo the newer impd's migration. The next push tries again.
 #
 # Every switch activates under a host-side lock (host/activate-system.sh), as a transient unit that
 # survives a dropped ssh session, and refuses when the host records another commit for its running
@@ -89,15 +86,12 @@ if [ "$mode" != --build-only ]; then
   host="${switch_host_override:-root@$(bash "$(dirname "${BASH_SOURCE[0]}")/print-geoffcloud-address.sh" "$switch_node")}"
 fi
 
-# the status of a held unattended switch, which the job tells from a failed one
-held_status=3
-
 repo="$(git rev-parse --show-toplevel)"
 snapshot="$(mktemp -d)"
 
-# the archive and a check's captured stderr sit beside the snapshot, so neither reaches the build
+# the archive sits beside the snapshot, so it never reaches the build
 teardown() {
-  rm -rf "$snapshot" "$snapshot.tar" "$snapshot.said" "$snapshot.running" "$snapshot.new" "$snapshot.diff"
+  rm -rf "$snapshot" "$snapshot.tar"
 }
 trap teardown EXIT
 
@@ -149,8 +143,8 @@ read_deployed_host() {
 
 # Sets verified_commit for the unattended switch: the commit the Host run tested, which must be on
 # origin/main and a descendant of the commit that deployed/host held when the job started, so that
-# the switch only moves the host forward. A commit off main is a failure (exit 1). A tag that is no
-# ancestor of the commit holds, because the owner must say what the host runs.
+# the switch only moves the host forward. A commit off main fails the switch, and so does a tag that
+# is no ancestor of the commit, because the switch cannot say what the host runs.
 require_unattended_revision() {
   git -C "$repo" cat-file -e "$revision^{commit}"
   if ! git -C "$repo" merge-base --is-ancestor "$revision" origin/main; then
@@ -158,60 +152,10 @@ require_unattended_revision() {
     exit 1
   fi
   if ! git -C "$repo" merge-base --is-ancestor "$recorded_commit" "$revision"; then
-    hold "$switch_tag at $recorded_commit is not an ancestor of $revision, so the switch cannot say what the host runs"
+    echo "$switch_tag at $recorded_commit is not an ancestor of $revision, so the switch cannot say what the host runs; move the tag to the commit the host runs ($switch_runbook)" >&2
+    exit 1
   fi
   verified_commit="$revision"
-}
-
-# hold <why>: ends an unattended switch that must not go on. It prints why on stderr, with the
-# profile untouched, and exits with the held status, which the job tells from a failure.
-hold() {
-  printf 'held: %s\n' "$1" >&2
-  exit "$held_status"
-}
-
-# hold_on_failure <command…>: runs one of the unattended switch's checks. A check that fails holds
-# the switch with what the check said, or its exit code when it said nothing, so a check that cannot
-# read what it compares holds as well. It drops the carriage return that ssh ends its own errors
-# with. A passing check's stderr passes through as it is.
-hold_on_failure() {
-  local said status=0
-  "$@" 2> "$snapshot.said" || status=$?
-  said="$(tr -d '\r' < "$snapshot.said")"
-  rm -f "$snapshot.said"
-  if [ "$status" = 0 ]; then
-    if [ -n "$said" ]; then printf '%s\n' "$said" >&2; fi
-    return 0
-  fi
-  # a check of this repo that holds says "held: …" itself
-  if [[ "$said" == "held: "* ]]; then
-    printf '%s\n' "$said" >&2
-    exit "$held_status"
-  fi
-  hold "${said:-$* exited $status}"
-}
-
-# The unattended switch holds when the new system changes how the host boots or who can reach it,
-# since no agent can reach a host that lost either. host/read-system-manifest.sh runs on the host as
-# root, arrives on ssh's stdin, and fails on any read it cannot make, which holds too.
-check_system_manifests() {
-  local script changes
-  script="$(dirname "${BASH_SOURCE[0]}")/host/read-system-manifest.sh"
-  ssh -o BatchMode=yes "$host" "bash -s -- /run/current-system" < "$script" > "$snapshot.running" || return
-  ssh -o BatchMode=yes "$host" "bash -s -- '$built'" < "$script" > "$snapshot.new" || return
-  local status=0
-  diff "$snapshot.running" "$snapshot.new" > "$snapshot.diff" || status=$?
-  # diff exits 1 when the files differ, and 2 when it could not compare them
-  if [ "$status" -gt 1 ]; then
-    echo "diff could not compare the manifests (exit $status)" >&2
-    return 1
-  fi
-  changes="$(awk '/^[<>] / { key = $2; if (key == "file" || key == "unit") key = key " " $3; print key }' \
-    "$snapshot.diff" | sort -u | paste -sd , -)" || return
-  if [ -n "$changes" ]; then
-    echo "the new system changes what decides boot or access ($changes); switch by hand" >&2
-    return 1
-  fi
 }
 
 # the folder of the copy that this switch took of impd's database, which the activation records for
@@ -228,7 +172,8 @@ copy_impd_db() {
   [ "$pin" != same ] || return 0
   # before the copy, because each later push tries again and nothing prunes the copies
   if [ -n "$unattended" ] && [ "$checks_before" != passed ]; then
-    hold "the switch moves imp, and the checks failed before it, so a failed switch would not roll back; the next push tries again"
+    echo "the switch moves imp, and the checks failed before it, so a failed switch would not roll back and nothing switched; fix the failed check above ($switch_runbook), and the next push tries again" >&2
+    exit 1
   fi
   if [ "${IMP_SKIP_DB_COPY:-}" = 1 ]; then
     echo "== made no copy of impd's database (IMP_SKIP_DB_COPY=1)"
@@ -265,10 +210,6 @@ if [ "$mode" != --build-only ]; then
   textfile_dir="$(jq -er .nodeExporter.textfileDir "$snapshot/packages/topology/constants.json")"
 fi
 
-# a change to the disk layout, which the owner approves before a switch, read from git
-if [ -n "$unattended" ]; then
-  hold_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-sources.sh" "$recorded_commit" "$commit"
-fi
 echo "== build ${commit:0:7}"
 
 # tries a pull that Docker Hub fails again, where the build's docker run would fail with it
@@ -318,10 +259,6 @@ fi
 docker run --rm --network host --add-host "$host_name:$host_address" -v "$switch_nix_store":/nix \
   -v ~/.ssh/known_hosts:/etc/ssh/ssh_known_hosts:ro -e NIX_SSHOPTS="-o BatchMode=yes" \
   "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to "ssh://$destination" "$built"
-
-if [ -n "$unattended" ]; then
-  hold_on_failure check_system_manifests
-fi
 
 # activate <system> <commit> <expected commit> [<copy of impd's database>]: as nixos-rebuild 26.11 (nix.py: set_profile,
 # switch_to_configuration), the profile first, so a boot after a failed activation still picks the

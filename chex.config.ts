@@ -60,7 +60,6 @@ export default defineChex({
       'scripts/host/install-atc-github-app.sh': overSSH,
       'scripts/host/mint-atc-imp-token.sh': overSSH,
       'scripts/host/read-impd-health.sh': overSSH,
-      'scripts/host/read-system-manifest.sh': overSSH,
       'scripts/host/write-atc-gateway-token.sh': overSSH,
       'nixos/hosts/geoffcloud-ovh/destroy-rpool.sh': overSSH,
       'nixos/hosts/geoffcloud-ovh/create-tank.sh':
@@ -76,7 +75,6 @@ export default defineChex({
       'scripts/check-impd-artifacts.sh': hostSwitch,
       'scripts/check-nixie-ready.sh': hostSwitch,
       'scripts/check-switch-access.sh': hostSwitch,
-      'scripts/check-switch-sources.sh': hostSwitch,
       'scripts/decide-host-switch.sh': hostSwitch,
       'scripts/decide-prod-apply.sh': hostSwitch,
       'scripts/find-host-input-change.sh': hostSwitch,

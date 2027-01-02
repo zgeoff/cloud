@@ -14,8 +14,6 @@ case "$switch_target" in
     switch_host_override="${GEOFFCLOUD_HOST:-}"
     switch_tag=deployed/host
     switch_inputs=host-inputs.txt
-    # a change to one of these holds an unattended switch (check-switch-sources.sh)
-    switch_storage=(nixos/hosts/geoffcloud-ovh/disko.nix nixos/modules/tank-cloud.nix nixos/modules/imp-dataset-key.nix)
     switch_nix_store=geoffcloud-nix-store
     # what must be mounted before an activation writes the boot files; empty for no check
     switch_mounts=()
@@ -29,14 +27,13 @@ case "$switch_target" in
     switch_copy_environment=
     switch_impd_dataset=
     switch_runbook=docs/runbooks/host-switches.md
-    switch_held_runbook=docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch
+    switch_failure_runbook=docs/runbooks/prod-apply.md#read-a-failed-or-skipped-switch
     ;;
   geoffcloud-home)
     switch_node=geoffcloudHome
     switch_host_override="${GEOFFCLOUD_HOME_HOST:-}"
     switch_tag=deployed/home
     switch_inputs=home-inputs.txt
-    switch_storage=(nixos/hosts/geoffcloud-home/disko.nix nixos/hosts/geoffcloud-home/create-pools.sh)
     switch_nix_store=geoffcloud-home-nix-store
     # both mount with nofail, and an activation writes to the system pool under one that is missing
     switch_mounts=(/boot /boot-fallback)
@@ -47,7 +44,7 @@ case "$switch_target" in
     switch_copy_environment='COPY_IMPD_DB_ALLOW_UNMOUNTED=1 '
     switch_impd_dataset=fast/imp
     switch_runbook=docs/runbooks/home-server.md
-    switch_held_runbook=docs/runbooks/home-server.md#read-a-held-or-failed-switch
+    switch_failure_runbook=docs/runbooks/home-server.md#read-a-failed-switch
     ;;
   *)
     echo "switch-target: SWITCH_TARGET must be geoffcloud or geoffcloud-home, not '$switch_target'" >&2

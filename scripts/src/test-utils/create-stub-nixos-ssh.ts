@@ -25,8 +25,6 @@ interface NixosSshAnswers {
   readonly access?: RemoteAnswer;
   readonly readCurrent?: RemoteAnswer;
   readonly listFailedUnits?: RemoteAnswer;
-  readonly readRunningManifest?: RemoteAnswer;
-  readonly readNewManifest?: RemoteAnswer;
   readonly listImps?: RemoteAnswer;
   readonly readImpPages?: RemoteAnswer;
   readonly stopImps?: readonly string[];
@@ -132,8 +130,6 @@ function buildAnswers(
     ...buildCommandAnswers(calls.access, [given.access]),
     ...buildCommandAnswers(calls.readCurrent, [given.readCurrent]),
     ...buildCommandAnswers(calls.listFailedUnits, [given.listFailedUnits]),
-    ...buildCommandAnswers(calls.readRunningManifest, [given.readRunningManifest]),
-    ...buildCommandAnswers(calls.readNewManifest, [given.readNewManifest]),
     ...buildCommandAnswers(calls.listImps, [given.listImps]),
     ...buildCommandAnswers(calls.readImpPages, [given.readImpPages]),
     ...stopImps.flatMap((name) => buildCommandAnswers(calls.impStop(name), [{}])),
