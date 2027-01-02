@@ -42,17 +42,14 @@ test('it records what arrives on stdin', async () => {
 
   const ssh = createStubNixosSsh(ctx.stubDirectory, {
     host: 'root@other.test',
-    answers: { readRunningManifest: { stdout: 'manifest\n' } },
+    answers: { access: { stdout: 'answered\n' } },
   });
 
-  await writeFile(
-    ctx.script,
-    "echo script | ssh -o BatchMode=yes root@other.test 'bash -s -- /run/current-system'\n",
-  );
+  await writeFile(ctx.script, 'echo script | ssh -o BatchMode=yes root@other.test true\n');
 
   const result = await runBashScript(ctx);
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: 'manifest\n', stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'answered\n', stderr: '' });
   expect(ssh.readCalls().map((call) => call.stdin)).toStrictEqual(['script\n']);
 });
 

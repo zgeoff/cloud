@@ -124,11 +124,11 @@ the host. stickybeak has no backup, because it can deploy its previews again. Se
 
 Choose versions for later deployment with [release pins](deployment/release-pins.md). Pulumi changes
 edge, tailnet, cluster and impd resources and keeps stack state in R2. The release job takes the
-production lock and applies merged changes. It holds a change to the tailnet policy for the owner.
-Before you delete or replace the Kubernetes provider or a namespace, read
-[the plan guard](deployment/pulumi-applies.md#the-plan-guard), because the release holds some of
-these changes and fails on others. A host switch activates the new build without checking that the
-cluster can talk to it. Use [the deployed stack revision](deployment/pulumi-applies.md) and
+production lock and applies merged changes with no stop for approval. Before you delete or replace
+the Kubernetes provider or a namespace, read
+[what fails the preview](deployment/pulumi-applies.md#what-fails-the-preview). A host switch
+activates the new build without checking that the cluster can talk to it. Use
+[the deployed stack revision](deployment/pulumi-applies.md) and
 [the deployed host revision](deployment/host-switches.md) to identify the last recorded deployments.
 Nixie's rollout waits for impd to have its [sandbox images](deployment/guest-images.md), so the
 existing pod can keep serving if the image import fails.

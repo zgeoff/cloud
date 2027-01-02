@@ -4,7 +4,7 @@ name: Host
 # app's deploy. A push that changes no input of either host only runs decide.
 #
 # decide compares the pushed commit with the deployed/host and deployed/home tags, so while a check
-# fails or a switch holds, each later push tries again. The daily run and a dispatch only run the
+# or a switch fails, each later push tries again. The daily run and a dispatch only run the
 # checks. A dispatch runs the branch's own copy of this file.
 on:
   push:
@@ -153,8 +153,8 @@ jobs:
   # can reach either server as root: their environment, host-switch, gives their OIDC tokens a
   # subject no other job matches, and their tailnet tag alone may ssh to a server. It runs
   # only bash, git, ssh and the pinned Nix image, with no Bun and no package install, so no code
-  # fetched at run time shares its reach. docs/runbooks/prod-apply.md covers a held, failed or
-  # skipped switch.
+  # fetched at run time shares its reach. docs/runbooks/prod-apply.md covers a failed or skipped
+  # switch.
   switch-host:
     needs: [decide, nixos-checks]
     if: >-

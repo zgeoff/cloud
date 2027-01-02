@@ -1,9 +1,8 @@
 # Observe geoff.cloud
 
 Start with when the alert fired and the path the check tested. Confirm the failure from another
-location before restarting a service. Get the owner's approval before changing the backup channel's
-webhook or revoking a Grafana service account token. See
-[Health and alerts](../architecture/operations/health-and-alerts.md).
+location before restarting a service. Ask the owner before you revoke a webhook or a Grafana service
+account token. See [Health and alerts](../architecture/operations/health-and-alerts.md).
 
 ## Check alerts, metrics and logs in Grafana
 
@@ -58,11 +57,12 @@ Prometheus. Expect the counter to rise again once Alloy can read the logs. See
 Grafana posts owner alerts that still fire after 30 minutes, and `AlertUnclaimed`, to one Discord
 channel. See [Where alerts go](../architecture/operations/health-and-alerts.md#where-alerts-go).
 
-1. Get the owner's approval for the new webhook. Keep the old webhook active until step 3.
+1. Make the new webhook in Discord. Keep the old webhook active until step 3.
 2. Update the `alert-backup-webhook` item in `cloud-deploy`, then follow
    [Apply by hand](./prod-apply.md#apply-by-hand). Expect a change to Grafana's backup contact point
    only.
-3. Revoke the old webhook with the owner's approval after the next backup post arrives.
+3. After the next backup post arrives, ask the owner: "May I revoke the old alert webhook? It can't
+   be restored." Then revoke it.
 
 ## Rotate or recover Grafana's MCP token
 
@@ -80,8 +80,8 @@ Grafana drops the old account's tokens.
    Deployments of the two MCP servers as the only changes.
 2. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service account in the
    service accounts list.
-3. Add a token to the `mcp-viewer` service account, with no expiry or the expiry the owner approves.
-   Copy the key when Grafana shows it, because Grafana shows it once.
+3. Add a token to the `mcp-viewer` service account, with no expiry. Copy the key when Grafana shows
+   it, because Grafana shows it once.
 4. Store the key in the `credential` field of the `grafana-mcp` item in the `cloud-deploy` vault,
    and keep the item's other fields. Pipe the key on standard input so it never reaches a command
    line.
@@ -92,7 +92,8 @@ Grafana drops the old account's tokens.
    revision.
 6. On home-pc, run a Grafana query from an agent that
    [connects to the server](#connect-an-agent-to-grafanas-mcp-server). Expect it to succeed. Then
-   delete the old token from the service account.
+   ask the owner: "May I delete the old `mcp-viewer` token? It can't be restored." Delete it from
+   the service account.
 
 ## Connect an agent to Grafana's MCP server
 
@@ -113,7 +114,7 @@ The host admits home-pc alone to the server's port.
 
 boxxy's bug builds read Grafana through the `grafana-mcp-agents` server, which asks for the token in
 `op://cloud-deploy/grafana-mcp-agents/credential`. impd on the home server holds a copy, and its
-broker adds the copy to each request. Get the owner's approval before you start.
+broker adds the copy to each request.
 [Prepare the home rotation](./home-server.md#rotate-a-home-secret) before changing the item.
 
 1. When the vault item is missing, make it before any preview or apply, because both read it:
@@ -155,8 +156,8 @@ when you rotate the token, and when the item or the token is lost.
 
 1. Sign in to Grafana over the tailnet as an admin. Expect the `stu-watch` service account in the
    service accounts list.
-2. Add a token to the `stu-watch` service account, with no expiry or the expiry the owner approves.
-   Copy the key when Grafana shows it, because Grafana shows it once.
+2. Add a token to the `stu-watch` service account, with no expiry. Copy the key when Grafana shows
+   it, because Grafana shows it once.
 3. Pipe the key from your clipboard into the `grafana-stu-watch` item in the `agents` vault, so the
    key never reaches a command line. Replace `pbpaste` with your clipboard tool, such as `wl-paste`.
    Edit the item when it exists, so the watcher keeps its old token until the new one lands. Create
@@ -185,4 +186,5 @@ when you rotate the token, and when the item or the token is lost.
 
    Expect the number of alerts, and exit status 0. The command exits non-zero on a failed read, an
    HTTP error or a reply that isn't an alert list. Check that the stu watcher's next pass reads
-   Grafana. Then delete the old token from the service account.
+   Grafana. Then ask the owner: "May I delete the old `stu-watch` token? It can't be restored."
+   Delete it from the service account.

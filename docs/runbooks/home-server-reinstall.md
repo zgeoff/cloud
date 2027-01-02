@@ -9,6 +9,11 @@ Before you format `rpool`, save the root-only files in `/var/lib/atc-daemon-secr
 them. Stop if you cannot recover the credentials. impd retains the tokens on `fast` but cannot
 return their values.
 
+Ask the owner while the server still runs, and start only after a yes. Unless the drives are new,
+ask: "May I destroy `rpool` on `geoffcloud-home`? The old system, and each file on it that I haven't
+saved, are lost." When step 9 will make `bulk`, also ask: "May I erase the hard drive `<drive_id>`
+on `geoffcloud-home`? Everything on it is lost."
+
 1. Start the server from a NixOS installer that has ZFS and your SSH key. Check the drives' serial
    numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
 2. In the shell of step 3 of
@@ -28,8 +33,8 @@ return their values.
 
    Expect `PTTYPE="gpt"` and a partition name, `fast-a` or `fast-b`, for each drive.
 
-4. Destroy `rpool` alone. **Never run disko's `destroy` mode**, because it wipes both drives, `fast`
-   included.
+4. Destroy `rpool` alone, and skip this step on new drives. **Never run disko's `destroy` mode**,
+   because it wipes both drives, `fast` included.
 
    ```bash
    zpool import -N -f rpool && zpool destroy rpool
@@ -56,7 +61,8 @@ return their values.
 9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
    without `fast`. Check first that the hard drive is the one you mean, because `create-pools`
    erases it. The command refuses a drive with a partition table, a filesystem or data in its first
-   1 MiB, but can't see data further in.
+   1 MiB, but can't see data further in. Run it only with the owner's yes to erase that drive, from
+   the question before step 1.
 
    ```bash
    create-pools
@@ -84,11 +90,12 @@ return their values.
 
 ## Recover lost credentials
 
-Use this only after losing the database or a credential file. Stop releases. Get the owner's
-approval before restoring a database or revoking a token. A restore discards later changes. Prefer
-the last good copy from before the switch and its matching secret files. Check which records
-survived with [the home inventory](./home-server.md#manage-home-impd). Keep every working token.
-Never remove one to change its grants.
+Use this only after losing the database or a credential file. Stop releases. Before you restore a
+database, ask the owner: "May I restore this database copy? What was written after it is lost."
+Before you revoke a token, ask: "May I revoke this token? It can't be restored." Prefer the last
+good copy from before the switch and its matching secret files. Check which records survived with
+[the home inventory](./home-server.md#manage-home-impd). Keep every working token. Never remove one
+to change its grants.
 
 If you cannot recover the database, first
 [restore Pulumi access](./home-server.md#give-pulumi-access) with a fresh item. Restore the
@@ -113,7 +120,7 @@ For static secrets use `--kind static --hosts <host>` and include `--upstream <u
 Check the new [issuer keys](./pepys.md#trust-an-imp-host).
 
 On the server, run only the commands for missing credentials. If a token record survived but you
-lost the file, get approval to revoke that specific token before making its replacement. Set
+lost the file, ask about that specific token, and revoke it before making its replacement. Set
 `grants` to the complete comma-separated list of secrets in the home daemon declaration. Check it
 against the inventory before continuing.
 

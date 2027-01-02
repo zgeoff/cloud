@@ -6,7 +6,6 @@ import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin
 import { createTempDir, writeTreeFiles } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
 import { buildMockSwitchCalls } from './src/test-utils/build-mock-switch-calls.ts';
-import { buildMockSystemManifest } from './src/test-utils/build-mock-system-manifest.ts';
 import { createStubLoopbackDocker } from './src/test-utils/create-stub-loopback-docker.ts';
 import { createStubLoopbackSsh } from './src/test-utils/create-stub-loopback-ssh.ts';
 import { createStubNixDocker } from './src/test-utils/create-stub-nix-docker.ts';
@@ -56,10 +55,8 @@ async function setupTest() {
       'check-imp-start.sh',
       'check-impd-artifacts.sh',
       'check-nixie-ready.sh',
-      'check-switch-sources.sh',
       'copy-impd-db.sh',
       'host/activate-system.sh',
-      'host/read-system-manifest.sh',
       'nix-image.sh',
       'print-geoffcloud-address.sh',
       'pull-image.sh',
@@ -3413,8 +3410,6 @@ test('it activates the revision under the lock with the held commit and leaves t
       activate: { commit, expected: recorded },
       readCurrent: { stdout: `${ctx.calls.built}\n` },
       listFailedUnits: {},
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest() },
     },
   });
 
@@ -3454,8 +3449,6 @@ test('it activates the revision under the lock with the held commit and leaves t
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
@@ -3505,8 +3498,6 @@ test('it hands the activation the textfile folder of the revision it builds, not
       activate: { commit, expected: recorded },
       readCurrent: { stdout: `${ctx.calls.built}\n` },
       listFailedUnits: {},
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest() },
     },
   });
 
@@ -3529,19 +3520,16 @@ test('it hands the activation the textfile folder of the revision it builds, not
   expect(activations).toStrictEqual([calls.activation(commit, recorded)]);
 });
 
-test('it holds a new system with another kernel, naming the kernel', async () => {
+test('it switches a revision that changes the disk layout and the kernel, unattended', async () => {
   const ctx = await setupTest();
+  const recorded = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
 
-  // the host runs the first commit, and the revision changes a file no check reads
-  const recorded = await ctx.commit({
-    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:3.4.0";\n',
-    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
-    'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${recorded}:refs/tags/deployed/host`]);
+
+  const commit = await ctx.commit({
+    'nixos/hosts/geoffcloud-ovh/disko.nix': '{ disko.devices = { }; }\n',
+    'nixos/modules/tank-cloud.nix': '{ boot.kernelParams = [ "quiet" ]; }\n',
   });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main', `${recorded}:refs/tags/deployed/host`]);
-
-  const commit = await ctx.commit({ 'nixos/marker': 'changed\n' });
 
   await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
 
@@ -3553,294 +3541,34 @@ test('it holds a new system with another kernel, naming the kernel', async () =>
 
   createStubNixosSsh(ctx.stubDirectory, {
     answers: {
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest().replace('6.18', '6.19') },
+      nixie: [{ stdout: '{"status":"ready"}\n' }],
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '0\n' }],
+      activate: { commit, expected: recorded },
+      readCurrent: { stdout: `${ctx.calls.built}\n` },
+      listFailedUnits: {},
     },
   });
 
   const result = await runBashScript({ ...ctx, args: ['--unattended', commit, recorded] });
 
-  expect(result).toStrictEqual({
-    exitCode: 3,
-    stdout: [
-      `== build ${commit.slice(0, 7)}`,
-      `built ${ctx.calls.built}`,
-      '== copy to root@100.64.0.7',
-      '',
-    ].join('\n'),
-    stderr: [
-      'held: the new system changes what decides boot or access (kernel); switch by hand',
-      '',
-    ].join('\n'),
-  });
+  expect(result).toMatchObject({ exitCode: 0, stderr: '' });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.inspectImage,
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
+    ...ctx.calls.checks,
+    ctx.calls.activation(commit, recorded),
+    ctx.calls.readCurrent,
+    ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
+    ...ctx.calls.checks,
   ]);
-
-  const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
-
-  expect(deployedHost).toBe(recorded);
 });
 
-test('it holds a new system whose nftables unit and fstab change, naming each once', async () => {
-  const ctx = await setupTest();
-
-  // the host runs the first commit, and the revision changes a file no check reads
-  const recorded = await ctx.commit({
-    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:3.4.0";\n',
-    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
-    'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
-  });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main', `${recorded}:refs/tags/deployed/host`]);
-
-  const commit = await ctx.commit({ 'nixos/marker': 'changed\n' });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
-
-  createStubNixDocker(ctx.stubDirectory, {
-    buildSaw: ctx.buildSaw,
-    build: { stdout: `${ctx.calls.built}\n` },
-    copy: {},
-  });
-
-  createStubNixosSsh(ctx.stubDirectory, {
-    answers: {
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: {
-        stdout: buildMockSystemManifest()
-          .replace('nftables.service 4444', 'nftables.service 5555')
-          .replace('fstab 5555', 'fstab 6666'),
-      },
-    },
-  });
-
-  const result = await runBashScript({ ...ctx, args: ['--unattended', commit, recorded] });
-
-  expect(result).toStrictEqual({
-    exitCode: 3,
-    stdout: [
-      `== build ${commit.slice(0, 7)}`,
-      `built ${ctx.calls.built}`,
-      '== copy to root@100.64.0.7',
-      '',
-    ].join('\n'),
-    stderr: [
-      'held: the new system changes what decides boot or access (file fstab,unit nftables.service); switch by hand',
-      '',
-    ].join('\n'),
-  });
-
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
-    ctx.calls.inspectImage,
-    ctx.calls.build,
-    ctx.calls.resolve,
-    ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
-  ]);
-
-  const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
-
-  expect(deployedHost).toBe(recorded);
-});
-
-test('it holds a new system that no longer starts tailscaled at boot, naming the link', async () => {
-  const ctx = await setupTest();
-
-  // the host runs the first commit, and the revision changes a file no check reads
-  const recorded = await ctx.commit({
-    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:3.4.0";\n',
-    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
-    'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
-  });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main', `${recorded}:refs/tags/deployed/host`]);
-
-  const commit = await ctx.commit({ 'nixos/marker': 'changed\n' });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
-
-  createStubNixDocker(ctx.stubDirectory, {
-    buildSaw: ctx.buildSaw,
-    build: { stdout: `${ctx.calls.built}\n` },
-    copy: {},
-  });
-
-  createStubNixosSsh(ctx.stubDirectory, {
-    answers: {
-      readRunningManifest: {
-        stdout: `${buildMockSystemManifest()}unit multi-user.target.wants/tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333\n`,
-      },
-      readNewManifest: { stdout: buildMockSystemManifest() },
-    },
-  });
-
-  const result = await runBashScript({ ...ctx, args: ['--unattended', commit, recorded] });
-
-  expect(result).toStrictEqual({
-    exitCode: 3,
-    stdout: [
-      `== build ${commit.slice(0, 7)}`,
-      `built ${ctx.calls.built}`,
-      '== copy to root@100.64.0.7',
-      '',
-    ].join('\n'),
-    stderr: [
-      'held: the new system changes what decides boot or access (unit multi-user.target.wants/tailscaled.service); switch by hand',
-      '',
-    ].join('\n'),
-  });
-
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
-    ctx.calls.inspectImage,
-    ctx.calls.build,
-    ctx.calls.resolve,
-    ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
-  ]);
-
-  const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
-
-  expect(deployedHost).toBe(recorded);
-});
-
-test('it holds when diff cannot compare the manifests', async () => {
-  const ctx = await setupTest();
-
-  // the host runs the first commit, and the revision changes a file no check reads
-  const recorded = await ctx.commit({
-    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:3.4.0";\n',
-    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
-    'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
-  });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main', `${recorded}:refs/tags/deployed/host`]);
-
-  const commit = await ctx.commit({ 'nixos/marker': 'changed\n' });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
-
-  createStubNixDocker(ctx.stubDirectory, {
-    buildSaw: ctx.buildSaw,
-    build: { stdout: `${ctx.calls.built}\n` },
-    copy: {},
-  });
-
-  createStubNixosSsh(ctx.stubDirectory, {
-    answers: {
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest() },
-    },
-  });
-
-  // GNU diff exits 2 after "diff: <file>: <strerror>" on a failing read, which no real file gives
-  await writeFile(
-    join(ctx.stubDirectory, 'diff'),
-    '#!/bin/bash\necho "diff: $1: Input/output error" >&2\nexit 2\n',
-    { mode: 0o755 },
-  );
-
-  const result = await runBashScript({ ...ctx, args: ['--unattended', commit, recorded] });
-
-  const temp = RegExp.escape(ctx.tempDirectory);
-
-  const snapshot = new RegExp(`${temp}/tmp/tmp\\.[A-Za-z0-9]+`, 'u');
-
-  expect({
-    ...result,
-    stderr: result.stderr.replace(snapshot, 'SNAPSHOT'),
-  }).toStrictEqual({
-    exitCode: 3,
-    stdout: [
-      `== build ${commit.slice(0, 7)}`,
-      `built ${ctx.calls.built}`,
-      '== copy to root@100.64.0.7',
-      '',
-    ].join('\n'),
-    stderr:
-      'held: diff: SNAPSHOT.running: Input/output error\ndiff could not compare the manifests (exit 2)\n',
-  });
-
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
-    ctx.calls.inspectImage,
-    ctx.calls.build,
-    ctx.calls.resolve,
-    ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
-  ]);
-
-  const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
-
-  expect(deployedHost).toBe(recorded);
-});
-
-test("it holds when the system's manifest cannot be read", async () => {
-  const ctx = await setupTest();
-
-  // the host runs the first commit, and the revision changes a file no check reads
-  const recorded = await ctx.commit({
-    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:3.4.0";\n',
-    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
-    'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
-  });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main', `${recorded}:refs/tags/deployed/host`]);
-
-  const commit = await ctx.commit({ 'nixos/marker': 'changed\n' });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
-
-  createStubNixDocker(ctx.stubDirectory, {
-    buildSaw: ctx.buildSaw,
-    build: { stdout: `${ctx.calls.built}\n` },
-    copy: {},
-  });
-
-  createStubNixosSsh(ctx.stubDirectory, {
-    answers: {
-      readRunningManifest: {
-        exitCode: 1,
-        stderr: "read-system-manifest: no NixOS system at '/run/current-system'\n",
-      },
-    },
-  });
-
-  const result = await runBashScript({ ...ctx, args: ['--unattended', commit, recorded] });
-
-  expect(result).toStrictEqual({
-    exitCode: 3,
-    stdout: [
-      `== build ${commit.slice(0, 7)}`,
-      `built ${ctx.calls.built}`,
-      '== copy to root@100.64.0.7',
-      '',
-    ].join('\n'),
-    stderr: ["held: read-system-manifest: no NixOS system at '/run/current-system'", ''].join('\n'),
-  });
-
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
-    ctx.calls.inspectImage,
-    ctx.calls.build,
-    ctx.calls.resolve,
-    ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-  ]);
-
-  const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
-
-  expect(deployedHost).toBe(recorded);
-});
-
-test("it copies impd's database after the holds when an unattended revision moves the imp pin", async () => {
+test("it copies impd's database before it activates an unattended revision that moves the imp pin", async () => {
   const ctx = await setupTest();
   const recorded = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
 
@@ -3871,8 +3599,6 @@ test("it copies impd's database after the holds when an unattended revision move
       activate: { commit, expected: recorded, copy: '/root/imp-db-backups/pre' },
       readCurrent: { stdout: `${ctx.calls.built}\n` },
       listFailedUnits: {},
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest() },
     },
   });
 
@@ -3906,8 +3632,6 @@ test("it copies impd's database after the holds when an unattended revision move
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
     ...ctx.calls.checks,
     ctx.calls.copyDatabase(commit),
     ctx.calls.activation(commit, recorded, '/root/imp-db-backups/pre'),
@@ -3918,7 +3642,7 @@ test("it copies impd's database after the holds when an unattended revision move
   ]);
 });
 
-test('it holds an unattended revision that moves the imp pin, copying nothing, when a check fails before the switch', async () => {
+test('it fails an unattended revision that moves the imp pin, copying nothing, when a check fails before the switch', async () => {
   const ctx = await setupTest();
   const recorded = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
 
@@ -3946,18 +3670,16 @@ test('it holds an unattended revision that moves the imp pin, copying nothing, w
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
       pool: [{ stdout: '0\n' }],
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest() },
     },
   });
 
   const result = await runBashScript({ ...ctx, args: ['--unattended', commit, recorded] });
 
   expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
-    exitCode: 3,
+    exitCode: 1,
     stderr: [
       'nixie is not ready after 30 tries: nixie v2 did not report ready',
-      'held: the switch moves imp, and the checks failed before it, so a failed switch would not roll back; the next push tries again',
+      'the switch moves imp, and the checks failed before it, so a failed switch would not roll back and nothing switched; fix the failed check above (docs/runbooks/host-switches.md), and the next push tries again',
       '',
     ].join('\n'),
   });
@@ -3967,8 +3689,6 @@ test('it holds an unattended revision that moves the imp pin, copying nothing, w
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
     ...ctx.calls.checks,
   ]);
 });
@@ -4010,8 +3730,6 @@ test("it fails with the host's status, and rolls nothing back, when the host ref
         exitCode: 70,
         stderr: 'refused: the host rejected the switch\n',
       },
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest() },
     },
   });
 
@@ -4038,8 +3756,6 @@ test("it fails with the host's status, and rolls nothing back, when the host ref
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, recorded),
   ]);
@@ -4096,8 +3812,6 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
       readCurrent: { stdout: `${ctx.calls.built}\n` },
       listFailedUnits: {},
       rollBack: { commit },
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest() },
     },
   });
 
@@ -4145,8 +3859,6 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
@@ -4163,7 +3875,7 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
   expect(deployedHost).toBe(recorded);
 });
 
-test("it holds when the host's commit is no ancestor of the revision", async () => {
+test("it fails when the host's commit is no ancestor of the revision", async () => {
   const ctx = await setupTest();
 
   // the host runs the first commit, and the revision changes a file no check reads
@@ -4188,10 +3900,10 @@ test("it holds when the host's commit is no ancestor of the revision", async () 
   const result = await runBashScript({ ...ctx, args: ['--unattended', commit, off] });
 
   expect(result).toStrictEqual({
-    exitCode: 3,
+    exitCode: 1,
     stdout: '',
     stderr: [
-      `held: deployed/host at ${off} is not an ancestor of ${commit}, so the switch cannot say what the host runs`,
+      `deployed/host at ${off} is not an ancestor of ${commit}, so the switch cannot say what the host runs; move the tag to the commit the host runs (docs/runbooks/host-switches.md)`,
       '',
     ].join('\n'),
   });
@@ -4272,8 +3984,6 @@ test('it builds the revision it is given while the checkout stays on another bra
       activate: { commit, expected: recorded },
       readCurrent: { stdout: `${ctx.calls.built}\n` },
       listFailedUnits: {},
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest() },
     },
   });
 
@@ -4305,8 +4015,6 @@ test('it builds the revision it is given while the checkout stays on another bra
     ctx.calls.build,
     ctx.calls.resolve,
     ctx.calls.copy,
-    ctx.calls.readRunningManifest,
-    ctx.calls.readNewManifest,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
@@ -4695,8 +4403,6 @@ test('it switches the home server unattended, and leaves its tag to the job', as
       pool: [{ stdout: '18432\n18432\n' }],
       atcDaemon: [{ stdout: 'active\n1\n' }],
       impdAnswers: [{}],
-      readRunningManifest: { stdout: buildMockSystemManifest() },
-      readNewManifest: { stdout: buildMockSystemManifest() },
       activate: { commit, expected: recorded },
       readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
       listFailedUnits: {},

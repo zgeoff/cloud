@@ -1,6 +1,6 @@
 # How far the prod apply lags behind main, as a node-exporter textfile metric (prod-behind-main.sh),
-# which the Grafana rule ProdBehindMain reads. It replaces the Discord post that a held `Main` run
-# made, so a held or failed apply that nobody answers still reaches an agent.
+# which the Grafana rule ProdBehindMain reads. An apply that fails, or that never runs, reaches an
+# agent through that rule.
 {
   config,
   lib,

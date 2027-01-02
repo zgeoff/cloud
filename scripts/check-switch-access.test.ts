@@ -64,7 +64,7 @@ test('it reaches the host that GEOFFCLOUD_HOST names', async () => {
   ]);
 });
 
-test("it holds and names the owner's set-up when ssh is refused", async () => {
+test('it fails and names the identity set-up when ssh is refused', async () => {
   const ctx = setupTest();
 
   // the line OpenSSH's sshconnect2.c prints for a refused key, not run against a real sshd
@@ -78,10 +78,10 @@ test("it holds and names the owner's set-up when ssh is refused", async () => {
   const result = await runBashScript(ctx);
 
   expect(result).toStrictEqual({
-    exitCode: 3,
+    exitCode: 1,
     stdout: '',
     stderr:
-      'held: the job cannot ssh to root@100.69.47.33 (exit 255; ssh said: root@100.69.47.33: Permission denied (publickey).). Finish the host-switch identity set-up in docs/runbooks/prod-apply.md#set-up-the-host-switch-identity, then rerun the job.\n',
+      'the job cannot ssh to root@100.69.47.33 (exit 255; ssh said: root@100.69.47.33: Permission denied (publickey).). Finish the host-switch identity set-up in docs/runbooks/prod-apply.md#set-up-the-host-switch-identity, then rerun the job.\n',
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
@@ -131,7 +131,7 @@ test('it reaches the home server under GEOFFCLOUD_HOME_HOST', async () => {
   expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 });
 
-test('it fails the switch, not holds it, when the home server is unreachable', async () => {
+test('it fails and says to check the home server is on when it is unreachable', async () => {
   const ctx = setupTest();
 
   createStubNixosSsh(ctx.stubDirectory, {
@@ -150,6 +150,6 @@ test('it fails the switch, not holds it, when the home server is unreachable', a
     exitCode: 1,
     stdout: '',
     stderr:
-      'the job cannot ssh to root@100.77.108.100 (exit 255; ssh said: ssh: connect to host 100.77.108.100 port 22: Connection timed out). Check that the server is on and in the tailnet, and its set-up in docs/runbooks/home-server.md#let-the-main-run-switch-it, then rerun the job.\n',
+      'the job cannot ssh to root@100.77.108.100 (exit 255; ssh said: ssh: connect to host 100.77.108.100 port 22: Connection timed out). Check that the server is on and in the tailnet, and its set-up in docs/runbooks/home-server.md#let-the-host-run-switch-it, then rerun the job.\n',
   });
 });

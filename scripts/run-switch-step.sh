@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Runs one step of a switch job and reports how it ended. The step's output is the command's own.
-# When the command exits 0 the script exits 0 and writes nothing. When it exits 3, the status of a
-# held switch (switch-geoffcloud.sh --unattended, check-switch-access.sh), it writes outcome=held to
-# $GITHUB_OUTPUT, and any other non-zero status writes outcome=failed. In both cases it adds a line
-# to $GITHUB_STEP_SUMMARY that names the runbook section to follow, and exits with the command's
-# status, so the job fails.
+# When the command exits 0 the script exits 0 and writes nothing. Any other status writes
+# outcome=failed to $GITHUB_OUTPUT and adds a line to $GITHUB_STEP_SUMMARY that names the runbook
+# section to follow, and the script exits with the command's status, so the job fails.
 #
 #   bash scripts/run-switch-step.sh <command> [<argument>…]
 #
@@ -27,20 +25,11 @@ if [ "$status" = 0 ]; then
   exit 0
 fi
 
-if [ "$status" = 3 ]; then
-  outcome=held
-  line="The host switch is held, so the host stays on its last commit. Switch it by hand: $switch_held_runbook."
-  if [ "$switch_target" = geoffcloud-home ]; then
-    line="The home server's switch is held, so the server stays on its last commit. Switch it by hand: $switch_held_runbook."
-  fi
-else
-  outcome=failed
-  line="The host switch failed (exit $status). Read the step's log: $switch_held_runbook."
-  if [ "$switch_target" = geoffcloud-home ]; then
-    line="The home server's switch failed (exit $status). Read the step's log: $switch_held_runbook."
-  fi
+line="The host switch failed (exit $status). Read the step's log: $switch_failure_runbook."
+if [ "$switch_target" = geoffcloud-home ]; then
+  line="The home server's switch failed (exit $status). Read the step's log: $switch_failure_runbook."
 fi
-echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+echo "outcome=failed" >> "$GITHUB_OUTPUT"
 echo "::error::$line"
 echo "$line" >> "$GITHUB_STEP_SUMMARY"
 exit "$status"

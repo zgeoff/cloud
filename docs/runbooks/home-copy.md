@@ -53,9 +53,8 @@ home server, because Tailscale SSH answers on port 22 and ignores the key.
    itself. Never take the key from `ssh-keyscan`, because it prints the key of whatever server
    answers. Set `receiver.hostPublicKey` in
    [the sender's configuration](../../nixos/hosts/geoffcloud-ovh/home-copy.nix) to that key.
-5. Merge the change, and [switch the home server by hand](./home-server.md#switch-by-hand), because
-   the `Host` run holds a change to root's SSH keys. When you changed `receiver.hostPublicKey`, wait
-   for the `Host` run to switch `geoffcloud-ovh` too.
+5. Merge the change, and wait for the `Host` run to switch the home server. When you changed
+   `receiver.hostPublicKey`, expect it to switch `geoffcloud-ovh` too.
 6. On `geoffcloud-ovh`, put the new key in place of the old one.
 
    ```bash
@@ -130,8 +129,9 @@ data, and the cluster writes into the rest of the reservation.
    `journalctl -b -u grow-cluster-storage` and fix what stopped it. Then run
    `systemctl restart grow-cluster-storage`. Expect `refreservation` to be `none`.
 3. If `usedbysnapshots` isn't zero, list the snapshots with
-   `zfs list -t snapshot tank/cloud/rancher`. The run removes its own `home-copy-*` snapshots. Get
-   the owner's approval before you destroy any other.
+   `zfs list -t snapshot tank/cloud/rancher`. The run removes its own `home-copy-*` snapshots.
+   Before you destroy any other, ask the owner: "May I destroy snapshot `<snapshot>`? What only it
+   holds is lost." Destroy it only after a yes.
 4. If the volume's own data fills the reservation, run `fstrim -v /var/lib/rancher` to return the
    blocks of deleted files. If that frees too little,
    [grow the volume](./tank-cloud.md#grow-the-rancher-zvol).

@@ -1,10 +1,10 @@
 # Host switches
 
-The `Host` workflow switches the NixOS host when a merged commit touches a host input, and the owner
-switches it by hand with `bun run ops:switch-host` when the workflow's switch holds. Both build the
-commit and activate that exact build. The host and the cluster can ship changes separately, and a
-switch doesn't compare their releases. Either one moves `deployed/host` to the commit after it
-verifies the running build and its dependencies. See
+The `Host` workflow switches the NixOS host when a merged commit touches a host input, and an
+operator switches it by hand with `bun run ops:switch-host` to recover a failed switch or roll it
+back. Both build the commit and activate that exact build. The host and the cluster can ship changes
+separately, and a switch doesn't compare their releases. Either one moves `deployed/host` to the
+commit after it verifies the running build and its dependencies. See
 [the unattended switch](#the-unattended-switch).
 
 After the host, the workflow switches [the home server](#the-home-server) the same way. That section
@@ -106,7 +106,7 @@ nothing has changed, so the command rolls nothing back.
 
 ## The deployed host tag
 
-After the checks pass, the owner's command moves `deployed/host` on `origin`. After an unattended
+After the checks pass, the operator's command moves `deployed/host` on `origin`. After an unattended
 switch, the `switch-host` job moves it, as [The tag](#the-tag) says. A failed switch leaves the tag
 where it was. A failed tag push leaves the host on the new build while the tag still points to the
 previous commit, so check the running system before using the tag to diagnose a failed switch. The
@@ -134,9 +134,9 @@ flowchart TD
     Decide -->|Yes| Test{"NixOS checks pass?"}
     Test -->|No| Red["Fail the run, switch nothing"]
     Test -->|Yes| Build["Build and copy"]
-    Build --> Hold{"Boot, access or disk change, or impd upgrade on a failing host?"}
-    Hold -->|Yes| Held["Hold and fail the run"]
-    Hold -->|No| Lock["Activate under the host lock"]
+    Build --> Imp{"impd upgrade on a failing host?"}
+    Imp -->|Yes| Stopped["Fail the run, switch nothing"]
+    Imp -->|No| Lock["Activate under the host lock"]
     Lock --> Checks{"Checks pass?"}
     Checks -->|No| Back["Roll back and fail the run"]
     Checks -->|Yes| Tag["Move deployed/host"]
@@ -154,37 +154,24 @@ A commit that touches a host input needs a switch. The host inputs are the paths
 `scripts/host-inputs.txt`: the flake, the files it reads outside `nixos/`, and the files the drift
 check copies. A test fails when the flake reads a path that the list lacks. The job compares the
 commit the run tested with the commit that `deployed/host` holds. It does nothing when the tag
-already holds the commit. It fails when the tag is no ancestor of the commit, because the owner must
-say what the host runs. A held or failed switch fails the job, and each later push tries again,
-whatever it changed.
+already holds the commit. It fails when the tag is no ancestor of the commit, because it cannot say
+what the host runs. A failed switch fails the job, and each later push tries again, whatever it
+changed.
 
-### What holds a switch
+### What stops a switch
 
-The unattended switch holds only what no agent can put right: lost data, or a host that no agent can
-reach. Everything else goes ahead, and the rollback undoes a switch that breaks the host. A held
-switch exits with status 3 and prints why. It leaves the system profile untouched, so the host keeps
-running its current system. The job fails.
+The unattended switch waits for nobody. It switches the host to the merged commit, a change to the
+disk layout, the boot or the access to the host included, because any approval happens on the pull
+request. The rollback undoes a switch that fails the checks. The provider takes no disk snapshot, so
+nothing undoes a wrong disk layout. A host that no longer boots, or that nothing can reach over the
+network, comes back from the boot menu in its remote console.
 
-`deployed/host` stays behind, so each later push runs the checks again over every commit from the
-tag to its own revision. When those commits cause the hold, such as with a new disk layout or a new
-kernel, every later push holds until the owner switches the host by hand. A hold on the host's
-state, such as no SSH access, clears on the first push after the owner fixes that state. The switch
-holds when:
+A switch that moves the imp pin fails before it changes anything when the host already fails a
+health check, because without a rollback a newer impd's migration would stay. The next push tries
+again. An imp upgrade on a healthy host goes ahead, because the switch copies impd's database first
+and [a rollback](#the-checks-and-the-rollback) can put that copy back.
 
-- the commits since the host's commit touch the disk layout or the ZFS datasets, which the owner
-  approves first;
-- the new system differs from the running one in kernel, initrd, kernel parameters, boot loader
-  installer, mount table or mount units, any of which can stop the host booting;
-- the new system changes the sshd configuration, the Tailscale settings or the nftables rules, any
-  of which can cut off access to the host. The switch compares a hash of each such file and unit on
-  both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one;
-- the switch moves the imp pin and the host already fails a health check. Without a rollback, a
-  newer impd's migration would stay.
-
-An imp upgrade on a healthy host goes ahead, because the switch copies impd's database first and
-[a rollback](#the-checks-and-the-rollback) can put that copy back.
-
-The switch neither holds nor warns on a release mismatch, a k3s restart or a huge page pool change.
+The switch neither stops nor warns on a release mismatch, a k3s restart or a huge page pool change.
 When one of them leaves nixie not ready or the pool short, the checks after the switch fail, and the
 rollback runs if those checks passed before the switch. A gateway of another atc major fails no
 check, so nothing rolls back.
@@ -212,7 +199,7 @@ switch leases the tag the same way, on the value it read before its build. When 
 commit that `main` does not hold, the owner's switch refuses before its build, because a newer
 `switch-host` run may have moved the tag. Pull `main` and switch again. A runner lost between the
 activation and the push leaves the tag behind the running system. The next run's lock check refuses
-and fails the run, and the owner moves the tag by hand.
+and fails the run, and an operator moves the tag by hand.
 
 ## The home server
 
@@ -226,8 +213,8 @@ The server differs from geoffcloud in these ways:
 
 - Its tag is `deployed/home`, and its inputs are `scripts/home-inputs.txt`. With no `deployed/home`
   tag the job switches nothing and passes.
-- A change to its disk layout or pool script holds the switch. So do the boot, access and imp
-  upgrade cases in [What holds a switch](#what-holds-a-switch).
+- [What stops a switch](#what-stops-a-switch) applies to it too, and a change to its disk layout or
+  pool script goes ahead as merged.
 - It runs no k3s and no nixie. Its checks are impd's artifacts, the huge page pool, a throwaway imp
   on the `agent` image, and an `atc-daemon.service` that is active and listens on its port.
 - It has no host alert unit, so a failed switch shows only as a failed `Host` run.

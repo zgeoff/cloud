@@ -101,7 +101,6 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     dashboard: 'General / Node Exporter / Nodes / CPU',
     logQuery: `{job="journal", host="${alertHost}", unit="switch-geoffcloud.service"}`,
     clears: 'An activation passes.',
-    ownerIf: 'Recovering the switch needs the host rolled back, which waits on the owner.',
     runbook:
       '{{ if $labels.host }}docs/runbooks/home-server.md{{ else }}docs/runbooks/host-switches.md{{ end }}',
   }),
@@ -121,7 +120,7 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
       'a commit on main that changes a Pulumi input has waited {{ humanizeDuration $value }} for an apply',
     impact: 'Merged changes to prod have not reached it, whatever stopped the release job.',
     firstStep:
-      'Read the release job of the Main runs since deployed/prod: when a run held, ask the owner through the item; when one failed or was cancelled, fix it and run it again.',
+      'Read the release job of the Main runs since deployed/prod, fix what failed or cancelled it, and run it again.',
     dashboard: 'General / Node Exporter / Nodes / CPU',
     logQuery: prodLagLogQuery,
     clears: 'deployed/prod reaches the commit.',

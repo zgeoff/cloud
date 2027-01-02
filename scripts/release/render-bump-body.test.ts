@@ -24,7 +24,7 @@ test('it links an atc tag with its at signs encoded and gives a major release as
       labels: ['update:major', 'needs-review'],
     }),
   ).toBe(
-    "Bumps atc to [5.0.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%405.0.0). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the agent image (`images/agent/Dockerfile`) | 4.2.0 | 5.0.0 |\n| the host's atc daemon (`nixos/packages/atc.nix`) | 4.2.0 | 5.0.0 |\n| the atc-gateway images (`images/atc-gateway/versions.env`) | 4.2.0 | 5.0.0 |\n\nIt waits for a review, because:\n\n- it is a major release.\n\nAfter the merge: Rebuild the agent image (`docs/runbooks/agent-image.md`). The `Main` workflow publishes the gateway images and opens the pull request that pins their digests, which the `release` job of the `Main` workflow applies once it merges (`docs/runbooks/prod-apply.md`). Then switch the host (`docs/runbooks/host-switches.md`). Nothing checks that the deployed gateway runs the same atc major as the daemon pin.\n",
+    "Bumps atc to [5.0.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%405.0.0). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the agent image (`images/agent/Dockerfile`) | 4.2.0 | 5.0.0 |\n| the host's atc daemon (`nixos/packages/atc.nix`) | 4.2.0 | 5.0.0 |\n| the atc-gateway images (`images/atc-gateway/versions.env`) | 4.2.0 | 5.0.0 |\n\nIt waits for a review, because:\n\n- it is a major release.\n\nAfter the merge: Rebuild the agent image (`docs/runbooks/agent-image.md`). The `Main` workflow publishes the gateway images and opens the pull request that pins their digests, which the `release` job of the `Main` workflow applies once it merges (`docs/runbooks/prod-apply.md`). The `Host` run switches the host to the new atc daemon when this merges (`docs/runbooks/host-switches.md`). For an atc major release, pick a cutover window before you merge (`docs/runbooks/atc-gateway.md`). Nothing checks that the deployed gateway runs the same atc major as the daemon pin.\n",
   );
 });
 
@@ -37,7 +37,7 @@ test('it gives a minor release of a 0.x dependency as the reason', () => {
       labels: ['update:minor', 'needs-review'],
     }),
   ).toBe(
-    'Bumps nixie to [0.8.0](https://github.com/zgeoff/nixie/releases/tag/v0.8.0). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie v2 images and Pulumi kit | 0.7.2 | 0.8.0 |\n\nIt waits for a review, because:\n\n- it is a minor release of a 0.x dependency, which may break.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). The deployment checks nixie with its doctor.\n',
+    'Bumps nixie to [0.8.0](https://github.com/zgeoff/nixie/releases/tag/v0.8.0). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie v2 images and Pulumi kit | 0.7.2 | 0.8.0 |\n\nIt waits for a review, because:\n\n- it is a minor release of a 0.x dependency, which may break.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main. The deployment checks nixie with its doctor.\n',
   );
 });
 
@@ -50,7 +50,7 @@ test('it merges a bump with changed sandbox images on its own and explains the i
       labels: ['update:patch', 'sandbox-images-changed', 'auto-merge'],
     }),
   ).toBe(
-    "Bumps nixie to [0.7.3](https://github.com/zgeoff/nixie/releases/tag/v0.7.3). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie v2 images and Pulumi kit | 0.7.2 | 0.7.3 |\n\nIt merges on its own once every check on its head passes. A change to `nixos/` gets its NixOS checks on `main`, which the host switch waits for.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). The deployment checks nixie with its doctor.\n\nThe release changes nixie's sandbox images. Pulumi waits for the image job to prepare them before rollout.\n",
+    "Bumps nixie to [0.7.3](https://github.com/zgeoff/nixie/releases/tag/v0.7.3). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie v2 images and Pulumi kit | 0.7.2 | 0.7.3 |\n\nIt merges on its own once every check on its head passes. A change to `nixos/` gets its NixOS checks on `main`, which the host switch waits for.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main. The deployment checks nixie with its doctor.\n\nThe release changes nixie's sandbox images. Pulumi waits for the image job to prepare them before rollout.\n",
   );
 });
 

@@ -35,8 +35,8 @@ git merge-base --is-ancestor "$revision" origin/main || {
   exit 1
 }
 deployed="$(git rev-parse --verify 'deployed/prod^{commit}')"
-# a revision the tag already holds needs nothing; a tag off the revision's history needs a person,
-# because only a person can say which revision is live
+# a revision the tag already holds needs nothing; a tag off the revision's history fails the run,
+# because nothing here can say which revision is live
 if [ "$(git rev-parse --verify "$revision^{commit}")" = "$deployed" ]; then
   # a rerun of the run that moved the tag here finds it at its own revision. The doctor checks the
   # release again, because a cancel after the tag moved can have cut the doctor off

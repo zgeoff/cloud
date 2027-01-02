@@ -65,7 +65,7 @@ export const hostRules: readonly WatchedRule[] = [
       'geoffcloud-ovh has run an older {{ $labels.part }} than the latest green main build for {{ humanizeDuration $value }}',
     impact: 'Fixes merged to main have not reached the host.',
     firstStep:
-      'Read the last switch-host run of the Host workflow. When it held the switch, ask the owner through the item to clear the hold; otherwise fix what failed it, as the host switch runbook says.',
+      'Read the last switch-host run of the Host workflow, and fix what failed it, as the host switch runbook says.',
     dashboard: 'General / Node Exporter / Nodes / CPU',
     logQuery: `{job="journal", host="${alertHost}", unit="host-build-lag.service"}`,
     clears: 'A switch brings the host to the latest green build.',

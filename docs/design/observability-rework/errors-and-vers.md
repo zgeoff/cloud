@@ -107,10 +107,10 @@ settings stay in 1Password, so any app can go back to them.
    to the cluster's Bugsink in the same pull request. The web build names its project `web` in its
    upload config, so that pull request reads the project slug from a build variable. The agent shows
    that a browser error from the deployed web app resolves to source in the cluster's Bugsink.
-4. **Stop vers's Axiom export and Discord posts** (vers, **owner**). Make a held infra apply fail
-   its run, as cloud's does, and show that a held run files a red-main item. Then remove vers's
-   Discord CI posts. Once each ported rule has shown it fires, remove the Axiom resources from
-   vers's infra program, and apply.
+4. **Stop vers's Axiom export and Discord posts** (vers, **owner**). Remove the hold on the infra
+   apply, as cloud did, so a merged change applies or its run fails and red-main files an item. Then
+   remove vers's Discord CI posts. Once each ported rule has shown it fires, remove the Axiom
+   resources from vers's infra program, and apply.
 
 Removing the Axiom resources from vers's `vers-infra` program deletes its three datasets, two
 tokens, notifier, seven monitors and dashboard on the next apply, with their history. The datasets

@@ -143,8 +143,6 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     access: ssh('true'),
     readCurrent: [...ssh('readlink'), '/run/current-system'],
     listFailedUnits: [...ssh('systemctl'), '--failed', '--no-legend', '--plain'],
-    readRunningManifest: ssh('bash -s -- /run/current-system'),
-    readNewManifest: ssh(`bash -s -- '${built}'`),
     listImps: ssh(
       "podman exec imp-host sh -c 'if impz list --help >/dev/null 2>&1; then impz list --builders; else impz ls --json --builders; fi'",
     ),

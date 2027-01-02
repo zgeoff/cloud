@@ -9,14 +9,14 @@ sessions would lose work. See
 
 ## Stage the build token
 
-1. If you lost the existing token's value or need to replace it, get the owner's approval to revoke
-   the token and remove any stale file. Revoking the token blocks builds that still use it. Use
-   `bun run ops:host -- 'podman exec imp-host impz tokens remove agent-image-build'` to revoke the
-   token. Remove any stale file. Check that both the token record and the file are gone before you
-   create a replacement.
-2. The token grants host-wide access. Have the owner stage it, or run this with the owner's approval
-   and root SSH access. Wait for impd and the host secrets mount. Confirm the token record and file
-   are absent.
+1. If you lost the existing token's value or need to replace it, first ask the owner: "May I revoke
+   the `agent-image-build` token? It can't be restored." Revoking the token blocks builds that still
+   use it. After a yes, revoke it with
+   `bun run ops:host -- 'podman exec imp-host impz tokens remove agent-image-build'`, and remove any
+   stale file. Check that both the token record and the file are gone before you create a
+   replacement.
+2. The token grants host-wide access. Run this with root SSH access. Wait for impd and the host
+   secrets mount. Confirm the token record and file are absent.
 
    ```sh
    bun run ops:host -- '
@@ -67,14 +67,13 @@ that version yourself.
    the list. Then [check the journal and image list](#the-hosts-build) for the failed commit. Check
    whether the image exists and passed its check. If `agent` points to that image, stop here.
 2. Deleting an image can break a target that boots it by name. If the image exists without a passing
-   check, confirm that no alias or target needs it. Get the owner's approval before running
+   check, confirm that no alias or target needs it. Then run
    `bun run ops:host -- 'podman exec imp-host impz images remove agent-<short-sha>'`. Expect the
    unchecked image to be gone. Keep a passing image pinned for promotion.
 3. If you find in the journal that imp-host was replaced and the next run will retry, wait for that
    run. For a recorded failure, fix the cause before you clear the record because clearing it can
    make the next run hit the same failure. Check that the failed commit is still the latest on
-   `main` that changed `images/agent/`. If it is, get the owner's approval to remove the failure
-   record and run the command below.
+   `main` that changed `images/agent/`. If it is, remove the failure record with the command below.
 
    ```sh
    bun run ops:host -- 'rm /var/lib/agent-image-build/failed/<full-sha>'
@@ -94,8 +93,7 @@ that version yourself.
    `bun run ops:host -- 'podman exec imp-host impz images alias agent agent-<good-sha>'`. Expect
    `agent` to point to the selected image. Spawn a fresh session on a target that follows `agent`
    and confirm its image with `impz list` on the host.
-3. Once you unpin the bad image, impd can evict it. If no target needs the image by name, get the
-   owner's approval to run
+3. Once you unpin the bad image, impd can evict it. If no target needs the image by name, run
    `bun run ops:host -- 'podman exec imp-host impz images unpin agent-<bad-sha>'`. Expect the bad
    image to be unpinned. If unpinning fails, keep the timer stopped.
 4. Keep the timer stopped until a fix under `images/agent/` merges because the timer can rebuild an
@@ -111,7 +109,7 @@ that version yourself.
    intend to restart. If atc can read session states, check the output for sessions mid-turn or for
    confirmation that none are mid-turn. Otherwise, treat session state as unknown.
 2. Check session state again immediately before restarting because sessions can start work after the
-   dry run. If sessions are still working or their state is unknown, wait or get the owner's
-   approval for the interruption. Run `atc daemon restart` from outside the sessions that daemon
-   hosts. Expect the replacement daemon to answer. Spawn a fresh session on `cloud` and confirm that
-   its imp uses the intended image.
+   dry run. If sessions are still working or their state is unknown, wait for their turns to end.
+   Run `atc daemon restart` from outside the sessions that daemon hosts. Expect the replacement
+   daemon to answer. Spawn a fresh session on `cloud` and confirm that its imp uses the intended
+   image.
