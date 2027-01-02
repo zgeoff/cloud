@@ -68,7 +68,6 @@ async function setupTest(program: 'cluster-provider-program' | 'port-forward-gua
 
   const planSchema = z.object({ steps: z.array(planStep) });
 
-  // a preview against a recorded state, for the server's kubeconfig
   const runPreviewOfState = (
     recorded: Readonly<Omit<Parameters<typeof buildMockClusterState>[0], 'project'>>,
     server: string,
