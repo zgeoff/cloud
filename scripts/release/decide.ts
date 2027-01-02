@@ -55,7 +55,10 @@ export function decide(input: DecideInput): Decision {
     findLabelHoldReason(input.pr) ??
     findFileHoldReason(input.pr, collectPinFiles(record)) ??
     findCheckHoldReason(input.pr) ??
-    findRequiredCheckHoldReason(input.pr);
+    findRequiredCheckHoldReason(input.pr) ??
+    (record.name === 'imp'
+      ? 'a maintainer must merge impz 9.0.0-rc.17 with the changes this repo needs for it'
+      : undefined);
 
   if (reason !== undefined) {
     return { action: 'hold', number: input.pr.number, reason };
