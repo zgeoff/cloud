@@ -73,15 +73,15 @@
     "sum": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2"
   },
   "files-image": {
-    "tag": "290528f0d7da486a4aa3849025f65b260f1be3ef",
-    "digest": "sha256:359ae6a25a3b0b5e39cef9f3c26f5bd35972f8bf3c40bb960a961bb069e060e9"
+    "tag": "28044fdc64ee3800bccb5e1a8cdb65a4b2b699e7",
+    "digest": "sha256:99138b356aca5d3b7eeeb3a239c2fc01a2799bbabd559c11f8be6d205366b740"
   },
   "pepys-image": {
-    "tag": "0.6.11-6940e7377f5e",
-    "digest": "sha256:06ff2b291e4722593de79124960a197bf83c949e3a6e83d0edc6117a1d493419"
+    "tag": "0.6.11-28044fdc64ee",
+    "digest": "sha256:c35cda541c7a2a63efc79a686724616b9a263be5977bca908718f0a8e372921e"
   },
   "boxxy-image": {
-    "tag": "d4e8731590c478d7f3f4152f43f86594aa027c58",
-    "digest": "sha256:a35a89ede7ac38dcf787e147b8e5d096ea28343d7d12b4e17629391bf74be0fa"
+    "tag": "28044fdc64ee3800bccb5e1a8cdb65a4b2b699e7",
+    "digest": "sha256:70ae91e23a8e24b3369f15b69191023074ace5c1b0ed6ee5bae454a6ca1b3861"
   }
 }
