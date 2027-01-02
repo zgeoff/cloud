@@ -114,9 +114,8 @@ When the server no longer starts, follow step 6 below to read the old system fro
    ssh -i /key root@51.161.199.147 'zpool import -f -N -o readonly=on rpool && mount -t zfs -o ro rpool/root /mnt'
    ```
 
-   Then run `umount /mnt && zpool export rpool` there. The script destroys `rpool` alone. Before you
-   run it, ask the owner: "May I destroy `rpool` on `geoffcloud-ovh`? The old system, and each file
-   on it that you haven't saved, are lost."
+   Then run `umount /mnt && zpool export rpool` there. The script destroys `rpool` alone, so first
+   ask the owner: "May I destroy `rpool` on `geoffcloud-ovh`? Unsaved files are lost."
 
    ```bash
    ssh -i /key root@51.161.199.147 bash -s < nixos/hosts/geoffcloud-ovh/destroy-rpool.sh

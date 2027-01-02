@@ -30,7 +30,7 @@ return their values.
 
 4. Destroy `rpool` alone, and skip this step on new drives. **Never run disko's `destroy` mode**,
    because it wipes both drives, `fast` included. First ask the owner: "May I destroy `rpool` on
-   `geoffcloud-home`? The old system, and each file on it that you haven't saved, are lost."
+   `geoffcloud-home`? The old system, and each file on it that I haven't saved, are lost."
 
    ```bash
    zpool import -N -f rpool && zpool destroy rpool

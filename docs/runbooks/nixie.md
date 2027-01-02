@@ -204,8 +204,9 @@ You lose everything nixie wrote after the backup, and items the owner forgot sin
 
    Expect `refused unconfirmed:` and exit code 2. Nothing has changed yet.
 
-5. This step replaces the live store. Run the command again with `--yes`. Expect a last line that
-   starts with `restored /data/nixie.db from /restore/nixie`.
+5. This step replaces the live store. Once the owner says yes to step 2's question, run the command
+   again with `--yes`. Expect a last line that starts with
+   `restored /data/nixie.db from /restore/nixie`.
 6. Delete the pod, then start nixie.
 
    ```bash
