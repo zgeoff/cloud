@@ -72,8 +72,8 @@ and only checks them each night and on a dispatch.
   check app, and merge them through `release-bump-merge.yml`. Never commit to `main` from a push
   run, so each pin is a reviewed change that CI runs on, and the `release` job applies what `main`
   holds.
-- Stop the `release` job and the host switches for nobody. Approval happens on the pull request, and
-  anything merged deploys, so a step of theirs either passes or fails.
+- Add no step that pauses the `release` job or a host switch for a person. Approval happens on the
+  pull request, and anything merged deploys, so each step of theirs passes or fails.
 - Move the `deployed/prod` tag in the `release` job with a token minted from the `zgeoff-cloud-deploy-tag`
   app (`DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY`, in the `release` environment),
   and use it for that step only. `GITHUB_TOKEN` cannot move a tag across a commit that changed

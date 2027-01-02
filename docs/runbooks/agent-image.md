@@ -9,9 +9,9 @@ sessions would lose work. See
 
 ## Stage the build token
 
-1. If you lost the existing token's value or need to replace it, revoke the token and remove any
-   stale file. First ask the owner: "May I revoke the `agent-image-build` token? It can't be
-   restored." Revoking the token blocks builds that still use it. Use
+1. If you lost the existing token's value or need to replace it, first ask the owner: "May I revoke
+   the `agent-image-build` token? It can't be restored." Then revoke the token and remove any stale
+   file. Revoking the token blocks builds that still use it. Use
    `bun run ops:host -- 'podman exec imp-host impz tokens remove agent-image-build'` to revoke the
    token. Remove any stale file. Check that both the token record and the file are gone before you
    create a replacement.

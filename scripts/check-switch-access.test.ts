@@ -150,6 +150,6 @@ test('it fails and says to check the home server is on when it is unreachable', 
     exitCode: 1,
     stdout: '',
     stderr:
-      'the job cannot ssh to root@100.77.108.100 (exit 255; ssh said: ssh: connect to host 100.77.108.100 port 22: Connection timed out). Check that the server is on and in the tailnet, and its set-up in docs/runbooks/home-server.md#let-the-main-run-switch-it, then rerun the job.\n',
+      'the job cannot ssh to root@100.77.108.100 (exit 255; ssh said: ssh: connect to host 100.77.108.100 port 22: Connection timed out). Check that the server is on and in the tailnet, and its set-up in docs/runbooks/home-server.md#let-the-host-run-switch-it, then rerun the job.\n',
   });
 });

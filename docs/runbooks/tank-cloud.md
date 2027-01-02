@@ -51,8 +51,9 @@ Run the host commands as root on `geoffcloud-ovh`. See
 
 1. On OVH, raise `services.clusterStorage.minimumSizeGiB` in
    [the host configuration](../../nixos/hosts/geoffcloud-ovh/cluster-storage.nix) to the new
-   **total** in GiB. The [host switch](../architecture/deployment/host-switches.md) grows the
-   mounted filesystem online. A lower minimum leaves the disk at its current size.
+   **total** in GiB. Get the owner's approval for that size on the pull request. The
+   [host switch](../architecture/deployment/host-switches.md) grows the mounted filesystem online. A
+   lower minimum leaves the disk at its current size.
 
 2. Check `journalctl -b -u grow-cluster-storage`,
    `zfs get volsize,reservation,refreservation tank/cloud/rancher` and `df -h /var/lib/rancher`.

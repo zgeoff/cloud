@@ -38,7 +38,7 @@ said="$(timeout 120 ssh -o BatchMode=yes "$host" true 2>&1)" || status=$?
 if [ "$status" != 0 ]; then
   said="$(tr -d '\r' <<< "$said")"
   if [ "$switch_target" = geoffcloud-home ]; then
-    echo "the job cannot ssh to $host (exit $status; ssh said: ${said:-nothing}). Check that the server is on and in the tailnet, and its set-up in docs/runbooks/home-server.md#let-the-main-run-switch-it, then rerun the job." >&2
+    echo "the job cannot ssh to $host (exit $status; ssh said: ${said:-nothing}). Check that the server is on and in the tailnet, and its set-up in docs/runbooks/home-server.md#let-the-host-run-switch-it, then rerun the job." >&2
     exit 1
   fi
   echo "the job cannot ssh to $host (exit $status; ssh said: ${said:-nothing}). Finish the host-switch identity set-up in docs/runbooks/prod-apply.md#set-up-the-host-switch-identity, then rerun the job." >&2

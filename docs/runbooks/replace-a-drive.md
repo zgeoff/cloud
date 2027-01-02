@@ -33,10 +33,10 @@ tested on this server.
    Expect both halves of the old drive `OFFLINE`, and both halves of the other drive `ONLINE`.
    **Stop here if a command failed or the other drive shows an error.**
 
-3. The drive holds the data and the ZFS key together. When it still answers, erase it. The erase
-   destroys everything on the drive you name, so first check that `<old_drive_id>` ends in the
-   serial number from step 1, and that its second and third partitions have the IDs that
-   `zpool status` now shows as `OFFLINE`. **Stop if either differs.**
+3. The drive holds the data and the ZFS key together. When it still answers, erase it once you have
+   checked it and asked the owner. The erase destroys everything on the drive you name, so first
+   check that `<old_drive_id>` ends in the serial number from step 1, and that its second and third
+   partitions have the IDs that `zpool status` now shows as `OFFLINE`. **Stop if either differs.**
 
    ```bash
    ls /dev/disk/by-id

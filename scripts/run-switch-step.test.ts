@@ -73,6 +73,24 @@ test('it marks a command that exits with a non-zero status as failed and keeps i
   expect(outputText).toBe('outcome=failed\n');
 });
 
+test('it marks a command that exits 3 as failed, like any other status', async () => {
+  const ctx = await setupTest();
+  const result = await runBashScript({ ...ctx, args: ['step', 'x', '3'] });
+
+  const line =
+    "The host switch failed (exit 3). Read the step's log: docs/runbooks/prod-apply.md#read-a-failed-or-skipped-switch.";
+
+  expect(result).toStrictEqual({
+    exitCode: 3,
+    stdout: `step printed x\n::error::${line}\n`,
+    stderr: 'step said x\n',
+  });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toBe('outcome=failed\n');
+});
+
 test('it fails with a usage error when it gets no command', async () => {
   const ctx = await setupTest();
   const result = await runBashScript({ ...ctx, args: [] });
