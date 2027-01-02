@@ -96,14 +96,16 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           tables = "CREATE TABLE imps (id TEXT PRIMARY KEY, disk_bytes INTEGER, disk_grow_pending INTEGER); CREATE TABLE file_holds (artifact_id TEXT NOT NULL, holder TEXT NOT NULL, label TEXT);"
           rows = "INSERT INTO imps VALUES ('kept', 1, 0), ('woken', 1, 0), ('booted', 1, 0); INSERT INTO file_holds VALUES ('slp-kept', 'imp:kept', 'sleep'), ('slp-woken', 'imp:woken', NULL);"
           machine.succeed(f"mount -t zfs tank/imp /mnt/imp && sqlite3 /mnt/imp/db/imp.sqlite \"{tables}{rows}\" && umount /mnt/imp")
+          newer_sum = machine.succeed("mount -t zfs tank/imp /mnt/imp && sha256sum < /mnt/imp/db/imp.sqlite && umount /mnt/imp")
           copy = "/tmp/impd-db-seed/pre-bbbb-20261224T093000"
           write_copy(copy, ["0001_init", "053_add_artifacts"], "older", "${image28.digestRef}")
           write_memories(f"{copy}/imp.sqlite", [("kept", "slp-kept", 1), ("woken", "slp-woken", 1), ("booted", "slp-booted", 1)])
+          copy_sum = machine.succeed(f"sha256sum {copy}/imp.sqlite")
 
           status, out = roll_back(ctx, copy)
 
           assert status == 0, f"exit {status}: {out}"
-          assert "imps that lose the memory they slept with, and boot from their disks: 2\n" in out, out
+          assert "imps that lose the memory they slept with, and boot from their disks: 2" in out.splitlines(), out
           assert_rolled_back(ctx)
           marker = read_database("SELECT v FROM marker")
           assert marker == ["older"], f"the database is {marker}"
@@ -111,6 +113,14 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert tags == ["imp:kept|slp-kept"], f"the memories that can still wake are {tags}"
           holders = read_database("SELECT holder, artifact_id FROM artifact_holders ORDER BY holder")
           assert holders == ["imp:booted|slp-booted", "imp:woken|slp-woken"], f"the used memories are {holders}"
+          saved = [line.removeprefix("saved: ") for line in out.splitlines() if line.startswith("saved: ")]
+          assert len(saved) == 1, out
+          saved_sum = machine.succeed(f"sha256sum < {saved[0]}/imp.sqlite")
+          assert saved_sum == newer_sum, "the newer database was not kept"
+          saved_secret = machine.succeed(f"cat {saved[0]}/secrets/glm")
+          assert saved_secret == "dummy-secret-value\n", f"the saved secret reads {saved_secret!r}"
+          copy_after = machine.succeed(f"sha256sum {copy}/imp.sqlite")
+          assert copy_after == copy_sum, "the copy itself changed"
 
 
       with subtest("it puts the copy back when the newer imp-host migrated only its operations, and ends the operations that were open at the copy"):
@@ -175,7 +185,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
 
           assert status == 0, f"exit {status}: {out}"
           assert "sqlite3 finds the database damaged, so the copy replaces it\n" in out, out
-          assert "cannot read which memories the replaced database left unused, so every memory of the copy counts as used\n" in out, out
+          assert "cannot read which memories the replaced database left unused, so every memory of the copy counts as used" in out.splitlines(), out
           assert_rolled_back(ctx)
           marker = read_database("SELECT v FROM marker")
           assert marker == ["older"], f"the database is {marker}"
